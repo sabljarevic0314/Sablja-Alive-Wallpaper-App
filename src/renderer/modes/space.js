@@ -1,0 +1,207 @@
+'use strict';
+// SPACE - each GROUP of icons is one perfectly round, 3D-shaded planet (gas giant, ocean world, lava, ice, candy,
+// toxic) with a thin atmosphere rim, moons and satellites. Behind: a deep starfield with flaring stars, nebulae,
+// spiral galaxies, a pulsar sweeping its beams, an asteroid belt. Events: a quasar ignites, a shuttle launches
+// from a planet, a space station drifts by, an astronaut floats past, a comet with twin tails, a red convertible
+// in orbit, UFOs abducting cows. Cursor = black hole, click = supernova.
+Modes.space = function (E) {
+  const TAU = U.TAU;
+  let bg = null, bgKey = '', stars = [], flares = [], rocks = [], belt = [], ufos = [], streaks = [], waves = [], planets = [], streakT = 6, quipCool = 5;
+  let quasar = null, shuttle = null, station = null, naut = null, comet = null, car = null, evT = 12, pulsar = null;
+  const PLANETS = [
+    { n: 'gas', base: '#e9a25a', bands: ['#f6d29a', '#c9733f', '#ffe7bf', '#b85d34', '#f0b978'], ring: '#e8cfa0', atm: '255,200,140' },
+    { n: 'ocean', base: '#1f6fd1', atm: '120,190,255' },
+    { n: 'lava', base: '#3a1210', atm: '255,110,50' },
+    { n: 'ice', base: '#9fdcf2', bands: ['#d7f3ff', '#7cc4e6', '#eafaff', '#8fd2ee'], ring: '#d4f2ff', atm: '170,235,255' },
+    { n: 'candy', base: '#ff7fbf', bands: ['#ffc2e1', '#c66bff', '#ffe3f1', '#ff9fd0', '#9d6bff'], ring: '#ffd3ee', atm: '255,150,220' },
+    { n: 'toxic', base: '#7bd23a', bands: ['#c7f57a', '#4f9e25', '#e4ff9e', '#6cc232'], atm: '170,255,120' }
+  ];
+
+  // ------------------------------------------------------------ backdrop: nebulae, galaxies, belt
+  const galaxy = (seed, hue) => U.cache(260, 260, (g) => { g.translate(130, 130); const r = U.rng(seed);
+    U.glow(g, 0, 0, 120, `hsla(${hue},80%,70%,A)`, 0.25); U.glow(g, 0, 0, 30, 'rgba(255,245,220,A)', 0.9);
+    for (let arm = 0; arm < 2; arm++) for (let i = 0; i < 420; i++) { const f = r(), a = arm * Math.PI + f * 5.2 + (r() - 0.5) * 0.5, d = 8 + f * 110 + (r() - 0.5) * 12; g.fillStyle = `hsla(${hue + (r() - 0.5) * 60},70%,${70 + r() * 25}%,${0.15 + r() * 0.5 * (1 - f)})`; g.fillRect(Math.cos(a) * d, Math.sin(a) * d * 0.45, 1.4, 1.4); } });
+  function makeBg() {
+    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h;
+    bg = U.cache(W, H, (g) => {
+      g.fillStyle = '#05031a'; g.fillRect(0, 0, W, H); const r = U.rng(31), cols = ['255,60,190', '60,140,255', '150,70,255', '40,220,200', '255,140,60'];
+      for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * H, rad = 140 + r() * 320, c = cols[i % 5], l = g.createRadialGradient(x, y, 0, x, y, rad); l.addColorStop(0, `rgba(${c},.22)`); l.addColorStop(0.6, `rgba(${c},.07)`); l.addColorStop(1, `rgba(${c},0)`); g.fillStyle = l; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      // dust lanes
+      for (let i = 0; i < 12; i++) { const x = r() * W, y = r() * H, rad = 90 + r() * 200, l = g.createRadialGradient(x, y, 0, x, y, rad); l.addColorStop(0, 'rgba(2,0,10,.45)'); l.addColorStop(1, 'rgba(2,0,10,0)'); g.fillStyle = l; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      // dim star dust
+      for (let i = 0; i < W * H / 260; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.35})`; g.fillRect(r() * W, r() * H, 1, 1); }
+      for (let i = 0; i < 3; i++) { const x = r() * W, y = r() * H, s = 0.5 + r() * 0.7; g.save(); g.translate(x, y); g.rotate(r() * TAU); g.scale(s, s); g.globalAlpha = 0.55; g.drawImage(galaxy(i + 5, [210, 300, 30][i]), -130, -130); g.restore(); }
+    });
+  }
+  function newRock(any) { const side = Math.random() * 4 | 0, W = E.w, H = E.h; const x = any ? Math.random() * W : side === 0 ? -30 : side === 1 ? W + 30 : Math.random() * W, y = any ? Math.random() * H : side === 2 ? -30 : side === 3 ? H + 30 : Math.random() * H, a = Math.random() * TAU, sp = U.rand(8, 26); return { x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: U.rand(5, 13), rot: Math.random() * TAU, vr: U.rand(-1, 1), seed: (Math.random() * 1e6) | 0 }; }
+  function init() {
+    makeBg(); const r = U.rng(2), W = E.w, H = E.h;
+    stars = Array.from({ length: Math.round(W * H / 2600) }, () => ({ x: r() * W, y: r() * H, s: r() * 1.6 + 0.4, ph: r() * TAU, sp: 0.5 + r() * 2, c: ['#fff', '#cfe6ff', '#ffe9c2', '#ffc2f0', '#bfd4ff'][(r() * 5) | 0], par: 0.2 + r() }));
+    flares = Array.from({ length: 9 }, () => ({ x: r() * W, y: r() * H, s: 0.6 + r() * 0.9, ph: r() * TAU, c: ['200,225,255', '255,230,200', '255,200,240'][(r() * 3) | 0] }));
+    rocks = Array.from({ length: 12 }, () => newRock(true));
+    // asteroid belt: a gentle diagonal band of tiny tumbling rocks
+    const a = -0.35 + r() * 0.2, cy = H * (0.3 + r() * 0.4);
+    belt = Array.from({ length: Math.round(W / 9) }, () => { const u = r() * (W + 400) - 200, off = (r() + r() + r() - 1.5) * 55; return { u, off, a, cy, r: 1 + r() * 3.2, rot: r() * TAU, vr: (r() - 0.5) * 2, sp: 6 + r() * 6, seed: (r() * 1e6) | 0 }; });
+    pulsar = { x: W * (0.1 + r() * 0.8), y: H * (0.1 + r() * 0.3) };
+    ufos = [0, 1].map((i) => ({ x: r() * W, y: r() * H, tx: r() * W, ty: r() * H, state: 'fly', t: 0, wait: 8 + i * 8, planet: null, cow: 0 }));
+    streaks = []; quasar = shuttle = station = naut = comet = car = null; evT = 10;
+  }
+  init();
+
+  // ------------------------------------------------------------ planets (cached into terrain)
+  function build(g, icons) {
+    planets = U.roundGroups(icons, 135, 30, 66);
+    for (const p of planets) {
+      const P = PLANETS[p.seed % PLANETS.length], r = U.rng(p.seed), R = p.R * U.outCubic(U.clamp(p.grow, 0, 1)); if (R < 3) continue;
+      const cx = p.cx, cy = p.cy, tilt = (r() - 0.5) * 0.7;
+      p.P = P; p.tilt = tilt; p.ring = !!P.ring && p.n <= 2 && r() < 0.8;
+      p.moons = [{ d: p.R * 1.25 + 30, sp: 0.3 + r() * 0.3, ph: r() * TAU, r: 6 + r() * 6, c: ['#cdc7da', '#d9b38c', '#a9b8c9'][(r() * 3) | 0] }]; if (r() > 0.5) p.moons.push({ d: p.R * 1.5 + 50, sp: -(0.18 + r() * 0.2), ph: r() * TAU, r: 4 + r() * 3, c: '#e6b98a' });
+      p.sat = r() > 0.4;
+      const ringBack = () => { g.save(); g.translate(cx, cy); g.rotate(tilt - 0.3); for (const [k, w, a] of [[1.55, R * 0.18, 0.55], [1.85, R * 0.08, 0.35]]) { g.strokeStyle = P.ring; g.globalAlpha = a; g.lineWidth = w; g.beginPath(); g.ellipse(0, 0, R * k, R * k * 0.28, 0, Math.PI, TAU); g.stroke(); } g.restore(); };
+      const ringFront = () => { g.save(); g.translate(cx, cy); g.rotate(tilt - 0.3); for (const [k, w, a] of [[1.55, R * 0.18, 0.75], [1.85, R * 0.08, 0.5]]) { g.strokeStyle = P.ring; g.globalAlpha = a; g.lineWidth = w; g.beginPath(); g.ellipse(0, 0, R * k, R * k * 0.28, 0, 0, Math.PI); g.stroke(); } g.restore(); };
+      if (p.ring) ringBack();
+      // atmosphere: thin soft rim, NOT a blurry halo
+      const at = g.createRadialGradient(cx, cy, R * 0.96, cx, cy, R * 1.1); at.addColorStop(0, `rgba(${P.atm},.55)`); at.addColorStop(1, `rgba(${P.atm},0)`); g.fillStyle = at; U.circle(g, cx, cy, R * 1.1); g.fill();
+      g.save(); U.circle(g, cx, cy, R); g.clip();
+      g.fillStyle = P.base; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+      g.save(); g.translate(cx, cy); g.rotate(tilt);
+      if (P.bands) { let y = -R; while (y < R) { const h = R * (0.06 + r() * 0.16); g.fillStyle = P.bands[(r() * P.bands.length) | 0]; g.globalAlpha = 0.55 + r() * 0.4; g.beginPath(); for (let x = -R; x <= R; x += R / 12) g.lineTo(x, y + Math.sin(x * 0.04 + y) * h * 0.25); for (let x = R; x >= -R; x -= R / 12) g.lineTo(x, y + h + Math.sin(x * 0.05 + y * 2) * h * 0.25); g.fill(); y += h * (0.7 + r() * 0.6); }
+        g.globalAlpha = 1; if (P.n === 'gas') { g.fillStyle = '#c5502e'; U.ellipse(g, R * 0.25, R * 0.3, R * 0.16, R * 0.09); g.fill(); g.fillStyle = '#e57b52'; U.ellipse(g, R * 0.25, R * 0.3, R * 0.1, R * 0.05); g.fill(); } }
+      else if (P.n === 'ocean') { for (let i = 0; i < 6; i++) { g.fillStyle = ['#3c9a4a', '#5fb35a', '#c9b47a'][i % 3]; U.blob(g, (r() - 0.5) * R * 1.6, (r() - 0.5) * R * 1.4, R * (0.18 + r() * 0.25), p.seed + i, 0.45, 16); g.fill(); } g.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 9; i++) { U.ellipse(g, (r() - 0.5) * R * 2, (r() - 0.5) * R * 1.8, R * (0.15 + r() * 0.3), R * 0.04, (r() - 0.5) * 0.4); g.fill(); } g.fillStyle = '#f4fbff'; U.ellipse(g, 0, -R * 0.95, R * 0.6, R * 0.15); g.fill(); }
+      else if (P.n === 'lava') { g.strokeStyle = '#ff7a1a'; g.lineCap = 'round'; for (let i = 0; i < 14; i++) { let x = (r() - 0.5) * R * 2, y = (r() - 0.5) * R * 2; g.lineWidth = 1.5 + r() * 3; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * R * 0.35; y += (r() - 0.5) * R * 0.35; g.lineTo(x, y); } g.stroke(); } for (let i = 0; i < 5; i++) { const x = (r() - 0.5) * R * 1.4, y = (r() - 0.5) * R * 1.4; U.glow(g, x, y, R * 0.3, 'rgba(255,120,30,A)', 0.6); } }
+      g.restore();
+      // craters on rocky worlds
+      if (P.n === 'lava' || P.n === 'ice' || P.n === 'toxic') for (let i = 0; i < 5 + p.n * 2; i++) { const a = r() * TAU, d = Math.sqrt(r()) * R * 0.9, cr = R * (0.04 + r() * 0.08), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; g.fillStyle = 'rgba(0,0,0,.2)'; U.circle(g, x, y, cr); g.fill(); g.fillStyle = 'rgba(255,255,255,.15)'; U.circle(g, x - cr * 0.25, y - cr * 0.25, cr * 0.75); g.fill(); }
+      // 3D: lit from the top-left, terminator into a dark night side
+      const sh = g.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.05, cx - R * 0.2, cy - R * 0.2, R * 1.45);
+      sh.addColorStop(0, 'rgba(255,255,255,.35)'); sh.addColorStop(0.35, 'rgba(255,255,255,0)'); sh.addColorStop(0.7, 'rgba(6,2,30,.35)'); sh.addColorStop(1, 'rgba(4,0,20,.85)');
+      g.fillStyle = sh; g.fillRect(cx - R, cy - R, R * 2, R * 2);
+      g.restore();
+      // bright limb on the lit side
+      g.strokeStyle = `rgba(${P.atm},.6)`; g.lineWidth = Math.max(1.5, R * 0.025); g.beginPath(); g.arc(cx, cy, R - 1, Math.PI * 0.95, Math.PI * 1.65); g.stroke();
+      if (p.ring) ringFront();
+    }
+  }
+  const terrain = U.terrain(E, build);
+
+  // ------------------------------------------------------------ actors
+  function drawUfo(g, u) {
+    const t = E.time;
+    if (u.state === 'beam' && u.planet) { const p = u.planet, gr = g.createLinearGradient(u.x, u.y, p.x, p.y); gr.addColorStop(0, 'rgba(150,255,170,.55)'); gr.addColorStop(1, 'rgba(150,255,170,.12)'); g.fillStyle = gr; g.beginPath(); g.moveTo(u.x - 8, u.y); g.lineTo(u.x + 8, u.y); const a = Math.atan2(p.y - u.y, p.x - u.x) + Math.PI / 2; g.lineTo(p.x + Math.cos(a) * 26, p.y + Math.sin(a) * 26); g.lineTo(p.x - Math.cos(a) * 26, p.y - Math.sin(a) * 26); g.fill();
+      const cx = U.lerp(p.x, u.x, u.cow), cy = U.lerp(p.y, u.y, u.cow); g.save(); g.translate(cx, cy); g.rotate(u.cow * 8); const sc = 1 - u.cow * 0.6; g.scale(sc, sc); g.fillStyle = '#fff'; U.ellipse(g, 0, 0, 12, 7); g.fill(); g.fillStyle = '#222'; U.ellipse(g, -3, -1, 4, 3); g.fill(); U.ellipse(g, 4, 2, 3, 2.5); g.fill(); g.fillStyle = '#fff'; U.circle(g, 12, 0, 5); g.fill(); g.fillStyle = '#ffb3c1'; U.ellipse(g, 15, 0, 2.5, 3); g.fill(); g.restore(); }
+    g.save(); g.translate(u.x, u.y); g.fillStyle = 'rgba(0,0,40,.35)'; U.ellipse(g, 9, 13, 26, 11); g.fill(); const gr = g.createLinearGradient(-24, -12, 24, 12); gr.addColorStop(0, '#e8eef8'); gr.addColorStop(1, '#8793ab'); g.fillStyle = gr; U.ellipse(g, 0, 0, 26, 17); g.fill(); g.strokeStyle = '#5a6580'; g.lineWidth = 1.5; U.ellipse(g, 0, 0, 26, 17); g.stroke();
+    for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + t * 2.5; g.fillStyle = ['#ff3d71', '#ffd23f', '#3dff9a', '#3da8ff'][i % 4]; U.circle(g, Math.cos(a) * 20, Math.sin(a) * 13, 2.2); g.fill(); }
+    const dm = g.createRadialGradient(-3, -3, 1, 0, 0, 11); dm.addColorStop(0, '#d8ffe9'); dm.addColorStop(1, '#2fd48a'); g.fillStyle = dm; U.circle(g, 0, 0, 10.5); g.fill(); g.fillStyle = '#1b5e3b'; U.ellipse(g, 0, -1, 3, 4); g.fill(); g.restore();
+  }
+  const shuttleSpr = U.sprite(120, (g) => {
+    g.fillStyle = '#d24a1a'; g.beginPath(); g.ellipse(0, 0, 9, 40, 0, 0, TAU); g.fill();                       // external tank
+    g.fillStyle = '#f2f2f2'; for (const x of [-13, 13]) { g.beginPath(); g.roundRect(x - 4, -30, 8, 62, 4); g.fill(); g.beginPath(); g.moveTo(x - 4, -30); g.lineTo(x, -38); g.lineTo(x + 4, -30); g.fill(); }
+    g.fillStyle = '#fafafa'; g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(7, -22, 7, -8); g.lineTo(7, 26); g.lineTo(20, 34); g.lineTo(-20, 34); g.lineTo(-7, 26); g.lineTo(-7, -8); g.quadraticCurveTo(-7, -22, 0, -30); g.fill();
+    g.fillStyle = '#2a2a33'; g.beginPath(); g.moveTo(0, -30); g.quadraticCurveTo(4, -26, 5, -21); g.lineTo(-5, -21); g.quadraticCurveTo(-4, -26, 0, -30); g.fill(); g.fillStyle = '#ccd3dd'; g.fillRect(-1, 10, 2, 22);
+  });
+  function drawStation(g, s, t) {
+    g.save(); g.translate(s.x, s.y); g.rotate(s.rot);
+    g.fillStyle = '#2b4c9a'; for (const x of [-70, -46, 46, 70]) { g.fillRect(x - 10, -34, 20, 68); g.strokeStyle = '#8fb0ff'; g.lineWidth = 0.8; for (let y = -34; y <= 34; y += 8.5) { g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x + 10, y); g.stroke(); } }
+    g.fillStyle = '#c7ccd6'; g.fillRect(-82, -2, 164, 4); g.fillStyle = '#e8ebf1'; g.beginPath(); g.roundRect(-24, -9, 48, 18, 6); g.fill(); g.beginPath(); g.roundRect(-6, -26, 12, 52, 5); g.fill();
+    g.fillStyle = '#9aa3b2'; g.fillRect(-24, -2, 48, 4); g.fillStyle = Math.sin(t * 4) > 0 ? '#ff4d4d' : '#550000'; U.circle(g, 24, 0, 2.5); g.fill(); g.fillStyle = Math.sin(t * 4) > 0 ? '#550000' : '#4dff88'; U.circle(g, -24, 0, 2.5); g.fill();
+    g.restore();
+  }
+  function drawNaut(g, n, t) {
+    g.save(); g.translate(n.x, n.y); g.rotate(n.rot);
+    g.fillStyle = '#e9edf2'; g.beginPath(); g.roundRect(-11, -8, 22, 26, 7); g.fill(); g.fillStyle = '#c8ced8'; g.fillRect(-9, -2, 18, 10);
+    g.strokeStyle = '#e9edf2'; g.lineWidth = 7; g.lineCap = 'round'; const wave = Math.sin(t * 5) * 0.6;
+    g.beginPath(); g.moveTo(-10, -2); g.lineTo(-20, -14 + wave * 6); g.moveTo(10, -2); g.lineTo(20, 8); g.moveTo(-5, 16); g.lineTo(-8, 30); g.moveTo(5, 16); g.lineTo(9, 29); g.stroke();
+    g.fillStyle = '#f4f6fa'; U.circle(g, 0, -18, 11); g.fill(); const vg = g.createLinearGradient(-6, -24, 6, -12); vg.addColorStop(0, '#ffd27a'); vg.addColorStop(1, '#a1550f'); g.fillStyle = vg; U.ellipse(g, 1, -18, 7.5, 6); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; U.ellipse(g, -2, -20, 2, 1.2, -0.5); g.fill();
+    g.fillStyle = '#d0d5de'; g.fillRect(-14, -6, 4, 18); g.fillStyle = '#e63946'; g.fillRect(-4, 0, 8, 3);
+    g.restore();
+  }
+  function drawCar(g, c, t) {
+    g.save(); g.translate(c.x, c.y); g.rotate(c.rot);
+    g.fillStyle = '#d4202c'; g.beginPath(); g.roundRect(-30, -8, 60, 14, 6); g.fill(); g.beginPath(); g.moveTo(-26, -8); g.quadraticCurveTo(-4, -14, 6, -8); g.fill();
+    g.fillStyle = 'rgba(180,220,255,.6)'; g.beginPath(); g.moveTo(4, -8); g.lineTo(12, -16); g.lineTo(14, -8); g.fill();
+    g.fillStyle = '#e9edf2'; U.circle(g, -6, -15, 5); g.fill(); g.fillRect(-9, -11, 7, 6); g.fillStyle = '#ffd27a'; U.ellipse(g, -5, -15, 3, 2.4); g.fill();
+    g.fillStyle = '#222'; U.circle(g, -18, 6, 5); g.fill(); U.circle(g, 18, 6, 5); g.fill(); g.fillStyle = '#999'; U.circle(g, -18, 6, 2); g.fill(); U.circle(g, 18, 6, 2); g.fill();
+    g.restore();
+  }
+
+  function startEvent() {
+    const W = E.w, H = E.h, k = U.pick(['quasar', 'shuttle', 'station', 'naut', 'comet', 'car', 'shuttle', 'comet']);
+    if (k === 'quasar' && !quasar) quasar = { x: U.rand(W * 0.1, W * 0.9), y: U.rand(H * 0.1, H * 0.9), t: 0, dur: 22, a: U.rand(0, TAU) };
+    else if (k === 'shuttle' && !shuttle && planets.length) { const p = U.pick(planets), a = -Math.PI / 2 + U.rand(-0.6, 0.6); shuttle = { x: p.cx + Math.cos(a) * p.R, y: p.cy + Math.sin(a) * p.R, a, v: 0, t: 0 }; E.say(shuttle.x, shuttle.y - 30, U.pick(['T-minus 3... 2... 1...', 'liftoff!', 'Houston, we have a desktop']), 2.5); }
+    else if (k === 'station' && !station) station = { x: -120, y: U.rand(H * 0.1, H * 0.8), vx: 18, rot: U.rand(-0.3, 0.3), vr: 0.03 };
+    else if (k === 'naut' && !naut) naut = { x: W + 40, y: U.rand(H * 0.15, H * 0.8), vx: -14, vy: U.rand(-4, 4), rot: 0, vr: 0.25, said: false };
+    else if (k === 'comet' && !comet) comet = { x: -100, y: U.rand(0, H * 0.4), vx: U.rand(50, 80), vy: U.rand(10, 35) };
+    else if (k === 'car' && !car) car = { x: -80, y: U.rand(H * 0.2, H * 0.8), vx: 30, rot: 0, said: false };
+  }
+
+  function update(dt) {
+    if (bgKey !== E.w + 'x' + E.h) init();
+    terrain.tick(); const m = E.mouse, W = E.w, H = E.h, t = E.time; quipCool -= dt;
+    for (const r of rocks) {
+      if (m.power > 0.2) { const dx = m.x - r.x, dy = m.y - r.y, d = Math.hypot(dx, dy) || 1; if (d < 340) { const f = (1 - d / 340) * 420 * m.power; r.vx += (dx / d) * f * dt; r.vy += (dy / d) * f * dt; } if (d < 16 * m.power + 6) { Object.assign(r, newRock(false)); if (quipCool < 0) { E.say(m.x, m.y, U.pick(['nom', 'delicious rock', 'spaghettification!']), 1.6); quipCool = 5; } } }
+      for (const p of planets) { const dx = r.x - p.cx, dy = r.y - p.cy, d = Math.hypot(dx, dy) || 1, R = p.R + r.r + 8; if (d < R) { r.vx += (dx / d) * 200 * dt; r.vy += (dy / d) * 200 * dt; } }
+      const sp = Math.hypot(r.vx, r.vy); if (sp > 90) { r.vx *= 90 / sp; r.vy *= 90 / sp; } r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt;
+      if (r.x < -60 || r.x > W + 60 || r.y < -60 || r.y > H + 60) Object.assign(r, newRock(false));
+    }
+    for (const b of belt) { b.u += b.sp * dt; if (b.u > W + 200) b.u = -200; b.rot += b.vr * dt; }
+    for (const u of ufos) {
+      u.t += dt;
+      if (u.state === 'fly') { const dx = u.tx - u.x, dy = u.ty - u.y, d = Math.hypot(dx, dy) || 1; u.x += (dx / d) * 90 * dt; u.y += (dy / d) * 90 * dt; if (d < 15) { u.tx = U.rand(60, W - 60); u.ty = U.rand(60, H - 60); } u.wait -= dt; if (u.wait < 0 && planets.length) { const p = U.pick(planets); u.planet = { x: p.cx, y: p.cy - p.R * 0.6, top: p.cy - p.R - 60 }; u.px = p.cx; u.state = 'goto'; } }
+      else if (u.state === 'goto') { const p = u.planet, dx = p.x - u.x, dy = p.top - u.y, d = Math.hypot(dx, dy) || 1; u.x += (dx / d) * 160 * dt; u.y += (dy / d) * 160 * dt; if (d < 8) { u.state = 'beam'; u.t = 0; u.cow = 0; E.say(u.x, u.y, U.pick(['take me to your leader', 'beep boop, cow acquired', 'we come in peace (for beef)']), 3); } }
+      else if (u.state === 'beam') { u.cow = Math.min(1, u.t / 3.2); if (u.cow >= 1) { u.state = 'fly'; u.wait = U.rand(14, 28); u.tx = U.rand(60, W - 60); u.ty = U.rand(60, H - 60); E.say(u.x, u.y, 'moooo...', 2.2); } }
+      if (m.power > 0.3) { const d = U.dist(u.x, u.y, m.x, m.y) || 1; if (d < 200) { u.x += ((m.x - u.x) / d) * 30 * dt; u.y += ((m.y - u.y) / d) * 30 * dt; } }
+    }
+    streakT -= dt; if (streakT < 0) { streakT = U.rand(5, 12); streaks.push({ x: U.rand(0, W * 0.6), y: U.rand(0, H * 0.5), vx: U.rand(380, 520), vy: U.rand(120, 220), t: 0 }); }
+    for (let i = streaks.length - 1; i >= 0; i--) { const c = streaks[i]; c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.t > 1.2) streaks.splice(i, 1); }
+    for (let i = waves.length - 1; i >= 0; i--) { waves[i].r += dt * 700; waves[i].a -= dt * 0.9; if (waves[i].a <= 0) waves.splice(i, 1); }
+    // events
+    evT -= dt; if (evT < 0) { evT = U.rand(12, 25); startEvent(); }
+    if (quasar) { quasar.t += dt; if (quasar.t > quasar.dur) quasar = null; }
+    if (shuttle) { shuttle.t += dt; shuttle.v = Math.min(260, shuttle.v + 40 * dt * (1 + shuttle.t)); shuttle.x += Math.cos(shuttle.a) * shuttle.v * dt; shuttle.y += Math.sin(shuttle.a) * shuttle.v * dt; shuttle.a += 0.05 * dt; if (shuttle.x < -200 || shuttle.x > W + 200 || shuttle.y < -200 || shuttle.y > H + 200) shuttle = null; }
+    if (station) { station.x += station.vx * dt; station.rot += station.vr * dt; if (station.x > W + 160) station = null; }
+    if (naut) { naut.x += naut.vx * dt; naut.y += naut.vy * dt; naut.rot += naut.vr * dt; if (!naut.said && naut.x < W * 0.6) { naut.said = true; E.say(naut.x, naut.y - 30, U.pick(['hi! has anyone seen my ship?', 'I only went out for snacks', 'Houston, I locked myself out']), 3); } if (naut.x < -60) naut = null; }
+    if (comet) { comet.x += comet.vx * dt; comet.y += comet.vy * dt; if (comet.x > W + 300 || comet.y > H + 300) comet = null; }
+    if (car) { car.x += car.vx * dt; car.rot += 0.15 * dt; if (!car.said && car.x > W * 0.4) { car.said = true; E.say(car.x, car.y - 30, U.pick(['DON\'T PANIC', 'still under warranty', 'next exit: Mars']), 3); } if (car.x > W + 100) car = null; }
+  }
+
+  function draw(g) {
+    const t = E.time, m = E.mouse, W = E.w, H = E.h;
+    g.drawImage(bg, 0, 0, W, H);
+    const px = m.power > 0.1 ? (W / 2 - m.x) * 0.01 : 0;
+    for (const s of stars) { g.globalAlpha = 0.45 + 0.55 * Math.sin(t * s.sp + s.ph); g.fillStyle = s.c; g.fillRect(s.x + px * s.par, s.y, s.s, s.s); } g.globalAlpha = 1;
+    g.globalCompositeOperation = 'lighter';
+    for (const f of flares) { const tw = 0.75 + 0.25 * Math.sin(t * 1.3 + f.ph), L = 26 * f.s * tw; U.glow(g, f.x, f.y, 14 * f.s, `rgba(${f.c},A)`, 0.8); g.strokeStyle = `rgba(${f.c},.55)`; g.lineWidth = 1; g.beginPath(); g.moveTo(f.x - L, f.y); g.lineTo(f.x + L, f.y); g.moveTo(f.x, f.y - L); g.lineTo(f.x, f.y + L); g.stroke(); g.fillStyle = '#fff'; U.circle(g, f.x, f.y, 1.4 * f.s); g.fill(); }
+    // pulsar: two sweeping beams
+    { const a = t * 2.2, L = 180; g.save(); g.translate(pulsar.x, pulsar.y); for (const s of [0, Math.PI]) { g.rotate(s); const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(160,200,255,.35)'); gr.addColorStop(1, 'rgba(160,200,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * L - Math.sin(a) * 8, Math.sin(a) * L + Math.cos(a) * 8); g.lineTo(Math.cos(a) * L + Math.sin(a) * 8, Math.sin(a) * L - Math.cos(a) * 8); g.fill(); } g.restore(); U.glow(g, pulsar.x, pulsar.y, 14, 'rgba(190,220,255,A)', 0.9); }
+    if (quasar) { const q = quasar, k = Math.min(1, q.t / 3, (q.dur - q.t) / 3); g.save(); g.translate(q.x, q.y); g.rotate(q.a); g.globalAlpha = k;
+      for (const d of [1, -1]) { const gr = g.createLinearGradient(0, 0, 0, d * 260); gr.addColorStop(0, 'rgba(170,210,255,.9)'); gr.addColorStop(1, 'rgba(120,120,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(-3, 0); g.lineTo(3, 0); g.lineTo(10, d * 260); g.lineTo(-10, d * 260); g.fill(); }
+      g.save(); g.scale(1, 0.25); U.glow(g, 0, 0, 70, 'rgba(255,170,90,A)', 0.9); g.restore(); U.glow(g, 0, 0, 26, 'rgba(255,255,255,A)', 1); g.restore(); g.globalAlpha = 1; }
+    g.globalCompositeOperation = 'source-over';
+    for (const b of belt) { const x = b.u, y = b.cy + (x - E.w / 2) * Math.tan(b.a) + b.off; g.fillStyle = '#7e746c'; g.save(); g.translate(x, y); g.rotate(b.rot); g.fillRect(-b.r, -b.r * 0.7, b.r * 2, b.r * 1.4); g.fillStyle = '#a89d93'; g.fillRect(-b.r, -b.r * 0.7, b.r, b.r * 0.7); g.restore(); }
+    for (const c of streaks) { const a = 1 - c.t / 1.2, gr = g.createLinearGradient(c.x, c.y, c.x - c.vx * 0.25, c.y - c.vy * 0.25); gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.strokeStyle = gr; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - c.vx * 0.25, c.y - c.vy * 0.25); g.stroke(); }
+    if (comet) { const c = comet, d = Math.hypot(c.vx, c.vy), ux = c.vx / d, uy = c.vy / d;
+      // dust tail (curved, yellowish) and ion tail (straight, blue)
+      g.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 30; i++) { const f = i / 30, x = c.x - ux * f * 260 + uy * f * f * 70, y = c.y - uy * f * 260 - ux * f * f * 70; U.glow(g, x, y, 10 + f * 30, 'rgba(255,220,160,A)', 0.35 * (1 - f)); }
+      const gr = g.createLinearGradient(c.x, c.y, c.x - ux * 340, c.y - uy * 340); gr.addColorStop(0, 'rgba(120,190,255,.7)'); gr.addColorStop(1, 'rgba(120,190,255,0)'); g.strokeStyle = gr; g.lineWidth = 4; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - ux * 340, c.y - uy * 340); g.stroke();
+      U.glow(g, c.x, c.y, 22, 'rgba(200,240,255,A)', 1); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; U.circle(g, c.x, c.y, 3.5); g.fill(); }
+    if (station) drawStation(g, station, t);
+    if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
+    for (const p of planets) {
+      if (!p.moons || p.grow < 0.5) continue;
+      for (const mo of p.moons) { const a = t * mo.sp + mo.ph, x = p.cx + Math.cos(a) * mo.d * 1.1, y = p.cy + Math.sin(a) * mo.d * 0.45; if (Math.sin(a) < 0 && Math.hypot(x - p.cx, y - p.cy) < p.R) continue; g.fillStyle = mo.c; U.circle(g, x, y, mo.r); g.fill(); g.fillStyle = 'rgba(0,0,20,.45)'; g.beginPath(); g.arc(x, y, mo.r, -0.6, 2.5); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; U.circle(g, x - mo.r * 0.35, y - mo.r * 0.35, mo.r * 0.35); g.fill(); }
+      if (p.sat) { const a = -t * 0.7 + p.seed, d = p.R + 22, x = p.cx + Math.cos(a) * d * 1.1, y = p.cy + Math.sin(a) * d * 0.7; g.save(); g.translate(x, y); g.rotate(a + 1.57); g.fillStyle = '#e9edf5'; g.fillRect(-2, -3, 4, 6); g.fillStyle = '#3a7bff'; g.fillRect(-11, -2, 8, 4); g.fillRect(3, -2, 8, 4); g.restore(); }
+    }
+    for (const r of rocks) { g.save(); g.translate(r.x, r.y); g.rotate(r.rot); U.blob(g, 0, 0, r.r, r.seed, 0.3, 9); g.fillStyle = '#8a7f76'; g.fill(); U.blob(g, -r.r * 0.2, -r.r * 0.2, r.r * 0.6, r.seed + 1, 0.3, 8); g.fillStyle = '#b0a59b'; g.fill(); g.restore(); }
+    if (shuttle) { const s = shuttle; g.save(); g.translate(s.x, s.y); g.rotate(s.a + Math.PI / 2); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) U.glow(g, (Math.random() - 0.5) * 6, 40 + i * 12, 14 + i * 4, 'rgba(255,170,60,A)', 0.5 - i * 0.07); g.globalCompositeOperation = 'source-over'; g.drawImage(shuttleSpr, -60, -60); g.restore(); }
+    if (naut) drawNaut(g, naut, t);
+    if (car) drawCar(g, car, t);
+    for (const u of ufos) drawUfo(g, u);
+    for (const w of waves) { g.strokeStyle = `hsla(${(w.r * 0.8) % 360},100%,70%,${w.a})`; g.lineWidth = 8 * w.a; U.circle(g, w.x, w.y, Math.max(1, w.r)); g.stroke(); }
+    if (m.power > 0.05) { const p = m.power, R = 16 * p; g.save(); g.translate(m.x, m.y); U.glow(g, 0, 0, 90 * p, 'rgba(255,110,40,A)', 0.55);
+      for (let i = 0; i < 3; i++) { g.save(); g.rotate(t * (1.6 - i * 0.4) + i); g.scale(1, 0.38); const gr = g.createRadialGradient(0, 0, R, 0, 0, R * (3.4 - i * 0.6)); gr.addColorStop(0, `rgba(255,${200 - i * 50},${80 + i * 40},.95)`); gr.addColorStop(1, 'rgba(255,60,160,0)'); g.fillStyle = gr; U.circle(g, 0, 0, R * (3.4 - i * 0.6)); g.fill(); g.restore(); }
+      g.fillStyle = '#000'; U.circle(g, 0, 0, R); g.fill(); g.strokeStyle = 'rgba(255,230,180,.9)'; g.lineWidth = 2; U.circle(g, 0, 0, R + 1); g.stroke(); g.restore(); }
+  }
+  function click(x, y) { waves.push({ x, y, r: 10, a: 1 }, { x, y, r: -30, a: 1 }); for (const r of rocks) { const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy) || 1; if (d < 500) { r.vx += (dx / d) * 220; r.vy += (dy / d) * 220; } } E.say(x, y, U.pick(['supernova!', 'BOOM (no sound in space)', 'big bang 2.0']), 2); }
+  return { update, draw, click, resize() { init(); terrain.tick(); } };
+};

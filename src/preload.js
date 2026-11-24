@@ -1,0 +1,13 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+const on = (ch) => (cb) => ipcRenderer.on(ch, (_e, p) => cb(p));
+contextBridge.exposeInMainWorld('wp', {
+  getInit: () => ipcRenderer.invoke('get-init'),
+  onIcons: on('icons'),
+  onInput: on('input'),
+  onSettings: on('settings'),
+  onPaused: on('paused'),
+  setMode: (id) => ipcRenderer.send('set-mode', id),
+  updateSettings: (p) => ipcRenderer.send('update-settings', p),
+  reportError: (m) => ipcRenderer.send('renderer-error', m)
+});

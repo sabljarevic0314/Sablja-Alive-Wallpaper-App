@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Sablja Alive Wallpaper</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px "Segoe UI", system-ui, sans-serif; color: #eaf4ff; background: linear-gradient(160deg, #0f2a52, #0a5a8a 55%, #0e8f9f); min-height: 100vh; padding: 22px 26px 30px; }
+  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: .3px; }
+  .sub { opacity: .75; margin-bottom: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
+  .card { cursor: pointer; border-radius: 16px; padding: 14px 12px 12px; background: rgba(255,255,255,.1); border: 2px solid transparent; transition: .15s; }
+  .card:hover { background: rgba(255,255,255,.18); transform: translateY(-2px); }
+  .card.on { border-color: #ffe14d; background: rgba(255,225,77,.16); box-shadow: 0 0 22px rgba(255,225,77,.25); }
+  .card .e { font-size: 34px; } .card .n { font-weight: 700; margin: 4px 0 2px; } .card .d { font-size: 12px; opacity: .8; line-height: 1.35; }
+  .panel { margin-top: 20px; padding: 16px 18px; border-radius: 16px; background: rgba(0,0,0,.25); display: grid; gap: 14px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .row small { opacity: .65; display: block; }
+  input[type=range] { width: 200px; accent-color: #ffe14d; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: #ffe14d; }
+  .val { min-width: 54px; text-align: right; opacity: .85; font-variant-numeric: tabular-nums; }
+  .keys { margin-top: 16px; opacity: .7; font-size: 12px; }
+  kbd { background: rgba(255,255,255,.18); border-radius: 5px; padding: 1px 6px; }
+</style>
+</head>
+<body>
+<h1>🌊 Sablja Alive Wallpaper</h1>
+<div class="sub">Your desktop icons are the level. Pick a world.</div>
+<div class="grid" id="grid"></div>
+<div class="panel">
+  <div class="row"><div>Auto-rotate worlds<small>Cycle through all modes automatically</small></div><div style="display:flex;gap:10px;align-items:center"><input type="range" id="rot" min="1" max="60" step="1"><span class="val" id="rotv"></span><input type="checkbox" id="auto"></div></div>
+  <div class="row"><div>Frame rate<small>Lower = less CPU/GPU</small></div><select id="fps"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60">60 fps (smooth)</option><option value="120">120 fps (high-refresh screens)</option></select></div>
+  <div class="row"><div>Render quality<small>Resolution relative to the screen (lower = lighter)</small></div><div style="display:flex;gap:10px;align-items:center"><input type="range" id="scale" min="0.4" max="1" step="0.05"><span class="val" id="scalev"></span></div></div>
+  <div class="row"><div>Low power mode<small>Forces 15 fps and half resolution</small></div><input type="checkbox" id="lowPower"></div>
+  <div class="row"><div>Battery saver<small>Automatically lower fps and quality on battery</small></div><input type="checkbox" id="autoBattery"></div>
+  <div class="row"><div>Mouse interaction<small>Cursor and clicks on the desktop affect the world</small></div><input type="checkbox" id="mouse"></div>
+  <div class="row"><div>Jokes &amp; speech bubbles</div><input type="checkbox" id="humor"></div>
+  <div class="row"><div>Start with Windows</div><input type="checkbox" id="startup"></div>
+</div>
+<div class="keys">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd> next / previous world &middot; Tray icon → right-click for quick switching</div>
+<script>
+const $ = (id) => document.getElementById(id);
+let S = {}, modes = [];
+function render() {
+  $('grid').innerHTML = '';
+  for (const m of modes) {
+    const d = document.createElement('div'); d.className = 'card' + (S.mode === m.id ? ' on' : '');
+    d.innerHTML = `<div class="e">${m.emoji}</div><div class="n">${m.name}</div><div class="d">${m.desc}</div>`;
+    d.onclick = () => wp.setMode(m.id); $('grid').appendChild(d);
+  }
+  $('auto').checked = S.autoRotate; $('rot').value = S.rotateMinutes; $('rotv').textContent = S.rotateMinutes + ' min';
+  $('fps').value = S.fps; $('lowPower').checked = S.lowPower; $('autoBattery').checked = S.autoBattery; $('scale').value = S.scale; $('scalev').textContent = Math.round(S.scale * 100) + '%';
+  $('mouse').checked = S.mouse; $('humor').checked = S.humor; $('startup').checked = S.startup;
+}
+const bind = (id, key, conv = (v) => v) => $(id).addEventListener('input', () => { const el = $(id); S[key] = conv(el.type === 'checkbox' ? el.checked : el.value); wp.updateSettings({ [key]: S[key] }); render(); });
+bind('auto', 'autoRotate'); bind('rot', 'rotateMinutes', Number); bind('fps', 'fps', Number); bind('scale', 'scale', Number); bind('lowPower', 'lowPower'); bind('autoBattery', 'autoBattery'); bind('mouse', 'mouse'); bind('humor', 'humor'); bind('startup', 'startup');
+wp.getInit().then((i) => { S = i.settings; modes = i.modes; render(); });
+wp.onSettings((s) => { S = s; render(); });
+</script>
+</body>
+</html>
