@@ -1,0 +1,22 @@
+{
+  "name": "sablja-alive-wallpaper",
+  "version": "1.0.0",
+  "description": "Reactive live desktop wallpaper that reacts to your desktop icons and mouse",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "selftest": "electron . --selftest=8",
+    "icons": "node tools/dump-icons.js",
+    "preview": "node tools/serve-preview.js",
+    "build": "node tools/build.js",
+    "installer": "node tools/installer.js"
+  },
+  "license": "SEE LICENSE IN LICENSE",
+  "dependencies": {
+    "koffi": "^3.3.8"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.4.1"
+  }
+}
