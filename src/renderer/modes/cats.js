@@ -37,9 +37,10 @@ Modes.cats = function (E) {
     beds = U.ovalGroups(icons, 135, 30).map((o) => ({ ...o, R: Math.max(o.rx, o.ry) })); spots = [];
     for (const b of beds) {
       const fab = FAB[b.seed % FAB.length], R = b.R * U.outCubic(U.clamp(b.grow, 0, 1)); if (R < 4) continue;
-      const cx = b.cx, cy = b.cy, rim = Math.min(34, R * 0.2), sx = b.rx / b.R, sy = b.ry / b.R; g.save(); g.translate(cx, cy); g.scale(sx, sy); g.translate(-cx, -cy);
+      const cx = b.cx, cy = b.cy, rim = Math.min(34, R * 0.2), sx = b.rx / b.R, sy = b.ry / b.R;
       // contact shadow on the floor
       H.layer(0.38, (t) => { t.fillStyle = '#2a0e00'; U.ellipse(t, cx + 7, cy + 11, b.rx * 1.02 * R / b.R, b.ry * 1.02 * R / b.R); t.fill(); }, 8);
+      g.save(); g.translate(cx, cy); g.scale(sx, sy); g.translate(-cx, -cy);
       // bolster (the round rim) with light from the top-left
       let gr = g.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.2, cx, cy, R);
       gr.addColorStop(0, fab[0]); gr.addColorStop(0.75, fab[0]); gr.addColorStop(1, fab[1]);
@@ -67,7 +68,7 @@ Modes.cats = function (E) {
   const terrain = U.terrain(E, build);
 
   function drawCat(g, c) {
-    const F = c.f, sleeping = c.state === 'sleep', sp = Math.hypot(c.vx, c.vy), S = 1.55; g.save(); g.translate(c.x, c.y);
+    const F = c.f, sleeping = c.state === 'sleep', sp = Math.hypot(c.vx, c.vy), S = 1.55; g.save(); g.translate(c.x, c.y); g.scale(1.28, 1.28); // cats 28% bigger
     const pounce = c.pounce > 0 ? Math.sin(c.pounce * Math.PI) : 0;
     if (pounce > 0) { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 6, 12, 26, 12); g.fill(); g.translate(0, -pounce * 14); g.scale(1 + pounce * 0.2, 1 + pounce * 0.2); } else { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 3, 6, sleeping ? 22 : 28, sleeping ? 18 : 12); g.fill(); }
     g.rotate(c.a); g.scale(S, S);
@@ -131,7 +132,7 @@ Modes.cats = function (E) {
     for (const y of yarns) { g.strokeStyle = y.c1; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = 0.75; g.beginPath(); y.trail.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke(); g.globalAlpha = 1; }
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
     for (const y of yarns) { g.fillStyle = 'rgba(60,20,0,.25)'; U.circle(g, y.x + 3, y.y + 5, y.r); g.fill(); g.fillStyle = y.c1; U.circle(g, y.x, y.y, y.r); g.fill(); g.strokeStyle = y.c2; g.lineWidth = 1.6; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(y.x, y.y, y.r * (0.4 + i * 0.15), y.rot + i, y.rot + i + 2.2); g.stroke(); } }
-    { const v = vac; g.save(); g.translate(v.x, v.y); g.fillStyle = 'rgba(40,15,0,.3)'; U.circle(g, 4, 6, 27); g.fill(); g.rotate(v.a); g.fillStyle = '#2b2d34'; U.circle(g, 0, 0, 26); g.fill(); g.fillStyle = '#3c3f48'; U.circle(g, 0, 0, 21); g.fill(); g.strokeStyle = '#555a66'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 24, -1.1, 1.1); g.stroke(); g.fillStyle = Math.sin(t * 3) > 0 ? '#3dff9a' : '#1f7a4c'; U.circle(g, 15, 0, 2); g.fill(); g.save(); g.translate(20, 17); g.rotate(t * 12); g.strokeStyle = 'rgba(200,200,210,.7)'; g.lineWidth = 1.4; for (let k = 0; k < 3; k++) { g.rotate(TAU / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(9, 0); g.stroke(); } g.restore(); g.restore(); v.rider.x = v.x; v.rider.y = v.y; v.rider.a = v.a; g.save(); g.translate(0, 0); g.scale(1, 1); drawCat(g, Object.assign(v.rider, {})); g.restore(); }
+    { const v = vac; g.save(); g.translate(v.x, v.y); g.scale(1.28, 1.28); g.fillStyle = 'rgba(40,15,0,.3)'; U.circle(g, 4, 6, 27); g.fill(); g.rotate(v.a); g.fillStyle = '#2b2d34'; U.circle(g, 0, 0, 26); g.fill(); g.fillStyle = '#3c3f48'; U.circle(g, 0, 0, 21); g.fill(); g.strokeStyle = '#555a66'; g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 24, -1.1, 1.1); g.stroke(); g.fillStyle = Math.sin(t * 3) > 0 ? '#3dff9a' : '#1f7a4c'; U.circle(g, 15, 0, 2); g.fill(); g.save(); g.translate(20, 17); g.rotate(t * 12); g.strokeStyle = 'rgba(200,200,210,.7)'; g.lineWidth = 1.4; for (let k = 0; k < 3; k++) { g.rotate(TAU / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(9, 0); g.stroke(); } g.restore(); g.restore(); v.rider.x = v.x; v.rider.y = v.y; v.rider.a = v.a; g.save(); g.translate(0, 0); g.scale(1, 1); drawCat(g, Object.assign(v.rider, {})); g.restore(); }
     const sorted = cats.slice().sort((a, b) => (a.state === 'sleep' ? 0 : 1) - (b.state === 'sleep' ? 0 : 1)); for (const c of sorted) drawCat(g, c);
     g.font = '700 18px "Segoe UI", sans-serif'; g.textAlign = 'center'; for (const z of zs) { g.globalAlpha = Math.min(1, z.t * 3, (2.4 - z.t) * 2) * 0.9; g.fillStyle = '#fff'; g.strokeStyle = '#4b3a8a'; g.lineWidth = 3; g.strokeText('Z', z.x, z.y); g.fillText('Z', z.x, z.y); } g.globalAlpha = 1;
     if (m.power > 0.05) { for (const s of sparks) { g.globalAlpha = (1 - s.t / 0.35) * 0.5 * m.power; g.fillStyle = '#ff2a2a'; U.circle(g, s.x, s.y, 4 * (1 - s.t / 0.35)); g.fill(); } g.globalAlpha = m.power; U.glow(g, m.x, m.y, 36, 'rgba(255,30,30,A)', 0.8); g.fillStyle = '#ff1f1f'; U.circle(g, m.x, m.y, 6 + Math.sin(t * 40) * 0.8); g.fill(); g.fillStyle = '#fff'; U.circle(g, m.x, m.y, 2.2); g.fill(); g.globalAlpha = 1; }

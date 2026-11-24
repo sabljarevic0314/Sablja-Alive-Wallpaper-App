@@ -22,11 +22,20 @@
   .val { min-width: 54px; text-align: right; opacity: .85; font-variant-numeric: tabular-nums; }
   .keys { margin-top: 16px; opacity: .7; font-size: 12px; }
   kbd { background: rgba(255,255,255,.18); border-radius: 5px; padding: 1px 6px; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .kofi { display: inline-flex; align-items: center; gap: 8px; flex: none; cursor: pointer; border: 0; border-radius: 999px; padding: 9px 16px; font: 600 14px "Segoe UI", system-ui, sans-serif; color: #fff; background: #ff5e5b; box-shadow: 0 4px 14px rgba(255,94,91,.35); transition: .15s; }
+  .kofi:hover { background: #ff716e; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,94,91,.45); }
+  .kofi:focus-visible { outline: 2px solid #ffe14d; outline-offset: 2px; }
+  .support { margin-top: 20px; padding: 14px 18px; border-radius: 16px; background: rgba(255,94,91,.14); display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+  .support small { opacity: .75; display: block; }
 </style>
 </head>
 <body>
-<h1>🌊 Sablja Alive Wallpaper</h1>
-<div class="sub">Your desktop icons are the level. Pick a world.</div>
+<div class="top">
+  <div><h1>🌊 Sablja Alive Wallpaper</h1>
+  <div class="sub">Your desktop icons are the level. Pick a world.</div></div>
+  <button class="kofi" data-kofi title="Opens ko-fi.com/sabljarevic in your browser">☕ Support on Ko-fi</button>
+</div>
 <div class="grid" id="grid"></div>
 <div class="panel">
   <div class="row"><div>Auto-rotate worlds<small>Cycle through all modes automatically</small></div><div style="display:flex;gap:10px;align-items:center"><input type="range" id="rot" min="1" max="60" step="1"><span class="val" id="rotv"></span><input type="checkbox" id="auto"></div></div>
@@ -38,7 +47,8 @@
   <div class="row"><div>Jokes &amp; speech bubbles</div><input type="checkbox" id="humor"></div>
   <div class="row"><div>Start with Windows</div><input type="checkbox" id="startup"></div>
 </div>
-<div class="keys">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd> next / previous world &middot; Tray icon → right-click for quick switching</div>
+<div class="support"><div>Enjoying your living desktop?<small>Sablja Alive Wallpaper is made by one person. A coffee keeps new worlds coming.</small></div><button class="kofi" data-kofi>☕ Buy me a coffee</button></div>
+<div class="keys">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd> next / previous world &middot; Tray icon: click for this window, right-click for quick switching</div>
 <script>
 const $ = (id) => document.getElementById(id);
 let S = {}, modes = [];
@@ -55,6 +65,7 @@ function render() {
 }
 const bind = (id, key, conv = (v) => v) => $(id).addEventListener('input', () => { const el = $(id); S[key] = conv(el.type === 'checkbox' ? el.checked : el.value); wp.updateSettings({ [key]: S[key] }); render(); });
 bind('auto', 'autoRotate'); bind('rot', 'rotateMinutes', Number); bind('fps', 'fps', Number); bind('scale', 'scale', Number); bind('lowPower', 'lowPower'); bind('autoBattery', 'autoBattery'); bind('mouse', 'mouse'); bind('humor', 'humor'); bind('startup', 'startup');
+for (const b of document.querySelectorAll('[data-kofi]')) b.onclick = () => wp.openKofi();
 wp.getInit().then((i) => { S = i.settings; modes = i.modes; render(); });
 wp.onSettings((s) => { S = s; render(); });
 </script>

@@ -3,3 +3,4 @@ dist/
 build/
 *.log
 .claude/
+tools/tester/last-smoke-report.md

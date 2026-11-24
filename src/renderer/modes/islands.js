@@ -6,6 +6,7 @@ Modes.islands = function (E) {
   const rOf = (ic) => ic.r * 1.3 + 20;
   let bg = null, bgKey = '', marks = [], feats = [], obst = [], boats = [], sharks = [], turtles = [], gulls = [], clouds = [];
   let ripples = [], balls = [], jumps = [], dolphins = [], sub = null, spray = [], subT = 14, dolT = 7, quipCool = 8, idleT = 0, rippleT = 0, jumpT = 3;
+  let whale = null, whaleT = 30, mantas = [], school = [], frontT = 20;
 
   // ------------------------------------------------------------ sprites
   const palm = U.sprite(110, (g) => {
@@ -17,6 +18,26 @@ Modes.islands = function (E) {
     }
     g.fillStyle = '#7a4a1e'; U.circle(g, 0, 0, 4.2); g.fill(); g.fillStyle = '#a56a33'; U.circle(g, 2.6, -2, 2.4); g.fill(); U.circle(g, -2.4, 2.2, 2.2); g.fill();
   });
+  // more vegetation so islands don't all look alike
+  const palm2 = U.sprite(110, (g) => {
+    g.fillStyle = 'rgba(0,60,50,.25)'; U.ellipse(g, 7, 10, 28, 24); g.fill();
+    for (let k = 0; k < 7; k++) { const a = (k / 7) * TAU + 0.3; g.save(); g.rotate(a); g.fillStyle = k % 2 ? '#7cc243' : '#93d24e'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(18, -11, 36, 3); g.quadraticCurveTo(18, 5, 0, 0); g.fill(); g.strokeStyle = 'rgba(40,90,20,.45)'; g.lineWidth = 1; for (let q = 6; q < 34; q += 4) { g.beginPath(); g.moveTo(q, 0); g.lineTo(q + 3, -5); g.stroke(); } g.restore(); }
+    g.fillStyle = '#6a4a1e'; U.circle(g, 0, 0, 4); g.fill(); g.fillStyle = '#5a3a14'; for (const [x, y] of [[3, -2], [-3, 2], [2, 3]]) { U.circle(g, x, y, 2.6); g.fill(); }
+  });
+  const broad = U.sprite(100, (g) => {
+    const r = U.rng(5); g.fillStyle = 'rgba(0,60,50,.28)'; U.circle(g, 8, 10, 30); g.fill();
+    for (const [x, y, rr, c] of [[0, 0, 30, '#2f8a3a'], [-10, -6, 18, '#3fa548'], [9, -9, 16, '#3fa548'], [6, 8, 17, '#37983f'], [-7, -12, 10, '#5cc45a'], [8, -14, 8, '#5cc45a']]) { g.fillStyle = c; U.blob(g, x, y, rr, (r() * 1e6) | 0, 0.15, 14); g.fill(); }
+  });
+  const bush = U.sprite(60, (g) => {
+    const r = U.rng(9); g.fillStyle = 'rgba(0,60,50,.25)'; U.circle(g, 5, 6, 16); g.fill(); g.fillStyle = '#2e7a34'; U.blob(g, 0, 0, 16, 12, 0.2, 12); g.fill(); g.fillStyle = '#3d9443'; U.blob(g, -3, -3, 10, 13, 0.2, 10); g.fill();
+    for (let i = 0; i < 7; i++) { const a = r() * TAU, d = r() * 12, x = Math.cos(a) * d, y = Math.sin(a) * d; g.fillStyle = i % 2 ? '#ff4d6d' : '#ff8fab'; for (let k = 0; k < 5; k++) { U.circle(g, x + Math.cos(k * 1.26) * 2.2, y + Math.sin(k * 1.26) * 2.2, 1.8); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, x, y, 1); g.fill(); }
+  });
+  const banana = U.sprite(90, (g) => {
+    g.fillStyle = 'rgba(0,60,50,.25)'; U.ellipse(g, 6, 8, 26, 22); g.fill();
+    for (let k = 0; k < 6; k++) { g.save(); g.rotate(k / 6 * TAU + 0.5); g.fillStyle = k % 2 ? '#8ccf4a' : '#a4dc5c'; g.beginPath(); g.ellipse(18, 0, 18, 8, 0, 0, TAU); g.fill(); g.strokeStyle = '#6aa83a'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(2, 0); g.lineTo(34, 0); g.stroke(); g.strokeStyle = 'rgba(60,110,30,.4)'; g.lineWidth = 0.8; for (let q = 8; q < 32; q += 4) { g.beginPath(); g.moveTo(q, 0); g.lineTo(q + 3, -7); g.moveTo(q, 0); g.lineTo(q + 3, 7); g.stroke(); } g.restore(); }
+    g.fillStyle = '#e8c547'; for (let i = 0; i < 4; i++) { U.ellipse(g, 3 + i * 2, -2 + (i % 2) * 3, 3, 1.4, 0.6); g.fill(); }
+  });
+  const TREES = { palm: [palm, 55], palm2: [palm2, 55], tree: [broad, 50], bush: [bush, 30], banana: [banana, 45] };
   const itemSpr = {};
   function item(type, v) {
     const key = type + v; if (itemSpr[key]) return itemSpr[key];
@@ -33,6 +54,19 @@ Modes.islands = function (E) {
         case 'ball': { const r = 9; for (let k = 0; k < 6; k++) { g.fillStyle = ['#ff4d6d', '#fff', '#4cc9f0', '#fff', '#ffd23f', '#fff'][k]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, k * TAU / 6, (k + 1) * TAU / 6); g.fill(); } g.strokeStyle = 'rgba(0,0,0,.25)'; U.circle(g, 0, 0, r); g.stroke(); break; }
         case 'surf': g.save(); g.rotate(0.6); g.fillStyle = C; g.beginPath(); g.ellipse(0, 0, 8, 22, 0, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.fillRect(-1.2, -20, 2.4, 40); g.restore(); break;
         case 'tiki': g.fillStyle = '#7a4a22'; g.fillRect(-13, -9, 26, 24); g.fillStyle = '#d9a441'; g.beginPath(); g.moveTo(-18, -4); g.lineTo(0, -22); g.lineTo(18, -4); g.lineTo(14, 2); g.lineTo(-14, 2); g.fill(); g.strokeStyle = '#a97a1f'; g.lineWidth = 1.2; for (let k = -12; k <= 12; k += 4) { g.beginPath(); g.moveTo(k, 2); g.lineTo(k * 0.15, -20); g.stroke(); } g.fillStyle = '#3a2410'; g.fillRect(-4, 4, 8, 11); g.fillStyle = '#ff7b00'; U.circle(g, 14, -2, 2.4); g.fill(); break;
+        case 'moai': { // carved tiki statue (3/4 view): tall wooden face with a leaf crown
+          const wood = ['#8a5a2b', '#7a4f26', '#94683a'][v % 3];
+          g.fillStyle = 'rgba(60,40,0,.3)'; U.ellipse(g, 6, 18, 14, 6); g.fill();
+          g.fillStyle = '#2f8a3a'; for (let k = -2; k <= 2; k++) { g.save(); g.translate(k * 4, -30); g.rotate(k * 0.35); U.ellipse(g, 0, -6, 3, 9); g.fill(); g.restore(); }
+          g.fillStyle = wood; g.beginPath(); g.roundRect(-11, -30, 22, 50, 6); g.fill();
+          g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(4, -30, 7, 50);
+          g.fillStyle = '#3a2410'; g.fillRect(-12, -22, 24, 3); g.fillRect(-12, 6, 24, 3);
+          g.fillStyle = '#f3e2b5'; U.ellipse(g, -5, -13, 4, 3.4); g.fill(); U.ellipse(g, 5, -13, 4, 3.4); g.fill();
+          g.fillStyle = '#1b1008'; U.circle(g, -5, -13, 1.8); g.fill(); U.circle(g, 5, -13, 1.8); g.fill();
+          g.fillStyle = '#5a3818'; g.beginPath(); g.moveTo(0, -11); g.lineTo(-3, -3); g.lineTo(3, -3); g.closePath(); g.fill();
+          g.fillStyle = '#1b1008'; g.beginPath(); g.roundRect(-8, 0, 16, 5, 2); g.fill(); g.fillStyle = '#f3e2b5'; for (let k = -6; k <= 4; k += 3.4) g.fillRect(k, 0.6, 2, 2);
+          g.fillStyle = '#c0392b'; g.fillRect(-11, 12, 22, 2); break;
+        }
         case 'star': g.fillStyle = '#ff7f50'; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 4 : 11, a = k * TAU / 10 - 1.57; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); break;
         case 'xmark': g.strokeStyle = '#d62828'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, -10); g.lineTo(10, 10); g.moveTo(10, -10); g.lineTo(-10, 10); g.stroke(); g.fillStyle = '#6b4a2b'; g.fillRect(14, -2, 3, 18); g.fillStyle = '#9aa'; g.fillRect(11, 14, 9, 6); break;
         default: g.fillStyle = '#ffe9d6'; g.beginPath(); g.moveTo(-9, 4); g.quadraticCurveTo(0, -14, 9, 4); g.quadraticCurveTo(0, 9, -9, 4); g.fill(); g.strokeStyle = '#e8b9a0'; g.lineWidth = 1; for (let k = -5; k <= 5; k += 3) { g.beginPath(); g.moveTo(k, 5); g.lineTo(k * 0.4, -6); g.stroke(); }
@@ -54,19 +88,39 @@ Modes.islands = function (E) {
     for (const o of isles) { const r = U.rng(o.seed + 2); g.fillStyle = 'rgba(185,145,70,.4)'; for (let i = 0; i < 40 + o.n * 20; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 0.95, x = o.cx + Math.cos(a) * o.rx * d, y = o.cy + Math.sin(a) * o.ry * d; g.fillRect(x, y, 2, 2); } }
     H.layer(1, O('#4fb53d', -24, 0.07));
     H.layer(1, O('#74d04f', -44, 0.08));
+    // grass tufts and wild flowers all over the green
+    g.lineCap = 'round';
+    for (const o of isles) {
+      const k = U.outCubic(U.clamp(o.grow, 0, 1)); if (k < 0.3) continue;
+      const r = U.rng(o.seed + 9), gx = Math.max(0, o.rx - 34) * k, gy = Math.max(0, o.ry - 34) * k, n = Math.round(gx * gy / 120);
+      for (let i = 0; i < n; i++) {
+        const a = r() * TAU, d = Math.sqrt(r()), x = o.cx + Math.cos(a) * gx * d, y = o.cy + Math.sin(a) * gy * d;
+        if (U.onIcon(o.icons, x, y, 2)) continue;
+        if (r() < 0.12) { g.fillStyle = ['#fff6d5', '#ffd23f', '#ff8fab', '#c9a7ff'][(r() * 4) | 0]; for (let q = 0; q < 4; q++) { U.circle(g, x + Math.cos(q * 1.57) * 1.6, y + Math.sin(q * 1.57) * 1.6, 1.3); g.fill(); } g.fillStyle = '#ffb703'; U.circle(g, x, y, 0.9); g.fill(); continue; }
+        const blades = 3 + ((r() * 3) | 0), h = 6 + r() * 8;
+        g.strokeStyle = ['#2f8a28', '#3c9a32', '#86d957', '#a3e36b'][(r() * 4) | 0]; g.lineWidth = 1.6;
+        for (let b = 0; b < blades; b++) { const bx = x + (b - blades / 2) * 1.6, lean = (b - blades / 2) * 0.9 + (r() - 0.5); g.beginPath(); g.moveTo(bx, y); g.quadraticCurveTo(bx + lean * 0.5, y - h * 0.6, bx + lean, y - h); g.stroke(); }
+      }
+    }
     // features + obstacles
     feats = []; obst = [];
     for (const o of isles) {
-      const r = U.rng(o.seed + 5), want = { palm: 2 + Math.round(o.n * 0.8), item: 1 + Math.round(o.n * 0.35) }, got = { palm: 0, item: 0 }, ic = o.icons[0];
-      for (let tries = 0; tries < 80 && (got.palm < want.palm || got.item < want.item); tries++) {
-        const kind = got.palm < want.palm ? 'palm' : 'item', a = r() * TAU, d = (kind === 'palm' ? 0.62 : 0.8) + r() * 0.25, x = o.cx + Math.cos(a) * o.rx * d, y = o.cy + Math.sin(a) * o.ry * d;
-        if (U.onIcon(o.icons, x, y, kind === 'palm' ? 14 : 8)) continue;
-        if (feats.some((q) => Math.abs(q.x - x) < 40 && Math.abs(q.y - y) < 40)) continue;
-        got[kind]++; feats.push(kind === 'palm' ? { k: 'palm', x, y, ic, sc: 0.8 + r() * 0.45, ph: r() * TAU } : { k: ITEMS[(r() * ITEMS.length) | 0], x, y, ic, ph: r() * TAU, v: (r() * 4) | 0 });
-      }
-      // obstacles: circles along the oval's long axis so boats keep off the whole island
-      const n = Math.max(1, Math.round(Math.max(o.rx, o.ry) / Math.min(o.rx, o.ry))), horiz = o.rx >= o.ry, R = Math.min(o.rx, o.ry) + 30;
-      for (let i = 0; i < n; i++) { const f = n === 1 ? 0 : (i / (n - 1) - 0.5) * 2, L = (Math.max(o.rx, o.ry) - Math.min(o.rx, o.ry)); obst.push({ x: o.cx + (horiz ? f * L : 0), y: o.cy + (horiz ? 0 : f * L), r: R }); }
+      const r = U.rng(o.seed + 5), ic = o.icons[0], mn = Math.min(o.rx, o.ry);
+      const style = o.seed % 3; // 0 = palm beach, 1 = jungle isle, 2 = mixed
+      const treeKinds = style === 0 ? ['palm', 'palm', 'palm2', 'bush'] : style === 1 ? ['tree', 'banana', 'palm2', 'tree', 'bush'] : ['palm', 'tree', 'banana', 'bush', 'palm2'];
+      const nTrees = 3 + Math.round(o.n * 0.9), nBeach = 1 + Math.round(o.n * 0.3), nGrass = o.n > 2 && r() < 0.7 ? 1 : 0;
+      const nHuts = o.n >= 3 ? 1 + Math.floor(o.n / 4) : o.n === 2 && r() < 0.5 ? 1 : 0, nTiki = o.n >= 8 ? 2 : o.n >= 4 ? 1 : 0, nSeals = o.n >= 2 ? 1 + (o.n >= 5 ? 1 : 0) + (r() < 0.4 ? 1 : 0) : r() < 0.3 ? 1 : 0;
+      const at = (dIn) => { const a = r() * TAU; return [a, o.cx + Math.cos(a) * (o.rx - dIn), o.cy + Math.sin(a) * (o.ry - dIn)]; };
+      const clear = (x, y, pad, sp) => !U.onIcon(o.icons, x, y, pad) && !feats.some((q) => Math.abs(q.x - x) < sp && Math.abs(q.y - y) < sp);
+      for (let i = 0, made = 0; i < 80 && made < nHuts; i++) { const [, x, y] = at(40 + r() * mn * 0.3); if (!clear(x, y, 22, 50)) continue; made++; feats.push({ k: 'tiki', x, y, ic, ph: r() * TAU, v: (r() * 4) | 0 }); }
+      for (let i = 0, made = 0; i < 80 && made < nTiki; i++) { const [, x, y] = at(36 + r() * mn * 0.3); if (!clear(x, y, 18, 44)) continue; made++; feats.push({ k: 'moai', x, y, ic, ph: r() * TAU, v: (r() * 3) | 0 }); }
+      for (let i = 0, made = 0; i < 160 && made < nTrees; i++) { const [, x, y] = at(26 + r() * Math.max(10, mn * 0.45)); if (!clear(x, y, 6, 32)) continue; made++; const k = treeKinds[(r() * treeKinds.length) | 0]; feats.push({ k, x, y, ic, sc: 0.75 + r() * 0.4, ph: r() * TAU }); }
+      for (let i = 0, made = 0; i < 60 && made < nBeach; i++) { const [a, x, y] = at(10 + r() * 6); if (!clear(x, y, 8, 34)) continue; made++; const kind = U.pick(['umbrella', 'umbrella', 'castle', 'crab', 'star', 'surf', 'towel']); feats.push({ k: kind, x, y, ic, ph: r() * TAU, v: (r() * 4) | 0, out: a });
+        if (kind === 'umbrella') feats.push({ k: 'chair', x: x + Math.cos(a + 1.2) * 16, y: y + Math.sin(a + 1.2) * 16, ic, v: (r() * 4) | 0, rot: a + Math.PI / 2, ph: 0 }); }
+      for (let i = 0, made = 0; i < 40 && made < nGrass; i++) { const [, x, y] = at(36 + r() * mn * 0.25); if (!clear(x, y, 20, 46)) continue; made++; feats.push({ k: U.pick(['fire', 'fire', 'xmark']), x, y, ic, ph: r() * TAU, v: (r() * 4) | 0 }); }
+      for (let i = 0, made = 0; i < 60 && made < nSeals; i++) { const [a, x, y] = at(6 + r() * 8); if (!clear(x, y, 12, 40)) continue; made++; feats.push({ k: 'seal', x, y, ic, ph: r() * TAU, out: a, v: (r() * 3) | 0, bark: U.rand(8, 30), barking: 0 }); }
+      // obstacle = the island's own oval: sand edge (+7) and the blob outline's worst-case bulge (~13%)
+      obst.push({ x: o.cx, y: o.cy, rx: (o.rx + 7) * 1.13, ry: (o.ry + 7) * 1.13 });
     }
     feats.sort((p, q) => p.y - q.y);
   }
@@ -88,31 +142,65 @@ Modes.islands = function (E) {
     sharks = [0, 1].map((i) => ({ x: r() * E.w, y: r() * E.h, a: r() * TAU, tail: 0, tx: r() * E.w, ty: r() * E.h, off: r() * TAU, dir: i ? -1 : 1, food: null }));
     turtles = Array.from({ length: 3 }, () => ({ x: r() * E.w, y: r() * E.h, a: r() * TAU, ph: r() * TAU, tx: r() * E.w, ty: r() * E.h }));
     gulls = Array.from({ length: 5 }, () => ({ cx: r() * E.w, cy: r() * E.h, rad: 70 + r() * 90, a: r() * TAU, sp: 0.4 + r() * 0.4, ph: r() * TAU }));
-    clouds = Array.from({ length: 3 }, () => ({ x: r() * E.w, y: r() * E.h, s: 0.7 + r() * 0.6, v: 6 + r() * 8, seed: (r() * 1e6) | 0 }));
+    clouds = Array.from({ length: 6 }, () => ({ x: r() * E.w, y: r() * E.h, s: 0.7 + r() * 0.7, v: 6 + r() * 8, seed: (r() * 1e6) | 0 }));
+    mantas = [0, 1].map(() => ({ x: r() * E.w, y: r() * E.h, a: r() * TAU, tx: r() * E.w, ty: r() * E.h, ph: r() * TAU }));
+    school = Array.from({ length: 26 }, () => ({ x: E.w * 0.5 + (r() - 0.5) * 80, y: E.h * 0.5 + (r() - 0.5) * 80, a: r() * TAU, ph: r() * TAU })); school.tx = r() * E.w; school.ty = r() * E.h;
   }
   init();
 
+  // obstacles are ovals: k < 1 means (x, y) is within `pad` px of the island
+  const ovalK = (q, x, y, pad) => Math.hypot((x - q.x) / Math.max(4, q.rx + pad), (y - q.y) / Math.max(4, q.ry + pad));
+  const onLand = (x, y, pad = 0) => obst.some((q) => ovalK(q, x, y, pad) < 1);
   function avoid(x, y, pad) {
     let vx = 0, vy = 0;
-    for (const o of obst) { const R = o.r + pad, dx = x - o.x, dy = y - o.y, d = Math.hypot(dx, dy); if (d < R * 1.35) { const f = Math.pow(1 - d / (R * 1.35), 1.5) * 2; vx += (dx / (d || 1)) * f; vy += (dy / (d || 1)) * f; } }
+    for (const q of obst) {
+      const k = ovalK(q, x, y, pad); if (k >= 1.35) continue;
+      const ax = Math.max(4, q.rx + pad), ay = Math.max(4, q.ry + pad), nx = (x - q.x) / (ax * ax), ny = (y - q.y) / (ay * ay), nl = Math.hypot(nx, ny) || 1, f = Math.pow(1 - k / 1.35, 1.5) * 2;
+      vx += (nx / nl) * f; vy += (ny / nl) * f;
+    }
     return [vx, vy];
   }
-  function seaPoint() {
-    for (let i = 0; i < 14; i++) { const x = 40 + Math.random() * (E.w - 80), y = 40 + Math.random() * (E.h - 80); if (obst.every((o) => U.dist(x, y, o.x, o.y) > o.r + 50)) return [x, y]; }
+  function seaPoint(pad = 50) {
+    for (let i = 0; i < 30; i++) { const x = 40 + Math.random() * (E.w - 80), y = 40 + Math.random() * (E.h - 80); if (!onLand(x, y, pad)) return [x, y]; }
     return [Math.random() * E.w, Math.random() * E.h];
+  }
+  // a straight run (dolphin jump, flying fish) that stays over open water the whole way
+  function seaRun(dist, pad) {
+    for (let i = 0; i < 40; i++) {
+      const [x, y] = seaPoint(pad), a = Math.random() * TAU; let ok = true;
+      for (let s = 0; s <= 6 && ok; s++) { const px = x + Math.cos(a) * dist * s / 6, py = y + Math.sin(a) * dist * s / 6; if (onLand(px, py, pad) || px < 20 || py < 20 || px > E.w - 20 || py > E.h - 20) ok = false; }
+      if (ok) return [x, y, a];
+    }
+    return null;
   }
   function steer(o, tx, ty, speed, turnRate, pad, dt) {
     const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1, [ax, ay] = avoid(o.x, o.y, pad);
     let want = Math.atan2(dy / d + ay * 2.2, dx / d + ax * 2.2), rate = turnRate;
     // look ahead: if land is in front, turn hard towards the side with open water
     const look = Math.max(50, speed * 1.6), hx = o.x + Math.cos(o.a) * look, hy = o.y + Math.sin(o.a) * look;
-    for (const q of obst) { const ox = hx - q.x, oy = hy - q.y; if (ox * ox + oy * oy < (q.r + pad) * (q.r + pad)) { const side = Math.sign(Math.cos(o.a) * (q.y - o.y) - Math.sin(o.a) * (q.x - o.x)) || 1; want = o.a - side * 1.2; rate = turnRate * 2.5; break; } }
+    for (const q of obst) { if (ovalK(q, hx, hy, pad) < 1) { const side = Math.sign(Math.cos(o.a) * (q.y - o.y) - Math.sin(o.a) * (q.x - o.x)) || 1; want = o.a - side * 1.2; rate = turnRate * 2.5; break; } }
     o.a = U.turn(o.a, want, rate * dt);
     o.x += Math.cos(o.a) * speed * dt; o.y += Math.sin(o.a) * speed * dt;
     // never sail onto land: push back out to the shoreline
-    for (const q of obst) { const ox = o.x - q.x, oy = o.y - q.y, dd = Math.hypot(ox, oy) || 1, lim = q.r * 0.9 + pad; if (dd < lim) { o.x = q.x + (ox / dd) * lim; o.y = q.y + (oy / dd) * lim; } }
+    for (const q of obst) { const k = ovalK(q, o.x, o.y, pad * 0.7); if (k < 1) { if (k < 0.05) { o.x = q.x + q.rx + pad; continue; } o.x = q.x + (o.x - q.x) / k; o.y = q.y + (o.y - q.y) / k; } }
     if (o.x < -60 || o.x > E.w + 60 || o.y < -60 || o.y > E.h + 60) { o.a += Math.PI; o.x = U.clamp(o.x, -55, E.w + 55); o.y = U.clamp(o.y, -55, E.h + 55); }
     return d;
+  }
+  function separate(dt) {
+    const L = [];
+    for (const b of boats) L.push([b, b.type === 'sail' ? 22 : 28]);
+    for (const s of sharks) L.push([s, 30]);
+    for (const tt of turtles) L.push([tt, 18]);
+    if (sub && sub.state === 'surf') L.push([sub, 40]);
+    if (whale) L.push([whale, 70]);
+    const k = Math.min(1, dt * 5);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const [a, ra] = L[i], [b, rb] = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = ra + rb;
+      if (d >= min) continue;
+      const push = (min - d) * k, wa = rb / (ra + rb), wb = ra / (ra + rb), nx = dx / d, ny = dy / d;
+      a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * wb; b.y += ny * push * wb;
+      if (d < min * 0.5) for (const o of [a, b]) if (o.tx != null && o !== whale && o !== sub) [o.tx, o.ty] = seaPoint(); // jammed (narrow channel): both head somewhere else
+    }
   }
   const ripple = (x, y, max = 40, a = 0.5) => ripples.push({ x, y, r: 2, max, a, v: max * 1.1 });
 
@@ -181,7 +269,7 @@ Modes.islands = function (E) {
     const wave = Math.sin(E.time * 8) * 4; g.strokeStyle = '#ff9f1c'; g.lineWidth = 2; g.beginPath(); g.moveTo(s.x, s.y - 2); g.lineTo(s.x + 3, s.y - 9 + wave); g.stroke();
   }
   function drawGull(g, b) {
-    const x = b.cx + Math.cos(b.a) * b.rad, y = b.cy + Math.sin(b.a) * b.rad, ang = b.a + Math.PI / 2, flap = Math.sin(E.time * 9 + b.ph);
+    const x = b.cx + Math.cos(b.a) * b.rad, y = b.cy + Math.sin(b.a) * b.rad, ang = b.a + Math.PI, flap = Math.sin(E.time * 9 + b.ph);
     for (const [ox, oy, al] of [[22, 34, 0.12], [0, 0, 1]]) {
       g.save(); g.translate(x + ox, y + oy); g.rotate(ang); g.globalAlpha = al; g.fillStyle = al < 1 ? '#003' : '#fff';
       U.ellipse(g, -6 * (1 - Math.abs(flap) * 0.3), 0, 9 * (0.5 + Math.abs(flap) * 0.5), 3, 0.2 * flap); g.fill(); U.ellipse(g, 6 * (1 - Math.abs(flap) * 0.3), 0, 9 * (0.5 + Math.abs(flap) * 0.5), 3, -0.2 * flap); g.fill();
@@ -196,9 +284,23 @@ Modes.islands = function (E) {
     g.fillStyle = '#ffe14d'; U.circle(g, 8, 0, 6); g.fill(); g.fillStyle = '#ff8c1a'; U.ellipse(g, 14, 0, 3.5, 2.6); g.fill(); g.fillStyle = '#111'; U.circle(g, 9, -3, 1); g.fill(); U.circle(g, 9, 3, 1); g.fill();
     g.restore();
   }
+  function drawWhale(g, w) {
+    const a = 0.3 + w.surf * 0.65, sw = Math.sin(w.tail) * 0.25; g.save(); g.translate(w.x, w.y); g.rotate(w.a); g.globalAlpha = a;
+    if (w.surf > 0.4) { g.fillStyle = `rgba(255,255,255,${(w.surf - 0.4) * 0.6})`; U.ellipse(g, 0, 0, 74, 26); g.fill(); }
+    g.save(); g.translate(-52, 0); g.rotate(sw); g.fillStyle = '#34506a'; g.beginPath(); g.moveTo(6, 0); g.quadraticCurveTo(-10, -8, -22, -26); g.quadraticCurveTo(-16, -6, -18, 0); g.quadraticCurveTo(-16, 6, -22, 26); g.quadraticCurveTo(-10, 8, 6, 0); g.fill(); g.restore();
+    g.fillStyle = '#3d5a76'; g.beginPath(); g.moveTo(62, 0); g.bezierCurveTo(56, -22, -10, -22, -54, -4); g.lineTo(-54, 4); g.bezierCurveTo(-10, 22, 56, 22, 62, 0); g.fill();
+    g.fillStyle = '#34506a'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(22, sd * 14); g.quadraticCurveTo(8, sd * 40, -4, sd * 38); g.quadraticCurveTo(4, sd * 22, 6, sd * 14); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.18)'; U.ellipse(g, 20, -6, 26, 5); g.fill(); g.fillStyle = 'rgba(200,210,220,.5)'; for (const [x, y] of [[40, 6], [44, -4], [30, 9], [-20, -6]]) { U.circle(g, x, y, 1.8); g.fill(); }
+    g.fillStyle = '#1e2e40'; U.ellipse(g, 32, 0, 2.5, 1.5); g.fill(); g.restore();
+  }
   function drawCloud(g, c, shadow) {
-    const r = U.rng(c.seed); g.save(); if (shadow) g.translate(70, 95); g.fillStyle = shadow ? 'rgba(0,40,90,.07)' : 'rgba(255,255,255,.32)';
-    for (let i = 0; i < 6; i++) { const a = r() * TAU, d = r() * 55 * c.s; U.circle(g, c.x + Math.cos(a) * d * 1.6, c.y + Math.sin(a) * d * 0.6, (26 + r() * 22) * c.s); g.fill(); } g.restore();
+    const r = U.rng(c.seed), puffs = [];
+    for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * 60 * c.s; puffs.push([c.x + Math.cos(a) * d * 1.7, c.y + Math.sin(a) * d * 0.6, (24 + r() * 24) * c.s]); }
+    const layer = (dx, dy, k, ox, oy, style) => { g.fillStyle = style; g.beginPath(); for (const [x, y, rr] of puffs) { const cx = x + dx + rr * ox, cy = y + dy + rr * oy; g.moveTo(cx + rr * k, cy); g.arc(cx, cy, rr * k, 0, TAU); } g.fill(); };
+    if (shadow) { layer(70, 95, 1, 0, 0, 'rgba(0,40,90,.09)'); return; }
+    layer(0, 0, 1, 0.12, 0.18, 'rgba(196,214,232,.8)');
+    layer(0, 0, 0.9, 0, 0, 'rgba(255,255,255,.85)');
+    layer(0, 0, 0.5, -0.2, -0.25, 'rgba(255,255,255,.7)');
   }
 
   // ------------------------------------------------------------ update
@@ -209,7 +311,7 @@ Modes.islands = function (E) {
     terrain.tick();
     const m = E.mouse, t = E.time;
     for (const b of boats) {
-      const d = steer(b, b.tx, b.ty, b.type === 'pirate' ? 48 : 38, 1.1, 14, dt); b.t += dt;
+      const d = steer(b, b.tx, b.ty, b.type === 'pirate' ? 48 : 38, 1.1, b.type === 'sail' ? 22 : 28, dt); b.t += dt;
       if (d < 50 || b.t > 25) { [b.tx, b.ty] = seaPoint(); b.t = 0; }
       b.trail.push({ x: b.x - Math.cos(b.a) * 14, y: b.y - Math.sin(b.a) * 14, age: 0 }); for (const p of b.trail) p.age += dt; while (b.trail.length && b.trail[0].age > 3) b.trail.shift();
       if (b.type === 'pirate') { const navy = boats.find((o) => o.type === 'navy'); b.fire -= dt;
@@ -222,19 +324,34 @@ Modes.islands = function (E) {
       if (s.food) { tx = s.food.x; ty = s.food.y; sp = 110; s.food.t -= dt; if (s.food.t < 0) s.food = null; }
       else if (m.power > 0.3) { const oa = s.off + t * 0.8 * s.dir; tx = m.x + Math.cos(oa) * 105; ty = m.y + Math.sin(oa) * 105; sp = 85; }
       else { tx = s.tx; ty = s.ty; if (U.dist(s.x, s.y, tx, ty) < 60) [s.tx, s.ty] = seaPoint(); }
-      steer(s, tx, ty, sp, 2.2, 0, dt); s.tail += dt * (sp / 8); if (Math.random() < dt * 0.6 && sp > 60) ripple(s.x - Math.cos(s.a) * 25, s.y - Math.sin(s.a) * 25, 18, 0.25);
+      steer(s, tx, ty, sp, 2.2, 20, dt); s.tail += dt * (sp / 8); if (Math.random() < dt * 0.6 && sp > 60) ripple(s.x - Math.cos(s.a) * 25, s.y - Math.sin(s.a) * 25, 18, 0.25);
     }
     if (idleT > 6 && quipCool < 0) { const s = U.pick(sharks); E.say(s.x, s.y, U.pick(sharkQuips), 3.5); quipCool = 14; idleT = 0; }
-    for (const tt of turtles) { if (m.power > 0.5 && U.dist(tt.x, tt.y, m.x, m.y) < 220) { tt.tx = m.x; tt.ty = m.y; } else if (U.dist(tt.x, tt.y, tt.tx, tt.ty) < 40) [tt.tx, tt.ty] = seaPoint(); steer(tt, tt.tx, tt.ty, 16, 0.7, 0, dt); if (Math.random() < dt * 0.015 && quipCool < 0) { E.say(tt.x, tt.y, U.pick(turtleQuips), 3.5); quipCool = 10; } }
+    for (const tt of turtles) { if (m.power > 0.5 && U.dist(tt.x, tt.y, m.x, m.y) < 220) { tt.tx = m.x; tt.ty = m.y; } else if (U.dist(tt.x, tt.y, tt.tx, tt.ty) < 40) [tt.tx, tt.ty] = seaPoint(); steer(tt, tt.tx, tt.ty, 16, 0.7, 16, dt); if (Math.random() < dt * 0.015 && quipCool < 0) { E.say(tt.x, tt.y, U.pick(turtleQuips), 3.5); quipCool = 10; } }
     for (const gl of gulls) gl.a += gl.sp * dt;
-    for (const c of clouds) { c.x += c.v * dt; if (c.x > E.w + 200) c.x = -200; }
+    for (const f of feats) if (f.k === 'seal') { f.bark -= dt; if (f.barking > 0) f.barking -= dt; if (f.bark < 0) { f.bark = U.rand(14, 40); f.barking = 1.2; if (quipCool < 0 && Math.random() < 0.5) { E.say(f.x, f.y - 10, U.pick(['ARF!', 'arf arf', 'sunbathing, go away', 'got any fish?']), 2); quipCool = 7; } } }
+    for (let i = clouds.length - 1; i >= 0; i--) { const c = clouds[i]; c.x += c.v * dt; if (c.x > E.w + 260) { if (c.temp) clouds.splice(i, 1); else c.x = -200; } }
+    // now and then a bank of clouds rolls over
+    frontT -= dt; if (frontT < 0) { frontT = U.rand(35, 70); const n = 4 + ((Math.random() * 5) | 0), y0 = Math.random() * E.h; for (let i = 0; i < n; i++) clouds.push({ x: -260 - Math.random() * 500, y: U.clamp(y0 + (Math.random() - 0.5) * E.h * 0.7, 0, E.h), s: 0.8 + Math.random() * 0.9, v: 10 + Math.random() * 6, seed: (Math.random() * 1e6) | 0, temp: true }); }
+    // manta rays + a fish school glide under the surface
+    for (const mt of mantas) { if (U.dist(mt.x, mt.y, mt.tx, mt.ty) < 60) [mt.tx, mt.ty] = seaPoint(); steer(mt, mt.tx, mt.ty, 24, 0.5, -20, dt); mt.ph += dt * 2; }
+    { if (U.dist(school[0].x, school[0].y, school.tx, school.ty) < 80) [school.tx, school.ty] = seaPoint(); let cx = 0, cy = 0; for (const f of school) { cx += f.x; cy += f.y; } cx /= school.length; cy /= school.length;
+      for (const f of school) { const scare = m.power > 0.3 && U.dist(f.x, f.y, m.x, m.y) < 120; const want = scare ? Math.atan2(f.y - m.y, f.x - m.x) : Math.atan2(school.ty - f.y + (cy - f.y) * 2, school.tx - f.x + (cx - f.x) * 2); f.a = U.turn(f.a, want, (scare ? 8 : 2.5) * dt); const sp = scare ? 120 : 40; f.x += Math.cos(f.a) * sp * dt; f.y += Math.sin(f.a) * sp * dt; f.ph += dt * 12;
+        for (const q of obst) { const k = ovalK(q, f.x, f.y, 6); if (k < 1 && k > 0.05) { f.x = q.x + (f.x - q.x) / k; f.y = q.y + (f.y - q.y) / k; } } } }
+    // a whale cruises through, surfacing to blow
+    whaleT -= dt; if (!whale && whaleT < 0) { const side = Math.random() < 0.5; whale = { x: side ? -160 : E.w + 160, y: U.rand(E.h * 0.2, E.h * 0.8), a: side ? 0 : Math.PI, tx: side ? E.w + 200 : -200, ty: U.rand(E.h * 0.2, E.h * 0.8), surf: 0, cyc: 0, blown: false, tail: 0 }; }
+    if (whale) { const w = whale; steer(w, w.tx, w.ty, 22, 0.35, 60, dt); w.cyc += dt; w.tail += dt * 1.6; const phase = (w.cyc % 16) / 16; w.surf = U.clamp(Math.sin(phase * Math.PI) * 2.2 - 0.6, 0, 1);
+      if (w.surf > 0.9 && !w.blown) { w.blown = true; const bx = w.x + Math.cos(w.a) * 30, by = w.y + Math.sin(w.a) * 30; ripple(bx, by, 50, 0.6); for (let k = 0; k < 26; k++) spray.push({ x: bx, y: by, vx: U.rand(-40, 40), vy: U.rand(-130, -40), t: 0 }); if (quipCool < 0) { E.say(bx, by - 10, U.pick(['PFFFHHHH', 'big breath...', 'excuse me, whale coming through', 'I am a large boi']), 2.4); quipCool = 8; } }
+      if (w.surf < 0.1) w.blown = false; if (w.x < -260 || w.x > E.w + 260) { whale = null; whaleT = U.rand(60, 110); } }
+    separate(dt);
     rippleT -= dt; if (m.power > 0.4 && Math.hypot(m.vx, m.vy) > 40 && rippleT < 0) { ripple(m.x, m.y, 36, 0.4); rippleT = 0.25; }
     for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.r += r.v * dt; if (r.r > r.max) ripples.splice(i, 1); }
-    jumpT -= dt; if (jumpT < 0) { const [x, y] = seaPoint(); jumps.push({ x, y, t: 0, a: Math.random() * TAU }); ripple(x, y, 28, 0.6); jumpT = 3 + Math.random() * 5; }
+    jumpT -= dt; if (jumpT < 0) { const run = seaRun(40, 18); if (run) { const [x, y, a] = run; jumps.push({ x, y, t: 0, a }); ripple(x, y, 28, 0.6); } jumpT = 3 + Math.random() * 5; }
     for (let i = jumps.length - 1; i >= 0; i--) { const j = jumps[i]; j.t += dt / 0.9; if (j.t >= 1) { ripple(j.x + Math.cos(j.a) * 40, j.y + Math.sin(j.a) * 40, 32, 0.6); jumps.splice(i, 1); } }
     // dolphins
     dolT -= dt;
-    if (dolT < 0) { dolT = U.rand(12, 24); const [x, y] = seaPoint(), a = Math.random() * TAU; for (let i = 0; i < 3; i++) dolphins.push({ x0: x + Math.cos(a + 1.57) * i * 36, y0: y + Math.sin(a + 1.57) * i * 36, a: a + U.rand(-0.15, 0.15), dist: 150, t: -i * 0.28, dur: 1.15, splashed: 0 }); }
+    if (dolT < 0) { dolT = U.rand(12, 24); const run = seaRun(150, 40);
+      if (run) { const [x, y, a] = run; for (let i = 0; i < 3; i++) { const x0 = x + Math.cos(a + 1.57) * i * 36, y0 = y + Math.sin(a + 1.57) * i * 36; let ok = true; for (let s = 0; s <= 6; s++) if (onLand(x0 + Math.cos(a) * 25 * s, y0 + Math.sin(a) * 25 * s, 30)) ok = false; if (ok) dolphins.push({ x0, y0, a, dist: 150, t: -i * 0.28, dur: 1.15, splashed: 0 }); } } }
     for (let i = dolphins.length - 1; i >= 0; i--) { const d = dolphins[i]; d.t += dt;
       if (d.t > 0 && !d.splashed) { d.splashed = 1; ripple(d.x0, d.y0, 40, 0.7); for (let k = 0; k < 8; k++) spray.push({ x: d.x0, y: d.y0, vx: U.rand(-50, 50), vy: U.rand(-80, -20), t: 0 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(d.x0, d.y0, U.pick(['eeeee!', 'so long, and thanks for all the fish', 'wheee']), 2); quipCool = 6; } }
       if (d.t >= d.dur) { const ex = d.x0 + Math.cos(d.a) * d.dist, ey = d.y0 + Math.sin(d.a) * d.dist; ripple(ex, ey, 46, 0.7); for (let k = 0; k < 8; k++) spray.push({ x: ex, y: ey, vx: U.rand(-50, 50), vy: U.rand(-80, -20), t: 0 }); dolphins.splice(i, 1); } }
@@ -242,7 +359,7 @@ Modes.islands = function (E) {
     // submarine
     subT -= dt;
     if (!sub && subT < 0) { const side = Math.random() < 0.5; sub = { x: side ? -50 : E.w + 50, y: U.rand(80, E.h - 80), a: side ? 0 : Math.PI, state: 'under', t: 0, tx: side ? E.w + 80 : -80, ty: U.rand(80, E.h - 80), life: 0 }; }
-    if (sub) { const s = sub; s.t += dt; s.life += dt; steer(s, s.tx, s.ty, s.state === 'surf' ? 24 : 34, 0.8, 8, dt); s.x = U.clamp(s.x, -90, E.w + 90);
+    if (sub) { const s = sub; s.t += dt; s.life += dt; steer(s, s.tx, s.ty, s.state === 'surf' ? 24 : 34, 0.8, 34, dt); s.x = U.clamp(s.x, -90, E.w + 90);
       if (s.state === 'under' && s.t > 7) { s.state = 'peri'; s.t = 0; } else if (s.state === 'peri' && s.t > 4) { s.state = 'surf'; s.t = 0; ripple(s.x, s.y, 70, 0.7); E.say(s.x, s.y, U.pick(['Ping.', 'yellow submarine!', 'we all live in a...', 'periscope up, desktop clear']), 3); }
       else if (s.state === 'surf' && s.t > 8) { s.state = 'under'; s.t = 0; ripple(s.x, s.y, 70, 0.7); }
       if (s.life > 12 && (s.x < -60 || s.x > E.w + 60)) { sub = null; subT = U.rand(50, 90); }
@@ -257,6 +374,10 @@ Modes.islands = function (E) {
     for (const m of marks) { const a = (Math.sin(t * m.sp + m.ph) + 1) / 2; if (a < 0.1) continue; g.globalAlpha = a * 0.5; g.beginPath(); g.arc(m.x + Math.sin(t * 0.1 + m.ph) * 6, m.y, m.len, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); }
     g.globalAlpha = 1;
     for (const r of ripples) { g.strokeStyle = `rgba(255,255,255,${r.a * (1 - r.r / r.max)})`; g.lineWidth = 2; U.circle(g, r.x, r.y, r.r); g.stroke(); }
+    // under the surface: fish school, mantas, a diving whale
+    g.fillStyle = 'rgba(0,50,110,.35)'; for (const f of school) { g.save(); g.translate(f.x, f.y); g.rotate(f.a); U.ellipse(g, 0, 0, 5, 1.8); g.fill(); g.beginPath(); g.moveTo(-4, 0); g.lineTo(-8, -2.2 * Math.sin(f.ph)); g.lineTo(-8, 2.2); g.fill(); g.restore(); }
+    for (const mt of mantas) { const fl = Math.sin(mt.ph) * 0.25; g.save(); g.translate(mt.x, mt.y); g.rotate(mt.a); g.fillStyle = 'rgba(0,40,90,.32)'; g.beginPath(); g.moveTo(22, 0); g.quadraticCurveTo(6, -30 - fl * 20, -12, -34 - fl * 24); g.quadraticCurveTo(-8, -10, -16, 0); g.quadraticCurveTo(-8, 10, -12, 34 + fl * 24); g.quadraticCurveTo(6, 30 + fl * 20, 22, 0); g.fill(); g.strokeStyle = 'rgba(0,40,90,.32)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-16, 0); g.lineTo(-44, Math.sin(mt.ph * 0.5) * 4); g.stroke(); g.restore(); }
+    if (whale) drawWhale(g, whale);
     for (const tt of turtles) drawTurtle(g, tt);
     for (const s of sharks) drawShark(g, s);
     for (const s of [sub]) if (s && s.state !== 'surf') drawSub(g);
@@ -265,10 +386,22 @@ Modes.islands = function (E) {
     for (const f of feats) {
       const k = U.outBack(U.clamp(f.ic.grow, 0, 1)); if (k < 0.05) continue;
       g.save(); g.translate(f.x, f.y); g.scale(k, k);
-      if (f.k === 'palm') { g.rotate(Math.sin(t * 0.9 + f.ph) * 0.08 + f.ph); g.scale(f.sc, f.sc); g.drawImage(palm, -55, -55); }
+      if (TREES[f.k]) { const [spr, h] = TREES[f.k]; g.rotate(Math.sin(t * 0.9 + f.ph) * (f.k === 'bush' ? 0.02 : 0.08) + f.ph); g.scale(f.sc, f.sc); g.drawImage(spr, -h, -h); }
       else if (f.k === 'fire') { g.fillStyle = '#777'; for (let q = 0; q < 7; q++) { U.circle(g, Math.cos(q * 0.9) * 8, Math.sin(q * 0.9) * 8, 3); g.fill(); } const fl = 5 + Math.sin(t * 14 + f.ph) * 1.4; g.fillStyle = '#ff8a00'; U.circle(g, 0, 0, fl + 1.5); g.fill(); g.fillStyle = '#ffd400'; U.circle(g, 0, 0, fl - 1); g.fill(); for (let q = 0; q < 4; q++) { const p = (t * 0.5 + q / 4) % 1; g.fillStyle = `rgba(90,90,90,${0.35 * (1 - p)})`; U.circle(g, 4 + p * 14 + Math.sin(p * 6 + q) * 3, -4 - p * 22, 3 + p * 6); g.fill(); } }
+      else if (f.k === 'seal') {
+        g.rotate(f.out + Math.PI / 2); g.scale(1.3, 1.3); // head towards the sea
+        const lift = Math.max(0, Math.sin(t * 0.5 + f.ph)) * 0.6 + (f.barking > 0 ? 0.4 : 0), C = ['#6e6a66', '#857a6c', '#5d6570'][f.v], C2 = ['#8a857f', '#a19482', '#79818c'][f.v];
+        g.fillStyle = 'rgba(80,50,0,.22)'; U.ellipse(g, 4, 6, 9, 20); g.fill();
+        g.fillStyle = C; g.beginPath(); g.moveTo(0, 18); g.lineTo(-6, 24); g.lineTo(6, 24); g.closePath(); g.fill();
+        U.ellipse(g, 0, 4, 9, 16); g.fill(); g.fillStyle = C2; U.ellipse(g, -1, 2, 5, 11); g.fill();
+        g.fillStyle = C; for (const sd of [-1, 1]) { g.save(); g.translate(sd * 8, -2); g.rotate(sd * (0.6 + Math.sin(t * 2 + f.ph) * 0.1)); U.ellipse(g, sd * 3, 0, 6, 2.6); g.fill(); g.restore(); }
+        g.save(); g.translate(0, -12 - lift * 4); g.scale(1 + lift * 0.15, 1 + lift * 0.15); g.fillStyle = C; U.circle(g, 0, 0, 7); g.fill();
+        g.fillStyle = '#111'; U.circle(g, -2.6, -2, 1.3); g.fill(); U.circle(g, 2.6, -2, 1.3); g.fill(); g.fillStyle = '#3a3532'; U.ellipse(g, 0, -5, 2.4, 1.8); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.6)'; g.lineWidth = 0.6; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 2, -4); g.lineTo(sd * 7, -6); g.moveTo(sd * 2, -4); g.lineTo(sd * 7, -3); g.stroke(); }
+        g.restore();
+      }
       else if (f.k === 'crab') { const cx = Math.sin(t * 0.9 + f.ph) * 14; g.strokeStyle = '#d6451f'; g.lineWidth = 1.5; for (let q = -1; q <= 1; q++) { g.beginPath(); g.moveTo(cx - 5, q * 3); g.lineTo(cx - 10, q * 4 + Math.sin(t * 12 + q) * 2); g.moveTo(cx + 5, q * 3); g.lineTo(cx + 10, q * 4 + Math.cos(t * 12 + q) * 2); g.stroke(); } g.fillStyle = '#ef5a2a'; U.ellipse(g, cx, 0, 6, 4.5); g.fill(); U.circle(g, cx - 8, -6 + Math.sin(t * 5) * 1.5, 3); g.fill(); U.circle(g, cx + 8, -6 - Math.sin(t * 5) * 1.5, 3); g.fill(); g.fillStyle = '#fff'; U.circle(g, cx - 2, -4, 1.2); g.fill(); U.circle(g, cx + 2, -4, 1.2); g.fill(); }
-      else g.drawImage(item(f.k, f.v || 0), -40, -40);
+      else { if (f.rot != null) g.rotate(f.rot); g.drawImage(item(f.k, f.v || 0), -40, -40); }
       g.restore();
     }
     for (const b of boats) drawBoat(g, b);
@@ -284,5 +417,5 @@ Modes.islands = function (E) {
   }
 
   function click(x, y) { ripple(x, y, 70, 0.7); ripple(x, y, 45, 0.7); for (const s of sharks) s.food = { x, y, t: 3 }; E.say(x, y, U.pick(['free food?!', 'splash!', 'cannonball!', 'did someone say snacks']), 2.2); }
-  return { update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ obst, boats, sharks, turtles, dolphins, whale, sub, feats }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

@@ -32,6 +32,9 @@ const GetForegroundWindow = user32.func('uint64_t __stdcall GetForegroundWindow(
 const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(uint64_t hwnd)');
 const IsZoomed = user32.func('bool __stdcall IsZoomed(uint64_t hwnd)');
 const GetSystemMetrics = user32.func('int __stdcall GetSystemMetrics(int idx)');
+const IsIconic = user32.func('bool __stdcall IsIconic(uint64_t hwnd)');
+let DwmGetWindowAttribute = null;
+try { DwmGetWindowAttribute = koffi.load('dwmapi.dll').func('int32_t __stdcall DwmGetWindowAttribute(uint64_t hwnd, uint32_t attr, void *out, uint32_t size)'); } catch { /* no DWM */ }
 
 const OpenProcess = kernel32.func('uint64_t __stdcall OpenProcess(uint32_t access, bool inherit, uint32_t pid)');
 const CloseHandle = kernel32.func('bool __stdcall CloseHandle(uint64_t h)');
@@ -245,4 +248,40 @@ function desktopCovered(screenRect /* physical px */) {
   } catch { return false; }
 }
 
-module.exports = { findDesktop, attachWallpaper, readIcons, cursor, leftDown, rightDown, cursorOverDesktop, desktopCovered, className, rectOf };
+// For every monitor rect: is it hidden behind some opaque app window (not just the foreground one)?
+// One EnumWindows pass; skips minimised, cloaked (other virtual desktops, suspended UWP), click-through,
+// tool and overlay windows, the shell itself and our own windows. Lets each monitor pause on its own.
+const SKIP_CLASSES = new Set([...DESKTOP_CLASSES, 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'XamlExplorerHostIslandWindow', 'Windows.UI.Core.CoreWindow', 'Progman', 'WorkerW']);
+const cloakBuf = Buffer.alloc(4), pidBuf = Buffer.alloc(4);
+function isCloaked(h) {
+  if (!DwmGetWindowAttribute) return false;
+  cloakBuf.writeUInt32LE(0, 0);
+  return DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, cloakBuf, 4) === 0 && cloakBuf.readUInt32LE(0) !== 0;
+}
+function coveredMonitors(rects /* physical px [{x,y,width,height}] */) {
+  const out = rects.map(() => false);
+  try {
+    let left = rects.length;
+    for (const h of collectTopLevel()) {
+      if (!IsWindowVisible(h) || IsIconic(h)) continue;
+      const ex = Number(GetWindowLongPtrW(h, -20 /* GWL_EXSTYLE */));
+      if (ex & (0x20 | 0x80 | 0x08000000)) continue; // WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
+      if ((ex & 0x80000) && (ex & 0x8)) continue; // layered + topmost = overlay (game bars, recorders)
+      if (isCloaked(h)) continue;
+      GetWindowThreadProcessId(h, pidBuf); if (pidBuf.readUInt32LE(0) === process.pid) continue;
+      if (SKIP_CLASSES.has(className(h))) continue;
+      const r = rectOf(h); if (!r) continue;
+      const zoomed = IsZoomed(h), mx = (r.left + r.right) / 2, my = (r.top + r.bottom) / 2;
+      rects.forEach((s, i) => {
+        if (out[i]) return;
+        const covers = r.left <= s.x + 8 && r.top <= s.y + 8 && r.right >= s.x + s.width - 8 && r.bottom >= s.y + s.height - 8;
+        const maxed = zoomed && mx >= s.x && mx < s.x + s.width && my >= s.y && my < s.y + s.height && r.right - r.left >= s.width - 40;
+        if (covers || maxed) { out[i] = true; left--; }
+      });
+      if (!left) break;
+    }
+  } catch { return rects.map(() => false); }
+  return out;
+}
+
+module.exports = { findDesktop, attachWallpaper, readIcons, cursor, leftDown, rightDown, cursorOverDesktop, desktopCovered, coveredMonitors, className, rectOf };

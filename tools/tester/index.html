@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test Lab · Sablja Alive Wallpaper</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { color-scheme: dark; --bg: #0b1220; --panel: #121b2e; --line: #22304a; --text: #e6eefc; --dim: #8fa0bd; --acc: #ffd84d; --ok: #3ccf7f; --warn: #ffb02e; --bad: #ff5a5f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  button, select, input, textarea { font: inherit; color: inherit; }
+  button { background: #1b2742; border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: #243356; border-color: #33466b; }
+  button.on { background: rgba(255,216,77,.16); border-color: var(--acc); color: var(--acc); }
+  button.primary { background: var(--acc); color: #1a1400; border-color: var(--acc); font-weight: 600; }
+  button.primary:hover { background: #ffe37a; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+  select, input[type=number], textarea { background: #0e1628; border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
+  .app { display: grid; grid-template-columns: 1fr 360px; grid-template-rows: auto 1fr auto; height: 100vh; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #0e1628; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; font-weight: 650; }
+  header .sp { flex: 1; }
+  header .world-name { font-weight: 600; min-width: 170px; }
+  #stage { position: relative; overflow: hidden; background: repeating-conic-gradient(#0d1424 0 25%, #0b1120 0 50%) 0 0 / 24px 24px; }
+  .stage-badge { position: absolute; right: 8px; bottom: 8px; z-index: 3; background: rgba(0,0,0,.6); padding: 3px 8px; border-radius: 6px; font-size: 11px; color: var(--dim); pointer-events: none; font-variant-numeric: tabular-nums; }
+  aside { grid-row: 2 / 4; grid-column: 2; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto; }
+  section { padding: 10px 12px 12px; border-bottom: 1px solid var(--line); }
+  section h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 0 0 8px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+  .row label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .grow { flex: 1; min-width: 0; }
+  .worlds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .worlds button { padding: 4px 5px; text-align: left; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .worlds button .k { color: var(--dim); font-size: 10px; float: right; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; font-variant-numeric: tabular-nums; }
+  .stat { background: #0e1628; border: 1px solid var(--line); border-radius: 7px; padding: 4px 7px; }
+  .stat b { display: block; font-size: 15px; }
+  .stat span { color: var(--dim); font-size: 11px; }
+  .stat.bad b { color: var(--bad); } .stat.warn b { color: var(--warn); }
+  #log { grid-column: 1; grid-row: 3; border-top: 1px solid var(--line); background: #0e1628; height: 210px; display: flex; flex-direction: column; }
+  #log .bar { display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-bottom: 1px solid var(--line); }
+  #log .bar b { font-size: 12px; }
+  #log .list { overflow-y: auto; flex: 1; font: 12px/1.35 Consolas, "Cascadia Mono", monospace; }
+  .issue { padding: 4px 10px; border-bottom: 1px solid #17223a; cursor: pointer; }
+  .issue:hover { background: #131e35; }
+  .issue .kind { display: inline-block; min-width: 44px; font-weight: 700; }
+  .issue.error .kind { color: var(--bad); } .issue.nan .kind { color: var(--warn); }
+  .issue .where { color: var(--acc); }
+  .issue .meta { color: var(--dim); }
+  .issue pre { margin: 4px 0 2px 52px; color: var(--dim); white-space: pre-wrap; display: none; }
+  .issue.open pre { display: block; }
+  .empty { padding: 14px; color: var(--dim); font-family: "Segoe UI", sans-serif; }
+  .pill { font-size: 11px; padding: 1px 7px; border-radius: 99px; background: #1b2742; color: var(--dim); }
+  .pill.bad { background: rgba(255,90,95,.18); color: var(--bad); } .pill.warn { background: rgba(255,176,46,.16); color: var(--warn); } .pill.ok { background: rgba(60,207,127,.15); color: var(--ok); }
+  textarea { width: 100%; min-height: 56px; resize: vertical; }
+  .hint { color: var(--dim); font-size: 11px; margin-top: 6px; }
+  kbd { background: #1b2742; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 11px; }
+  /* smoke results overlay */
+  #results { position: fixed; inset: 46px 360px 0 0; background: rgba(8,12,22,.97); z-index: 20; display: none; flex-direction: column; }
+  #results.show { display: flex; }
+  #results .top { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  #results .scroll { overflow: auto; flex: 1; padding: 10px 14px 20px; }
+  .progress { height: 6px; background: #1b2742; border-radius: 99px; overflow: hidden; flex: 1; max-width: 320px; }
+  .progress i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  table.res { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+  table.res th { font-weight: 600; color: var(--dim); font-size: 11px; position: sticky; top: -10px; background: #0b1120; }
+  table.res td.w { text-align: left; font-weight: 600; }
+  table.res td.c { cursor: pointer; min-width: 44px; }
+  table.res td.c:hover { outline: 2px solid var(--acc); outline-offset: -2px; }
+  td.ok { color: var(--ok); } td.warn { color: var(--warn); background: rgba(255,176,46,.07); } td.fail { color: var(--bad); background: rgba(255,90,95,.1); } td.run { color: var(--acc); }
+  .details { margin-top: 16px; max-width: 1100px; }
+  .details h3 { font-size: 13px; margin: 14px 0 4px; }
+  .details li { margin: 2px 0; font: 12px/1.4 Consolas, monospace; }
+  .details code { color: var(--acc); }
+  .toast { position: fixed; left: 50%; bottom: 230px; transform: translateX(-50%); background: #1b2742; border: 1px solid var(--acc); padding: 7px 14px; border-radius: 8px; z-index: 50; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>🧪 Test Lab</h1>
+    <button id="prev" title="Previous world ( [ )">◀</button>
+    <span class="world-name" id="worldName">…</span>
+    <button id="next" title="Next world ( ] )">▶</button>
+    <button id="restart" title="Restart this world from scratch (R)">↻ Restart world</button>
+    <button id="reload" title="Reload the renderer code from disk, keep this setup (F5)">⟳ Reload code</button>
+    <span class="sp"></span>
+    <button id="pause" title="Pause / resume (Space)">⏸ Pause</button>
+    <button id="stepBtn" title="Advance one frame while paused (.)">Step</button>
+    <button id="smoke" class="primary" title="Run every world through every scenario and report problems">▶ Run smoke test</button>
+  </header>
+  <div id="stage"><div class="stage-badge" id="badge"></div></div>
+  <div id="log">
+    <div class="bar">
+      <b>Problems</b><span class="pill" id="errCount">0 errors</span><span class="pill" id="nanCount">0 NaN draws</span>
+      <span class="sp grow"></span>
+      <label title="Report canvas calls that get NaN/Infinity (shapes that silently vanish). Costs a little speed."><input type="checkbox" id="guard" checked> NaN trap</label>
+      <button id="copyLog">Copy</button><button id="clearLog">Clear</button>
+    </div>
+    <div class="list" id="logList"><div class="empty">No problems yet. Errors thrown by a world and NaN draw calls show up here with the file and line.</div></div>
+  </div>
+  <aside>
+    <section>
+      <h2>World <span class="pill">keys 1–9 0 - = q–u</span></h2>
+      <div class="worlds" id="worlds"></div>
+    </section>
+    <section>
+      <h2>Screen</h2>
+      <div class="row"><select id="size" class="grow"></select></div>
+      <div class="row"><label><input type="checkbox" id="showIcons" checked> Show icon boxes</label></div>
+    </section>
+    <section>
+      <h2>Desktop icons <span class="pill" id="iconCount">0</span></h2>
+      <div class="row"><select id="layout" class="grow"></select></div>
+      <div class="row"><button id="addIcon">+ Add</button><button id="remIcon">− Remove</button><button id="shuffle">Shuffle</button><button id="relayout" title="Re-apply the layout (fits the current screen size)">Reset</button></div>
+      <div class="hint">Drag icons in the stage. Right-click an icon to delete it, <kbd>Shift</kbd>+click empty space to add one.</div>
+    </section>
+    <section>
+      <h2>Settings</h2>
+      <div class="row">FPS <select id="fps"><option>15</option><option>20</option><option>30</option><option selected>60</option><option>120</option></select>
+        Quality <input type="range" id="scale" min="0.4" max="1" step="0.05" value="0.75" class="grow"><span id="scaleV" style="min-width:34px">75%</span></div>
+      <div class="row"><label><input type="checkbox" id="mouse" checked> Mouse interaction</label><label><input type="checkbox" id="humor" checked> Speech bubbles</label></div>
+    </section>
+    <section>
+      <h2>Simulate</h2>
+      <div class="row"><button id="autoMouse" title="Cursor wanders and clicks by itself (A)">🖱 Auto mouse</button><button id="clickC">Click centre</button><button id="leave">Mouse leaves</button></div>
+      <div class="row"><button id="warp10" title="Run 10 s of world time instantly">⏩ +10 s</button><button id="warp60">⏩ +1 min</button><button id="warp600" title="Catches bugs that build up slowly">⏩ +10 min</button></div>
+      <div class="row"><button id="storm" title="Switch through every world quickly">🌀 Switch storm</button><button id="iconStorm" title="Icons keep moving, appearing and vanishing">🌪 Icon storm</button><button id="sizeStorm" title="Screen size keeps changing">↔ Resize storm</button></div>
+    </section>
+    <section>
+      <h2>Live stats</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+    <section>
+      <h2>Report a bug</h2>
+      <textarea id="note" placeholder="What went wrong? (e.g. frogs walk through the lily pads when I drag an icon)"></textarea>
+      <div class="row"><button id="saveBug" class="primary">Save bug report</button><button id="shot">📷 Screenshot</button></div>
+      <div class="row"><button id="copyState" title="Copy this exact setup (world, icons, screen, settings)">Copy setup</button><button id="pasteState">Load setup…</button></div>
+      <div class="hint">Saves a .md report (setup, errors, stats, your note) and a .png of the stage to your Downloads, and copies the report to the clipboard so you can paste it straight into chat.</div>
+    </section>
+  </aside>
+</div>
+<div id="results">
+  <div class="top">
+    <b id="resTitle">Smoke test</b><div class="progress"><i id="bar"></i></div><span id="resStatus" class="pill"></span>
+    <label title="Shorter long-run test (about 3× faster)"><input type="checkbox" id="quick" checked> Quick</label>
+    <span class="grow"></span>
+    <button id="resCopy">Copy report</button><button id="resSave">Save .md</button><button id="resStop">Stop</button><button id="resClose">Close</button>
+  </div>
+  <div class="scroll"><div id="resTable"></div><div class="details" id="resDetails"></div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script src="lab.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

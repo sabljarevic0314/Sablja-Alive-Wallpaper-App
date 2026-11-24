@@ -124,6 +124,81 @@ Modes.space = function (E) {
     g.restore();
   }
 
+  // ---------------------------------------------------------------- permanent orbital station: parked in the emptiest patch of
+  // space (away from planets and icons), ring spinning, solar arrays, beacons; a ferry shuttles between it and the planets
+  let hub = null, hubKey = '', hubDone = '', hubStable = 0, ferry = null, ferryT = 10;
+  function placeHub(dt) {
+    const icons = E.icons.filter((i) => i.grow > 0.3);
+    const key = E.w + 'x' + E.h + '|' + planets.map((p) => Math.round(p.cx / 20) + ',' + Math.round(p.cy / 20) + ',' + Math.round(p.R / 10)).join(';') + '|' + icons.length;
+    if (key !== hubKey) { hubKey = key; hubStable = 0; return; } // wait until planets stop growing / moving
+    hubStable += dt; if (hubStable < 0.8 || hubDone === key) return; hubDone = key;
+    let best = null, bs = -1e9;
+    for (let x = 220; x <= E.w - 220; x += 50) for (let y = 130; y <= E.h - 190; y += 50) {
+      let s = 1e9;
+      for (const p of planets) s = Math.min(s, Math.hypot((x - p.cx) * 0.8, y - p.cy) - p.R);
+      for (const ic of icons) s = Math.min(s, Math.hypot((x - ic.cx) * 0.55, y - ic.cy) - 40);
+      s = Math.min(s, 320) - Math.abs(y - E.h * 0.35) * 0.04;
+      if (s > bs) { bs = s; best = [x, y]; }
+    }
+    if (!best) best = [E.w * 0.75, E.h * 0.3];
+    if (!hub) hub = { x: best[0], y: best[1], tx: best[0], ty: best[1] }; else { hub.tx = best[0]; hub.ty = best[1]; }
+  }
+  function updHub(dt) {
+    placeHub(dt); if (!hub) return;
+    const h = hub, dx = h.tx - h.x, dy = h.ty - h.y, d = Math.hypot(dx, dy); if (d > 1) { const s = Math.min(d, Math.max(60, d * 0.8) * dt); h.x += dx / d * s; h.y += dy / d * s; }
+    ferryT -= dt;
+    if (!ferry && ferryT < 0 && planets.length) { const p = U.pick(planets); ferry = { p, t: 0, leg: 'up', dur: 9 }; }
+    if (ferry) {
+      const fy = ferry; fy.t += dt;
+      if (fy.t > fy.dur) {
+        fy.t = 0;
+        if (fy.leg === 'up') { fy.leg = 'dock'; fy.dur = 7; if (quipCool < 0) { E.say(h.x + 220, h.y - 26, U.pick(['docking complete', 'welcome aboard, crew', 'cargo: 40% snacks', 'please wipe your boots']), 2.6); quipCool = 7; } }
+        else if (fy.leg === 'dock') { fy.leg = 'down'; fy.dur = 9; }
+        else { ferry = null; ferryT = U.rand(18, 40); }
+      }
+    }
+  }
+  function ferryPos() {
+    const fy = ferry, h = hub, p = fy.p, a = -Math.PI / 2, sx = p.cx + Math.cos(a) * (p.R + 10), sy = p.cy + Math.sin(a) * (p.R + 10), ex = h.x + 176 * 1.3, ey = h.y;
+    if (fy.leg === 'dock') return { x: ex, y: ey, a: 0, burn: 0 };
+    const u = U.smooth(fy.t / fy.dur), k = fy.leg === 'up' ? u : 1 - u, cx = (sx + ex) / 2, cy = Math.min(sy, ey) - 140;
+    const x = (1 - k) * (1 - k) * sx + 2 * (1 - k) * k * cx + k * k * ex, y = (1 - k) * (1 - k) * sy + 2 * (1 - k) * k * cy + k * k * ey;
+    const k2 = Math.min(1, k + 0.01), x2 = (1 - k2) * (1 - k2) * sx + 2 * (1 - k2) * k2 * cx + k2 * k2 * ex, y2 = (1 - k2) * (1 - k2) * sy + 2 * (1 - k2) * k2 * cy + k2 * k2 * ey;
+    let a2 = Math.atan2(y2 - y, x2 - x); if (fy.leg === 'down') a2 += Math.PI;
+    return { x, y, a: a2, burn: 1 };
+  }
+  function drawHub(g, t) {
+    if (!hub) return; const h = hub;
+    if (ferry) { const f = ferryPos(); g.save(); g.translate(f.x, f.y); g.rotate(f.a); if (f.burn) { g.globalCompositeOperation = 'lighter'; U.glow(g, -16, 0, 14, 'rgba(120,190,255,A)', 0.8); g.globalCompositeOperation = 'source-over'; } g.fillStyle = '#e8ebf1'; g.beginPath(); g.roundRect(-12, -6, 24, 12, 5); g.fill(); g.fillStyle = '#7fd1ff'; U.circle(g, 7, 0, 2.6); g.fill(); g.fillStyle = '#e63946'; g.fillRect(-10, -6, 3, 12); g.restore(); }
+    g.save(); g.translate(h.x, h.y + Math.sin(t * 0.4) * 3); g.scale(1.3, 1.3);
+    // truss + four solar arrays
+    g.fillStyle = '#9aa3b2'; g.fillRect(-160, -3, 330, 6);
+    for (const sx of [-1, 1]) for (const k of [0, 1]) {
+      const x = sx * (104 + k * 36); g.save(); g.translate(x, 0);
+      g.fillStyle = '#1f3f8a'; g.fillRect(-14, -50, 28, 42); g.fillRect(-14, 8, 28, 42);
+      g.strokeStyle = 'rgba(140,180,255,.75)'; g.lineWidth = 0.8; g.beginPath(); for (let yy = -50; yy <= 50; yy += 8.4) { if (yy > -8 && yy < 8) continue; g.moveTo(-14, yy); g.lineTo(14, yy); } g.moveTo(0, -50); g.lineTo(0, -8); g.moveTo(0, 8); g.lineTo(0, 50); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(-14, -50, 10, 42); g.restore();
+    }
+    const RX = 80, RY = 30, sp = t * 0.3;
+    // far half of the ring
+    g.lineWidth = 13; g.strokeStyle = '#7d8798'; g.beginPath(); g.ellipse(0, 0, RX, RY, 0, Math.PI, TAU); g.stroke();
+    g.strokeStyle = '#b7bfcc'; g.lineWidth = 3; for (let i = 0; i < 4; i++) { const a = sp + i * Math.PI / 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * RX, Math.sin(a) * RY); g.stroke(); }
+    // central hub with modules
+    g.fillStyle = '#e8ebf1'; g.beginPath(); g.roundRect(-17, -44, 34, 88, 12); g.fill(); g.fillStyle = '#c7ccd6'; g.fillRect(-17, -7, 34, 14);
+    g.fillStyle = '#d9a441'; g.fillRect(-17, 22, 34, 6); g.fillStyle = '#9aa3b2'; U.circle(g, 0, -44, 9); g.fill();
+    g.fillStyle = '#7fd1ff'; for (const yy of [-30, -18, 32]) { U.circle(g, -7, yy, 2.2); g.fill(); U.circle(g, 7, yy, 2.2); g.fill(); }
+    // near half of the ring + lit windows rotating with it
+    g.lineWidth = 13; g.strokeStyle = '#c9d0dc'; g.beginPath(); g.ellipse(0, 0, RX, RY, 0, 0, Math.PI); g.stroke();
+    g.lineWidth = 3.5; g.strokeStyle = '#f2f4f8'; g.beginPath(); g.ellipse(0, -3, RX, RY, 0, 0.25, Math.PI - 0.25); g.stroke();
+    for (let i = 0; i < 28; i++) { const a = sp + i * TAU / 28; if (Math.sin(a) < 0.05) continue; g.fillStyle = (i * 7) % 5 ? '#ffe9a8' : '#7fd1ff'; U.circle(g, Math.cos(a) * RX, Math.sin(a) * RY + 1, 1.9); g.fill(); }
+    // antenna, docking port, beacons
+    g.strokeStyle = '#c7ccd6'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -53); g.lineTo(0, -84); g.moveTo(-11, -74); g.lineTo(11, -74); g.stroke();
+    g.fillStyle = '#d0d5de'; g.fillRect(160, -8, 18, 16); g.fillStyle = '#9aa3b2'; g.fillRect(176, -5, 4, 10);
+    const blink = Math.sin(t * 3) > 0.55;
+    g.globalCompositeOperation = 'lighter'; U.glow(g, 0, -86, 13, blink ? 'rgba(255,70,70,A)' : 'rgba(90,0,0,A)', 0.9); U.glow(g, 180, 0, 11, !blink ? 'rgba(80,255,140,A)' : 'rgba(0,60,20,A)', 0.8); U.glow(g, -162, 0, 9, blink ? 'rgba(255,255,255,A)' : 'rgba(40,40,40,A)', 0.7); g.globalCompositeOperation = 'source-over';
+    g.restore();
+  }
+
   function startEvent() {
     const W = E.w, H = E.h, k = U.pick(['quasar', 'shuttle', 'station', 'naut', 'comet', 'car', 'shuttle', 'comet']);
     if (k === 'quasar' && !quasar) quasar = { x: U.rand(W * 0.1, W * 0.9), y: U.rand(H * 0.1, H * 0.9), t: 0, dur: 22, a: U.rand(0, TAU) };
@@ -154,6 +229,7 @@ Modes.space = function (E) {
     streakT -= dt; if (streakT < 0) { streakT = U.rand(5, 12); streaks.push({ x: U.rand(0, W * 0.6), y: U.rand(0, H * 0.5), vx: U.rand(380, 520), vy: U.rand(120, 220), t: 0 }); }
     for (let i = streaks.length - 1; i >= 0; i--) { const c = streaks[i]; c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.t > 1.2) streaks.splice(i, 1); }
     for (let i = waves.length - 1; i >= 0; i--) { waves[i].r += dt * 700; waves[i].a -= dt * 0.9; if (waves[i].a <= 0) waves.splice(i, 1); }
+    updHub(dt);
     // events
     evT -= dt; if (evT < 0) { evT = U.rand(12, 25); startEvent(); }
     if (quasar) { quasar.t += dt; if (quasar.t > quasar.dur) quasar = null; }
@@ -192,6 +268,7 @@ Modes.space = function (E) {
       for (const mo of p.moons) { const a = t * mo.sp + mo.ph, x = p.cx + Math.cos(a) * mo.d * 1.1, y = p.cy + Math.sin(a) * mo.d * 0.45; if (Math.sin(a) < 0 && Math.hypot(x - p.cx, y - p.cy) < p.R) continue; g.fillStyle = mo.c; U.circle(g, x, y, mo.r); g.fill(); g.fillStyle = 'rgba(0,0,20,.45)'; g.beginPath(); g.arc(x, y, mo.r, -0.6, 2.5); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; U.circle(g, x - mo.r * 0.35, y - mo.r * 0.35, mo.r * 0.35); g.fill(); }
       if (p.sat) { const a = -t * 0.7 + p.seed, d = p.R + 22, x = p.cx + Math.cos(a) * d * 1.1, y = p.cy + Math.sin(a) * d * 0.7; g.save(); g.translate(x, y); g.rotate(a + 1.57); g.fillStyle = '#e9edf5'; g.fillRect(-2, -3, 4, 6); g.fillStyle = '#3a7bff'; g.fillRect(-11, -2, 8, 4); g.fillRect(3, -2, 8, 4); g.restore(); }
     }
+    drawHub(g, t);
     for (const r of rocks) { g.save(); g.translate(r.x, r.y); g.rotate(r.rot); U.blob(g, 0, 0, r.r, r.seed, 0.3, 9); g.fillStyle = '#8a7f76'; g.fill(); U.blob(g, -r.r * 0.2, -r.r * 0.2, r.r * 0.6, r.seed + 1, 0.3, 8); g.fillStyle = '#b0a59b'; g.fill(); g.restore(); }
     if (shuttle) { const s = shuttle; g.save(); g.translate(s.x, s.y); g.rotate(s.a + Math.PI / 2); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) U.glow(g, (Math.random() - 0.5) * 6, 40 + i * 12, 14 + i * 4, 'rgba(255,170,60,A)', 0.5 - i * 0.07); g.globalCompositeOperation = 'source-over'; g.drawImage(shuttleSpr, -60, -60); g.restore(); }
     if (naut) drawNaut(g, naut, t);
@@ -203,5 +280,5 @@ Modes.space = function (E) {
       g.fillStyle = '#000'; U.circle(g, 0, 0, R); g.fill(); g.strokeStyle = 'rgba(255,230,180,.9)'; g.lineWidth = 2; U.circle(g, 0, 0, R + 1); g.stroke(); g.restore(); }
   }
   function click(x, y) { waves.push({ x, y, r: 10, a: 1 }, { x, y, r: -30, a: 1 }); for (const r of rocks) { const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy) || 1; if (d < 500) { r.vx += (dx / d) * 220; r.vy += (dy / d) * 220; } } E.say(x, y, U.pick(['supernova!', 'BOOM (no sound in space)', 'big bang 2.0']), 2); }
-  return { update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ hub, planets }), update, draw, click, resize() { init(); terrain.tick(); hubKey = ''; hubDone = ''; } };
 };

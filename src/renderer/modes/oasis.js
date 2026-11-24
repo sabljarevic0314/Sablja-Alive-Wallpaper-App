@@ -1,0 +1,272 @@
+'use strict';
+// DESERT OASIS - top-down golden dunes at midday. Every icon group is ONE palm oasis: a lush grass patch with a
+// turquoise spring, reeds and lily pads, date palms around the rim, a striped Bedouin tent, rugs, pots and resting
+// camels. Faint caravan trails link the oases and a camel caravan plods along them. Tumbleweeds roll, vultures
+// circle, a lizard scuttles, a mirage shimmers (and vanishes when you get close), sandstorms sweep through and a
+// sand worm sometimes bursts out of the dunes. Cursor = a little cloud (its shade is very popular), click = dust devil.
+Modes.oasis = function (E) {
+  const TAU = U.TAU, SH = [7, 9]; // sun from top-left: shadows fall down-right
+  let bg = null, bgKey = '', oases = [], palms = [], camelsRest = [], pools = [], edges = [], fires = [];
+  let caravan = [], trail = [], weeds = [], vultures = [], lizard = null, devils = [], dust = [], worm = null, wormT = 50, storm = 0, stormT = 80, streaks = [], mirage = null, mirT = 20, quipCool = 6, smoke = [];
+
+  // ------------------------------------------------------------ sprites
+  const palmSpr = (seed, s) => U.sprite(150, (g) => {
+    const r = U.rng(seed), n = 8 + ((r() * 3) | 0);
+    // shadow of the crown
+    g.save(); g.translate(SH[0] * 2.2, SH[1] * 2.2); g.fillStyle = 'rgba(90,50,10,.28)'; for (let i = 0; i < n; i++) { const a = i / n * TAU + r() * 0.3; g.save(); g.rotate(a); U.ellipse(g, 30 * s, 0, 32 * s, 7 * s); g.fill(); g.restore(); } g.restore();
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + (r() - 0.5) * 0.4, L = (48 + r() * 16) * s; g.save(); g.rotate(a);
+      g.fillStyle = i % 2 ? '#2f7a2e' : '#3d9038'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -10 * s, L, 0); g.quadraticCurveTo(L * 0.5, 10 * s, 0, 0); g.fill();
+      g.strokeStyle = '#7bbf4e'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(2, 0); g.quadraticCurveTo(L * 0.5, -1, L - 2, 0); g.stroke();
+      g.strokeStyle = 'rgba(20,60,20,.5)'; g.lineWidth = 1; for (let k = 4; k < L - 4; k += 5) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 4, -7 * s * Math.sin(k / L * Math.PI)); g.moveTo(k, 0); g.lineTo(k + 4, 7 * s * Math.sin(k / L * Math.PI)); g.stroke(); }
+      g.restore();
+    }
+    g.fillStyle = '#8a5a2b'; U.circle(g, 0, 0, 6 * s); g.fill(); g.fillStyle = '#d98b1a'; for (let i = 0; i < 6; i++) { U.circle(g, Math.cos(i) * 5 * s, Math.sin(i) * 5 * s, 2.4 * s); g.fill(); }
+  });
+  // fan palm: round pleated fans on stalks
+  const fanSpr = (seed, s) => U.sprite(150, (g) => {
+    const r = U.rng(seed), n = 7 + ((r() * 3) | 0);
+    g.save(); g.translate(SH[0] * 2.2, SH[1] * 2.2); g.fillStyle = 'rgba(90,50,10,.26)'; for (let i = 0; i < n; i++) { const a = i / n * TAU; U.circle(g, Math.cos(a) * 34 * s, Math.sin(a) * 34 * s, 17 * s); g.fill(); } g.restore();
+    for (let i = 0; i < n; i++) {
+      const a = i / n * TAU + (r() - 0.5) * 0.3, L = (50 + r() * 10) * s; g.save(); g.rotate(a);
+      g.strokeStyle = '#7a8a3a'; g.lineWidth = 2.2 * s; g.beginPath(); g.moveTo(0, 0); g.lineTo(L * 0.42, 0); g.stroke();
+      g.translate(L * 0.5, 0); g.fillStyle = i % 2 ? '#3f8a44' : '#4f9e4c'; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, L * 0.42, -1.15, 1.15); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(160,220,120,.55)'; g.lineWidth = 1; for (let k = -5; k <= 5; k++) { const aa = k * 0.21; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(aa) * L * 0.4, Math.sin(aa) * L * 0.4); g.stroke(); }
+      g.restore();
+    }
+    g.fillStyle = '#7a5a2b'; U.circle(g, 0, 0, 6 * s); g.fill();
+  });
+  // doum palm: the trunk forks, two crowns
+  const doumSpr = (seed, s) => U.sprite(170, (g) => {
+    const r = U.rng(seed);
+    g.strokeStyle = '#8a6a3a'; g.lineWidth = 5 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 0); g.lineTo(-20 * s, -10 * s); g.moveTo(0, 0); g.lineTo(22 * s, 12 * s); g.stroke();
+    for (const [cx, cy] of [[-20 * s, -10 * s], [22 * s, 12 * s]]) for (let i = 0; i < 8; i++) {
+      const a = i / 8 * TAU + r() * 0.4, L = (34 + r() * 10) * s; g.save(); g.translate(cx, cy); g.rotate(a);
+      g.fillStyle = i % 2 ? '#5a8a3a' : '#6c9c40'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -9 * s, L, 0); g.quadraticCurveTo(L * 0.5, 9 * s, 0, 0); g.fill();
+      g.strokeStyle = 'rgba(200,230,140,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(2, 0); g.lineTo(L - 3, 0); g.stroke(); g.restore();
+    }
+    g.fillStyle = '#c87a2a'; for (const [cx, cy] of [[-20 * s, -10 * s], [22 * s, 12 * s]]) { U.circle(g, cx, cy, 4 * s); g.fill(); }
+  });
+  // young date palms growing as a clump
+  const clumpSpr = (seed, s) => U.sprite(130, (g) => {
+    const r = U.rng(seed);
+    for (let c = 0; c < 4; c++) { const cx = (r() - 0.5) * 34 * s, cy = (r() - 0.5) * 30 * s; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + r(), L = (20 + r() * 10) * s; g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = (i + c) % 2 ? '#3d8a3a' : '#4fa042'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * 0.5, -6 * s, L, 0); g.quadraticCurveTo(L * 0.5, 6 * s, 0, 0); g.fill(); g.restore(); } }
+  });
+  const PALMS = [palmSpr(1, 1), palmSpr(2, 0.85), palmSpr(3, 1.1), palmSpr(4, 0.75), fanSpr(5, 0.9), fanSpr(6, 0.75), doumSpr(7, 1), clumpSpr(8, 1), palmSpr(9, 0.95), fanSpr(10, 1)];
+  // desert plants (static, baked into the terrain): shrubs and three kinds of cactus, seen from above
+  const PLANTS = {
+    shrub: U.sprite(60, (g) => { const r = U.rng(3); g.fillStyle = 'rgba(90,50,10,.25)'; U.blob(g, 5, 6, 17, 4, 0.25, 12); g.fill(); g.fillStyle = '#7a8a5a'; U.blob(g, 0, 0, 16, 5, 0.3, 14); g.fill(); g.fillStyle = '#95a56e'; for (let i = 0; i < 6; i++) { U.blob(g, (r() - 0.5) * 16, (r() - 0.5) * 16, 6, i + 7, 0.3, 9); g.fill(); } g.fillStyle = '#e8a0c0'; for (let i = 0; i < 9; i++) { U.circle(g, (r() - 0.5) * 22, (r() - 0.5) * 22, 1.3); g.fill(); } }),
+    scrub: U.sprite(56, (g) => { const r = U.rng(8); g.fillStyle = 'rgba(90,50,10,.22)'; U.blob(g, 4, 5, 14, 9, 0.3, 12); g.fill(); g.fillStyle = '#6e7a3e'; U.blob(g, 0, 0, 13, 11, 0.35, 14); g.fill(); g.fillStyle = '#8f9a52'; for (let i = 0; i < 5; i++) { U.blob(g, (r() - 0.5) * 12, (r() - 0.5) * 12, 5, i + 3, 0.3, 9); g.fill(); } g.fillStyle = '#e8c547'; for (let i = 0; i < 6; i++) { U.circle(g, (r() - 0.5) * 18, (r() - 0.5) * 18, 1.2); g.fill(); } }),
+    barrel: U.sprite(44, (g) => { g.fillStyle = 'rgba(90,50,10,.3)'; U.ellipse(g, 6, 7, 11, 8); g.fill(); g.fillStyle = '#4f8a46'; U.circle(g, 0, 0, 11); g.fill(); g.strokeStyle = '#3a6a34'; g.lineWidth = 1.2; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.beginPath(); g.moveTo(Math.cos(a) * 3, Math.sin(a) * 3); g.lineTo(Math.cos(a) * 11, Math.sin(a) * 11); g.stroke(); } g.fillStyle = '#f2e6c0'; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; U.circle(g, Math.cos(a) * 11.5, Math.sin(a) * 11.5, 0.7); g.fill(); } g.fillStyle = '#ff5a5f'; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; U.circle(g, Math.cos(a) * 3, Math.sin(a) * 3, 2); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, 0, 0, 1.8); g.fill(); }),
+    pear: U.sprite(64, (g) => { g.fillStyle = 'rgba(90,50,10,.28)'; U.blob(g, 6, 7, 18, 2, 0.3, 12); g.fill(); for (const [x, y, a, s] of [[0, 0, 0.3, 1], [-11, -6, -0.8, 0.85], [10, -8, 0.9, 0.8], [-8, 10, 2.2, 0.8], [11, 8, -2.4, 0.75]]) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#6a9e4a'; U.ellipse(g, 0, 0, 9 * s, 6 * s); g.fill(); g.strokeStyle = '#4e7e38'; g.lineWidth = 1; U.ellipse(g, 0, 0, 9 * s, 6 * s); g.stroke(); g.fillStyle = '#f2e6c0'; for (let k = 0; k < 5; k++) { U.circle(g, (k - 2) * 3 * s, ((k % 2) - 0.5) * 4 * s, 0.6); g.fill(); } g.restore(); } g.fillStyle = '#c0304a'; U.ellipse(g, 6, -16, 2.6, 3.4); g.fill(); U.ellipse(g, -15, -12, 2.4, 3.2); g.fill(); }),
+    saguaro: U.sprite(90, (g) => { g.fillStyle = 'rgba(90,50,10,.3)'; g.save(); g.rotate(0.85); U.ellipse(g, 30, 0, 32, 7); g.fill(); g.restore(); g.strokeStyle = '#4a8240'; g.lineWidth = 8; g.lineCap = 'round'; for (const [x, y] of [[-14, -4], [12, 8]]) { g.beginPath(); g.moveTo(0, 0); g.lineTo(x, y); g.stroke(); } for (const [x, y, rr] of [[-14, -4, 6.5], [12, 8, 6], [0, 0, 10]]) { g.fillStyle = '#55904a'; U.circle(g, x, y, rr); g.fill(); g.strokeStyle = '#3e7236'; g.lineWidth = 1; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; g.beginPath(); g.moveTo(x + Math.cos(a) * rr * 0.3, y + Math.sin(a) * rr * 0.3); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); g.stroke(); } } g.fillStyle = '#f6f0dc'; U.circle(g, 0, 0, 2); g.fill(); })
+  };
+  function camelBody(g, ph, rider, lying) {
+    const leg = lying ? 0 : Math.sin(ph) * 5;
+    g.fillStyle = 'rgba(90,50,10,.28)'; U.ellipse(g, SH[0], SH[1], 24, 11); g.fill();
+    if (!lying) { g.strokeStyle = '#8a5c30'; g.lineWidth = 3; g.lineCap = 'round'; for (const [x, y, p] of [[-12, -8, 1], [-12, 8, -1], [12, -8, -1], [12, 8, 1]]) { g.beginPath(); g.moveTo(x, y * 0.8); g.lineTo(x + leg * p, y * 1.45); g.stroke(); } }
+    g.fillStyle = '#c99556'; U.ellipse(g, 0, 0, 22, 10); g.fill(); g.fillStyle = '#ddb072'; U.circle(g, -3, 0, 8); g.fill(); g.fillStyle = '#e8c088'; U.circle(g, -4, -1.5, 4); g.fill();
+    g.strokeStyle = '#c99556'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(18, 0); g.quadraticCurveTo(30, 0 + Math.sin(ph * 0.5) * 2, 34, 0); g.stroke();
+    g.fillStyle = '#c08a4c'; U.ellipse(g, 38, 0, 7, 4.5); g.fill(); g.fillStyle = '#8a5c30'; U.ellipse(g, 33, -4, 2, 1.5); g.fill(); U.ellipse(g, 33, 4, 2, 1.5); g.fill();
+    if (rider) { g.fillStyle = '#2b5fa8'; U.ellipse(g, -2, 0, 8, 7); g.fill(); g.fillStyle = '#f3efe4'; U.circle(g, 0, 0, 4.5); g.fill(); g.strokeStyle = '#d9d2c0'; g.lineWidth = 1; U.circle(g, 0, 0, 3); g.stroke(); }
+    else if (!lying) { g.fillStyle = '#a8322e'; g.fillRect(-10, -9, 10, 18); g.fillStyle = '#e8c547'; g.fillRect(-10, -9, 10, 2); g.fillRect(-10, 7, 10, 2); }
+  }
+
+  // ------------------------------------------------------------ backdrop
+  function makeBg() {
+    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(21);
+    bg = U.cache(W, H, (g) => {
+      const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#f0d39a'); gr.addColorStop(0.5, '#e6bd7a'); gr.addColorStop(1, '#d9a764'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 50; i++) { const x = r() * W, y = r() * H, rad = 120 + r() * 260, l = g.createRadialGradient(x, y, 0, x, y, rad); l.addColorStop(0, r() > 0.5 ? 'rgba(255,235,190,.25)' : 'rgba(180,110,50,.14)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
+      // dunes: long curved crests, lit windward side, shaded lee side
+      for (let d = 0; d < H / 70 + 3; d++) {
+        const y0 = -60 + d * 78 + r() * 30, amp = 20 + r() * 40, f = 0.002 + r() * 0.003, ph = r() * TAU, tilt = (r() - 0.5) * 0.25, crest = (x) => y0 + Math.sin(x * f + ph) * amp + Math.sin(x * f * 2.7 + ph * 2) * amp * 0.3 + x * tilt;
+        g.beginPath(); g.moveTo(-10, crest(-10)); for (let x = 0; x <= W + 10; x += 12) g.lineTo(x, crest(x)); for (let x = W + 10; x >= -10; x -= 12) g.lineTo(x, crest(x) + 34 + Math.sin(x * 0.01 + d) * 10); g.closePath();
+        const sh = g.createLinearGradient(0, y0 - amp, 0, y0 + amp + 50); sh.addColorStop(0, 'rgba(160,95,40,.28)'); sh.addColorStop(1, 'rgba(160,95,40,.04)'); g.fillStyle = sh; g.fill();
+        g.strokeStyle = 'rgba(255,240,205,.55)'; g.lineWidth = 2; g.beginPath(); for (let x = -10; x <= W + 10; x += 12) (x < 0 ? g.moveTo(x, crest(x) - 1) : g.lineTo(x, crest(x) - 1)); g.stroke();
+        // wind ripples on the windward side
+        g.strokeStyle = 'rgba(150,95,45,.14)'; g.lineWidth = 1; for (let k = 1; k < 5; k++) { g.beginPath(); for (let x = -10; x <= W + 10; x += 10) { const y = crest(x) - k * 11 + Math.sin(x * 0.08 + k) * 2.5; x < 0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+      }
+      // pebbles, dry scrub, bones, ruins
+      for (let i = 0; i < W * H / 3000; i++) { g.fillStyle = `rgba(${120 + r() * 60},${80 + r() * 40},${40 + r() * 30},${0.2 + r() * 0.3})`; U.circle(g, r() * W, r() * H, 0.8 + r() * 1.8); g.fill(); }
+      for (let i = 0; i < W * H / 60000; i++) { const x = r() * W, y = r() * H; g.fillStyle = 'rgba(90,50,10,.2)'; U.ellipse(g, x + 5, y + 6, 11, 7); g.fill(); g.strokeStyle = '#7a6a3a'; g.lineWidth = 1.3; for (let k = 0; k < 9; k++) { const a = r() * TAU, l = 5 + r() * 8; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); } g.fillStyle = '#8f8a4a'; for (let k = 0; k < 5; k++) { U.circle(g, x + (r() - 0.5) * 12, y + (r() - 0.5) * 12, 2.2); g.fill(); } }
+      for (let i = 0; i < 3; i++) { // bleached skull with horns
+        const x = r() * W, y = r() * H, a = r() * TAU; g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(90,50,10,.25)'; U.ellipse(g, 4, 5, 10, 8); g.fill(); g.fillStyle = '#f1e8d4'; U.ellipse(g, 0, 0, 8, 6.5); g.fill(); U.ellipse(g, 8, 0, 5, 3.6); g.fill(); g.fillStyle = '#4a3a2a'; U.circle(g, 2, -2.5, 1.6); g.fill(); U.circle(g, 2, 2.5, 1.6); g.fill(); g.strokeStyle = '#e6dcc4'; g.lineWidth = 2.4; g.beginPath(); g.moveTo(-4, -5); g.quadraticCurveTo(-8, -16, 2, -18); g.moveTo(-4, 5); g.quadraticCurveTo(-8, 16, 2, 18); g.stroke(); g.restore(); }
+      for (let i = 0; i < 2; i++) { // half-buried columns of an old temple
+        const x = r() * W, y = r() * H; for (let k = 0; k < 4; k++) { const cx = x + k * 34, cy = y + (r() - 0.5) * 10; g.fillStyle = 'rgba(90,50,10,.25)'; U.circle(g, cx + 6, cy + 7, 12); g.fill(); g.fillStyle = '#d8c7a4'; U.circle(g, cx, cy, 11); g.fill(); g.strokeStyle = '#b9a581'; g.lineWidth = 1.5; for (let a = 0; a < TAU; a += TAU / 10) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11); g.stroke(); } if (r() < 0.4) { g.fillStyle = '#c9b690'; g.save(); g.translate(cx + 20, cy + 22); g.rotate(r() * 3); g.fillRect(-26, -9, 52, 18); g.restore(); } } }
+    });
+  }
+
+  // ------------------------------------------------------------ oases (cached)
+  function irregOval(g, o, k, seed, jit = 0.08) {
+    const r = U.rng(seed), ph = [r() * TAU, r() * TAU, r() * TAU]; g.beginPath();
+    for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, q = 1 + jit * Math.sin(3 * a + ph[0]) + jit * 0.6 * Math.sin(5 * a + ph[1]) + jit * 0.4 * Math.sin(8 * a + ph[2]); const x = o.cx + Math.cos(a) * o.rx * k * q, y = o.cy + Math.sin(a) * o.ry * k * q; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.closePath();
+  }
+  function build(g, icons, H) {
+    const groups = U.ovalGroups(icons, 135, 30);
+    oases = []; palms = []; camelsRest = []; pools = []; fires = [];
+    for (const o of groups) {
+      const k = U.outCubic(U.clamp(o.grow, 0, 1)); if (k < 0.05) continue; const r = U.rng(o.seed);
+      const free = (x, y, pad) => !U.onIcon(o.icons, x, y, pad);
+      // damp sand halo + grass
+      H.layer(0.55, (t) => { t.fillStyle = '#a7783e'; irregOval(t, o, k * 1.22, o.seed + 1, 0.1); t.fill(); }, 14);
+      irregOval(g, o, k * 1.06, o.seed + 2, 0.12); g.fillStyle = 'rgba(138,150,70,.55)'; g.fill(); // dry, thin fringe
+      irregOval(g, o, k * 0.97, o.seed + 3, 0.1); const gg = g.createRadialGradient(o.cx - o.rx * 0.2, o.cy - o.ry * 0.3, 10, o.cx, o.cy, Math.max(o.rx, o.ry)); gg.addColorStop(0, '#6fa844'); gg.addColorStop(0.7, '#5a9638'); gg.addColorStop(1, '#4a7e2e'); g.fillStyle = gg; g.fill();
+      g.save(); g.clip();
+      for (let i = 0; i < 10 + o.n * 5; i++) { const x = o.cx + (r() - 0.5) * o.rx * 1.9 * k, y = o.cy + (r() - 0.5) * o.ry * 1.9 * k; g.fillStyle = ['rgba(48,100,34,.32)', 'rgba(140,196,92,.28)', 'rgba(176,160,84,.3)', 'rgba(70,128,44,.3)'][(r() * 4) | 0]; U.blob(g, x, y, 18 + r() * 46, (r() * 1e6) | 0, 0.35, 14); g.fill(); }
+      for (let i = 0; i < o.rx * o.ry * k * k / 34; i++) { const x = o.cx + (r() - 0.5) * o.rx * 2, y = o.cy + (r() - 0.5) * o.ry * 2; g.strokeStyle = r() < 0.5 ? 'rgba(150,210,95,.55)' : 'rgba(36,84,28,.45)'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 4, y - 4 - r() * 4); g.stroke(); }
+      g.restore();
+      // ragged edge: grass clumps thin out into the sand instead of a hard line
+      for (let i = 0; i < Math.PI * (o.rx + o.ry) * k / 3; i++) { const a = r() * TAU, d = 0.86 + Math.pow(r(), 1.8) * 0.42, x = o.cx + Math.cos(a) * o.rx * k * d, y = o.cy + Math.sin(a) * o.ry * k * d; if (U.onIcon(E.icons, x, y, 2)) continue; const s = (1.3 - d) * 9 + 2; g.fillStyle = d > 1.08 ? 'rgba(132,150,64,.75)' : r() < 0.5 ? '#5a9638' : '#6fa844'; U.blob(g, x, y, s, (r() * 1e6) | 0, 0.4, 9); g.fill(); g.strokeStyle = 'rgba(70,110,40,.55)'; g.lineWidth = 1; for (let q = 0; q < 3; q++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * s * 1.6, y - s * (0.6 + r() * 0.6)); g.stroke(); } }
+      // pool on the rim where there are no icons
+      // the pool: as big as the free grass allows (tries large first), never under an icon
+      let best = null;
+      for (const sc of [1, 0.88, 0.76, 0.64, 0.52]) { const pr = U.clamp(Math.min(o.rx, o.ry) * 0.85, 76, 175) * sc * k;
+        for (const rad of [0.72, 0.6, 0.84]) for (let i = 0; i < 32 && !best; i++) { const a = (i / 32 + (o.seed % 7) / 7) * TAU, x = o.cx + Math.cos(a) * o.rx * rad * k, y = o.cy + Math.sin(a) * o.ry * rad * k; let ok = !U.onIcon(E.icons, x, y, 10); for (const ring of [0.35, 0.7, 1]) for (let j = 0; j < 16 && ok; j++) { const bb = j / 16 * TAU; if (U.onIcon(E.icons, x + Math.cos(bb) * (pr * 1.45 + 8) * ring, y + Math.sin(bb) * (pr * 0.95 + 8) * ring, 6)) ok = false; } if (ok) best = { x, y, rx: pr * 1.45, ry: pr * 0.95 }; }
+        if (best) break; }
+      // no room on the grass: a big pool right beside the oasis instead (grass is extended under it below)
+      for (let tries = 0; !best && tries < 12; tries++) { const a = 0.6 + (o.seed % 5) + tries * 0.52, pr = (tries < 6 ? 86 : 60) * k, cand = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95 }; let ok = true; for (const ring of [0, 0.5, 1]) for (let j = 0; j < 12 && ok; j++) { const bb = j / 12 * TAU; if (U.onIcon(E.icons, cand.x + Math.cos(bb) * cand.rx * ring, cand.y + Math.sin(bb) * cand.ry * ring, 6)) ok = false; } if (ok) { best = cand; g.fillStyle = '#5b9a36'; U.ellipse(g, best.x, best.y, best.rx + 22, best.ry + 18); g.fill(); } }
+      if (!best) { const a = 0.6 + (o.seed % 5), pr = 80 * k; best = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95 }; g.fillStyle = '#5b9a36'; U.ellipse(g, best.x, best.y, best.rx + 22, best.ry + 18); g.fill(); }
+      const p = best; pools.push(p);
+      g.fillStyle = '#6b5a32'; U.ellipse(g, p.x, p.y, p.rx + 6, p.ry + 5); g.fill(); g.fillStyle = '#8ab0a0'; U.ellipse(g, p.x, p.y, p.rx + 2, p.ry + 2); g.fill();
+      const wg = g.createRadialGradient(p.x - p.rx * 0.3, p.y - p.ry * 0.3, 2, p.x, p.y, p.rx); wg.addColorStop(0, '#5fe0e6'); wg.addColorStop(0.6, '#24a7c4'); wg.addColorStop(1, '#16759a'); g.fillStyle = wg; U.ellipse(g, p.x, p.y, p.rx, p.ry); g.fill();
+      for (let i = 0; i < 3; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * p.rx * 0.5, y = p.y + Math.sin(a) * p.ry * 0.5; g.fillStyle = '#3d8f3a'; g.beginPath(); g.arc(x, y, 6, 0.3, TAU - 0.2); g.lineTo(x, y); g.fill(); if (r() < 0.5) { g.fillStyle = '#ffb3d1'; U.circle(g, x + 2, y - 1, 2.4); g.fill(); } }
+      for (let i = 0; i < 9; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * (p.rx + 2), y = p.y + Math.sin(a) * (p.ry + 2); if (!free(x, y, 4)) continue; g.strokeStyle = '#4c7a2c'; g.lineWidth = 1.5; for (let q = 0; q < 6; q++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 14, y + (r() - 0.5) * 14); g.stroke(); } g.fillStyle = '#6b4a24'; U.ellipse(g, x + (r() - 0.5) * 6, y + (r() - 0.5) * 6, 1.6, 3.5, r() * 3); g.fill(); }
+      // tent + rug + pots + campfire on a free spot just outside the grass
+      for (let i = 0; i < 16; i++) {
+        const a = r() * TAU, x = o.cx + Math.cos(a) * (o.rx * k + 34), y = o.cy + Math.sin(a) * (o.ry * k + 30); if (!free(x, y, 40) || U.dist(x, y, p.x, p.y) < p.rx + 50 || x < 40 || y < 40 || x > E.w - 40 || y > E.h - 40) continue;
+        g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2 + (r() - 0.5) * 0.4); g.fillStyle = 'rgba(90,50,10,.3)'; g.fillRect(-26 + SH[0], -18 + SH[1], 52, 36);
+        const cols = U.pick([['#7a2b2b', '#e8d6b0'], ['#2c3e6b', '#e8d6b0'], ['#4a3424', '#c9a46a']]); for (let s = 0; s < 6; s++) { g.fillStyle = cols[s % 2]; g.fillRect(-26 + s * 52 / 6, -18, 52 / 6 + 0.5, 36); } g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(-26, 0, 52, 18); g.strokeStyle = '#3a2614'; g.lineWidth = 2; g.beginPath(); g.moveTo(-26, 0); g.lineTo(26, 0); g.stroke();
+        g.strokeStyle = 'rgba(60,40,20,.6)'; g.lineWidth = 1; for (const [sx, sy] of [[-26, -18], [26, -18], [-26, 18], [26, 18]]) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx * 1.25, sy * 1.5); g.stroke(); }
+        g.fillStyle = '#a3302b'; g.fillRect(-18, 24, 36, 18); g.strokeStyle = '#e8c547'; g.lineWidth = 1.5; g.strokeRect(-15, 27, 30, 12); g.fillStyle = '#2c5a8a'; U.circle(g, 0, 33, 4); g.fill();
+        g.restore();
+        for (let q = 0; q < 3; q++) { const px = x + 34 + q * 9, py = y - 16 + (q % 2) * 7; g.fillStyle = 'rgba(90,50,10,.3)'; U.circle(g, px + 3, py + 4, 5); g.fill(); g.fillStyle = '#b8642e'; U.circle(g, px, py, 5); g.fill(); g.fillStyle = '#5a2e14'; U.circle(g, px, py, 2.2); g.fill(); }
+        const fx = x - 40, fy = y + 12; g.fillStyle = '#6e6458'; for (let q = 0; q < 8; q++) { U.circle(g, fx + Math.cos(q / 8 * TAU) * 9, fy + Math.sin(q / 8 * TAU) * 9, 3); g.fill(); } g.fillStyle = '#2a1a10'; U.circle(g, fx, fy, 6); g.fill(); fires.push({ x: fx, y: fy });
+        camelsRest.push({ x: x + U.rand(-50, 50), y: y + U.rand(40, 60), a: r() * TAU, ph: r() * 9 });
+        break;
+      }
+      // palms around the rim (drawn live so they sway)
+      const per = Math.PI * (o.rx + o.ry) * k, n = Math.max(3, Math.round(per / 100));
+      for (let i = 0; i < n * 3 && palms.filter((q) => q.o === o).length < n; i++) {
+        const a = r() * TAU, d = 0.82 + r() * 0.32, x = o.cx + Math.cos(a) * o.rx * k * d, y = o.cy + Math.sin(a) * o.ry * k * d;
+        if (!free(x, y, 44)) continue; if (palms.some((q) => U.dist(q.x, q.y, x, y) < 64)) continue; if (U.dist(x, y, p.x, p.y) < Math.max(p.rx, p.ry) * 0.9) continue;
+        palms.push({ x, y, o, s: PALMS[(r() * PALMS.length) | 0], rot: r() * TAU, ph: r() * TAU, sc: 0.7 + r() * 0.3 });
+        g.fillStyle = 'rgba(90,50,10,.3)'; g.save(); g.translate(x, y); g.rotate(0.9); g.fillRect(0, -2.5, 30, 5); g.restore();
+      }
+      // shrubs and cacti on the sand just outside the oasis
+      for (let i = 0, made = 0; i < 40 && made < 3 + Math.min(4, o.n); i++) { const a = r() * TAU, d = 1.12 + r() * 0.5, x = o.cx + Math.cos(a) * o.rx * k * d, y = o.cy + Math.sin(a) * o.ry * k * d; if (U.onIcon(E.icons, x, y, 24) || U.dist(x, y, p.x, p.y) < Math.max(p.rx, p.ry) + 20 || x < 20 || y < 20 || x > E.w - 20 || y > E.h - 20) continue; made++; const kind = ['shrub', 'scrub', 'barrel', 'pear', 'shrub', 'saguaro'][(r() * 6) | 0], s = PLANTS[kind]; g.save(); g.translate(x, y); g.rotate(kind === 'saguaro' ? 0 : r() * TAU); g.drawImage(s, -s.width / 2, -s.height / 2); g.restore(); }
+      oases.push(o);
+    }
+    // and a few out in the open desert
+    { const r = U.rng(99), n = Math.round(E.w * E.h / 110000);
+      for (let i = 0, made = 0; i < n * 6 && made < n; i++) { const x = 30 + r() * (E.w - 60), y = 30 + r() * (E.h - 60); if (U.onIcon(E.icons, x, y, 30) || groups.some((o) => U.inOval(o, x, y, 1.45)) || pools.some((p) => Math.hypot((x - p.x) / (p.rx + 30), (y - p.y) / (p.ry + 30)) < 1)) continue; made++; const kind = ['scrub', 'barrel', 'pear', 'saguaro', 'scrub', 'shrub'][(r() * 6) | 0], s = PLANTS[kind]; g.save(); g.translate(x, y); g.rotate(kind === 'saguaro' ? 0 : r() * TAU); g.drawImage(s, -s.width / 2, -s.height / 2); g.restore(); } }
+    // caravan trails = minimum spanning tree over the oases (+ screen-edge entry)
+    edges = []; const N = oases.length; if (N > 1) { const inT = [0]; while (inT.length < N) { let b = null; for (const i of inT) for (let j = 0; j < N; j++) if (!inT.includes(j)) { const d = U.dist(oases[i].cx, oases[i].cy, oases[j].cx, oases[j].cy); if (!b || d < b.d) b = { i, j, d }; } inT.push(b.j); edges.push([oases[b.i], oases[b.j]]); } }
+    g.save(); g.setLineDash([2, 9]); g.lineCap = 'round'; g.strokeStyle = 'rgba(130,80,35,.4)'; g.lineWidth = 3;
+    for (const [a, b] of edges) { g.beginPath(); g.moveTo(a.cx, a.cy); g.quadraticCurveTo((a.cx + b.cx) / 2 + (a.cy - b.cy) * 0.15, (a.cy + b.cy) / 2 + (b.cx - a.cx) * 0.15, b.cx, b.cy); g.stroke(); }
+    g.restore();
+  }
+  const terrain = U.terrain(E, build);
+
+  // ------------------------------------------------------------ animated life
+  function init() {
+    makeBg(); const W = E.w, H = E.h;
+    caravan = Array.from({ length: 5 }, (_, i) => ({ x: -60 - i * 50, y: H * 0.5, a: 0, ph: i, rider: i === 0 }));
+    caravan.target = null; caravan.wait = 0;
+    weeds = Array.from({ length: 3 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: U.rand(9, 14), rot: 0, h: 0, vh: 0 }));
+    vultures = Array.from({ length: 3 }, (_, i) => ({ cx: U.rand(W * 0.2, W * 0.8), cy: U.rand(H * 0.2, H * 0.8), R: U.rand(90, 160), a: Math.random() * TAU, sp: U.rand(0.25, 0.4) * (i % 2 ? 1 : -1) }));
+    lizard = { x: W * 0.5, y: H * 0.6, a: 0, tx: W * 0.5, ty: H * 0.6, wait: 2, ph: 0 };
+    streaks = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, l: U.rand(30, 120), v: U.rand(500, 900) }));
+  }
+  init();
+  function caravanPath() {
+    const W = E.w, H = E.h, c0 = caravan[0];
+    if (oases.length && Math.random() < 0.85) { const o = U.pick(oases); return { x: o.cx + U.rand(-o.rx, o.rx) * 0.3, y: o.cy + o.ry * 0.7 + 40 }; }
+    const side = (Math.random() * 4) | 0; return [{ x: -120, y: U.rand(80, H - 80) }, { x: W + 120, y: U.rand(80, H - 80) }, { x: U.rand(80, W - 80), y: -120 }, { x: U.rand(80, W - 80), y: H + 120 }][side];
+  }
+
+  function update(dt) {
+    if (bgKey !== E.w + 'x' + E.h) init();
+    terrain.tick(); const W = E.w, H = E.h, m = E.mouse, t = E.time; quipCool -= dt;
+    const wind = storm > 0 ? 6 : 1;
+    // caravan: the lead camel heads for an oasis, drinks a while, moves on; the rest follow nose-to-tail
+    const lead = caravan[0];
+    if (!caravan.target) caravan.target = caravanPath();
+    if (caravan.wait > 0) caravan.wait -= dt;
+    else {
+      const tg = caravan.target, d = U.dist(lead.x, lead.y, tg.x, tg.y);
+      if (d < 14) { caravan.target = caravanPath(); caravan.wait = (tg.x < 0 || tg.y < 0 || tg.x > W || tg.y > H) ? 0 : U.rand(6, 14); if (caravan.wait && quipCool < 0) { E.say(lead.x, lead.y - 10, U.pick(['water break!', 'are we there yet?', 'camel parking only', 'my hump is empty']), 2.4); quipCool = 8; } }
+      else { lead.a = U.turn(lead.a, Math.atan2(tg.y - lead.y, tg.x - lead.x), 1.4 * dt); lead.x += Math.cos(lead.a) * 30 * dt; lead.y += Math.sin(lead.a) * 30 * dt; lead.ph += dt * 6; if (Math.random() < dt * 4) trail.push({ x: lead.x, y: lead.y, t: 0 }); }
+      // re-enter from the edge if it wandered off
+      if (lead.x < -200 || lead.x > W + 200 || lead.y < -200 || lead.y > H + 200) { caravan.target = null; }
+    }
+    for (let i = 1; i < caravan.length; i++) { const p = caravan[i - 1], c = caravan[i], d = U.dist(c.x, c.y, p.x, p.y); c.a = U.turn(c.a, Math.atan2(p.y - c.y, p.x - c.x), 3 * dt); if (d > 52) { const sp = 30 + (d - 52) * 2; c.x += Math.cos(c.a) * sp * dt; c.y += Math.sin(c.a) * sp * dt; c.ph += dt * 6; if (Math.random() < dt * 3) trail.push({ x: c.x, y: c.y, t: 0 }); } }
+    for (let i = trail.length - 1; i >= 0; i--) { trail[i].t += dt * wind; if (trail[i].t > 30) trail.splice(i, 1); } if (trail.length > 400) trail.splice(0, trail.length - 400);
+    // tumbleweeds roll with the wind, bounce, get sucked into dust devils
+    for (const w of weeds) {
+      let vx = 55 * wind, vy = 12 * wind; for (const d of devils) { const dd = U.dist(w.x, w.y, d.x, d.y); if (dd < 260) { const a = Math.atan2(d.y - w.y, d.x - w.x) + 1.2; vx += Math.cos(a) * 140; vy += Math.sin(a) * 140; } }
+      w.x += vx * dt; w.y += vy * dt; w.rot += vx * dt / w.r; w.vh -= 400 * dt; w.h += w.vh * dt; if (w.h < 0) { w.h = 0; w.vh = U.rand(60, 140) * Math.sqrt(wind); }
+      if (w.x > W + 40) { w.x = -40; w.y = Math.random() * H; } if (w.y > H + 40) { w.y = -40; w.x = Math.random() * W; } if (w.x < -60) w.x = W + 40; if (w.y < -60) w.y = H + 40;
+    }
+    for (const v of vultures) v.a += v.sp * dt;
+    // lizard: darts between spots, loves the shade under your cloud
+    const L = lizard; L.ph += dt; if (m.power > 0.3) { L.tx = m.x + SH[0] * 6; L.ty = m.y + SH[1] * 6; }
+    const ld = U.dist(L.x, L.y, L.tx, L.ty); if (ld > 6) { L.a = U.turn(L.a, Math.atan2(L.ty - L.y, L.tx - L.x), 8 * dt); const sp = ld > 30 ? 160 : 40; L.x += Math.cos(L.a) * sp * dt; L.y += Math.sin(L.a) * sp * dt; L.run = 1; } else { L.run = 0; L.wait -= dt; if (L.wait < 0) { L.wait = U.rand(1.5, 5); L.tx = U.clamp(L.x + U.rand(-220, 220), 20, W - 20); L.ty = U.clamp(L.y + U.rand(-160, 160), 20, H - 20); } if (m.power > 0.3 && quipCool < 0 && Math.random() < dt * 0.3) { E.say(L.x, L.y - 8, U.pick(['ahh, shade', 'best cloud ever', "don't move. ever."]), 2); quipCool = 7; } }
+    // dust devils
+    for (let i = devils.length - 1; i >= 0; i--) { const d = devils[i]; d.t += dt; d.a += U.rand(-2, 2) * dt; d.x += Math.cos(d.a) * 60 * dt; d.y += Math.sin(d.a) * 60 * dt; for (let k = 0; k < 3; k++) dust.push({ x: d.x, y: d.y, a: Math.random() * TAU, r: U.rand(4, 30), t: 0, life: U.rand(0.6, 1.4), d }); if (d.t > d.life) devils.splice(i, 1); }
+    for (let i = dust.length - 1; i >= 0; i--) { const p = dust[i]; p.t += dt; p.a += dt * 7; p.r += dt * 22; if (p.t > p.life) dust.splice(i, 1); } if (dust.length > 300) dust.splice(0, dust.length - 300);
+    // campfire smoke
+    for (const f of fires) if (Math.random() < dt * 3) smoke.push({ x: f.x, y: f.y, t: 0, s: U.rand(4, 7) });
+    for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += 14 * wind * dt; s.y += 6 * wind * dt; if (s.t > 3) smoke.splice(i, 1); }
+    // sandstorm
+    stormT -= dt; if (stormT < 0 && storm <= 0) { storm = U.rand(12, 18); if (quipCool < 0) { E.say(W / 2, 80, 'SANDSTORM! (du du du du du)', 3); quipCool = 8; } }
+    if (storm > 0) { storm -= dt; if (storm <= 0) stormT = U.rand(110, 180); for (const s of streaks) { s.x += s.v * dt; s.y += s.v * 0.2 * dt; if (s.x > W + 120) { s.x = -120; s.y = Math.random() * H; } } }
+    // sand worm: a bulge races under the sand, then it bursts out
+    wormT -= dt; if (!worm && wormT < 0) { const x = U.rand(W * 0.15, W * 0.85), y = U.rand(H * 0.15, H * 0.85), a = Math.random() * TAU; if (!U.onIcon(E.icons, x, y, 80)) worm = { x: x - Math.cos(a) * 380, y: y - Math.sin(a) * 380, tx: x, ty: y, a, t: 0, phase: 'run', path: [] }; wormT = U.rand(70, 130); }
+    if (worm) { worm.t += dt; if (worm.phase === 'run') { worm.x += Math.cos(worm.a) * 190 * dt; worm.y += Math.sin(worm.a) * 190 * dt; worm.path.push({ x: worm.x, y: worm.y, t: 0 }); if (U.dist(worm.x, worm.y, worm.tx, worm.ty) < 10) { worm.phase = 'burst'; worm.t = 0; for (let k = 0; k < 40; k++) { const a = Math.random() * TAU; dust.push({ x: worm.x, y: worm.y, a, r: U.rand(10, 40), t: 0, life: U.rand(0.8, 1.6), d: null }); } if (quipCool < 0) { E.say(worm.x, worm.y - 60, U.pick(['that is NOT a dune', 'the spice must flow (away from me)', 'RUN']), 2.6); quipCool = 6; } } } else if (worm.t > 3.2) worm = null; if (worm) for (const p of worm.path) p.t += dt; }
+    // mirage
+    mirT -= dt; if (!mirage && mirT < 0) { for (let i = 0; i < 20; i++) { const x = U.rand(100, W - 100), y = U.rand(100, H - 100); if (!U.onIcon(E.icons, x, y, 140) && !oases.some((o) => U.inOval(o, x, y, 1.6))) { mirage = { x, y, a: 0, fade: false }; break; } } mirT = U.rand(40, 80); }
+    if (mirage) { if (m.power > 0.3 && U.dist(m.x, m.y, mirage.x, mirage.y) < 180 && !mirage.fade) { mirage.fade = true; if (quipCool < 0) { E.say(mirage.x, mirage.y - 30, 'it was a mirage all along', 2.4); quipCool = 6; } } mirage.a = mirage.fade ? mirage.a - dt * 1.2 : Math.min(1, mirage.a + dt * 0.25); if (mirage.fade && mirage.a <= 0) mirage = null; else if (!mirage.fade && mirT < -30) mirage.fade = true; }
+  }
+
+  function draw(g) {
+    const t = E.time, W = E.w, H = E.h, m = E.mouse, sway = storm > 0 ? 0.12 : 0.035;
+    g.drawImage(bg, 0, 0, W, H);
+    // mirage shimmer
+    if (mirage) { g.save(); g.globalAlpha = mirage.a * 0.45; for (let i = 0; i < 7; i++) { const y = mirage.y - 18 + i * 6, off = Math.sin(t * 3 + i) * 8; g.fillStyle = i % 2 ? 'rgba(120,220,235,.9)' : 'rgba(180,240,245,.8)'; U.ellipse(g, mirage.x + off, y, 70 - Math.abs(i - 3) * 12, 3); g.fill(); } g.globalAlpha = mirage.a * 0.3; g.drawImage(PALMS[0], mirage.x + 40 - 75 + Math.sin(t * 2) * 4, mirage.y - 60 - 75, 150, 150); g.restore(); }
+    // worm trail (sand bulge)
+    if (worm) { g.strokeStyle = 'rgba(150,95,40,.35)'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); worm.path.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); g.strokeStyle = 'rgba(255,235,195,.5)'; g.lineWidth = 3; g.stroke(); }
+    // footprints
+    g.fillStyle = 'rgba(120,70,30,.3)'; for (const p of trail) { g.globalAlpha = 1 - p.t / 30; U.circle(g, p.x, p.y, 2.2); g.fill(); } g.globalAlpha = 1;
+    if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
+    // pool glints
+    g.fillStyle = 'rgba(255,255,255,.7)'; for (const p of pools) for (let i = 0; i < 4; i++) { const a = t * 0.3 + i * 1.7, b = 0.5 + 0.5 * Math.sin(t * 3 + i * 2); if (b < 0.6) continue; U.ellipse(g, p.x + Math.cos(a) * p.rx * 0.5, p.y + Math.sin(a * 1.3) * p.ry * 0.4, 4 * b, 1.2); g.fill(); }
+    // resting camels + fires + smoke
+    for (const c of camelsRest) { g.save(); g.translate(c.x, c.y); g.rotate(c.a + Math.sin(t * 0.4 + c.ph) * 0.05); camelBody(g, 0, false, true); g.restore(); }
+    for (const f of fires) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, f.x, f.y, 22, 'rgba(255,140,40,A)', 0.5 + Math.sin(t * 12 + f.x) * 0.15); g.restore(); g.fillStyle = '#ffcf3a'; U.circle(g, f.x, f.y, 3 + Math.sin(t * 15) * 0.8); g.fill(); }
+    for (const s of smoke) { g.fillStyle = `rgba(110,100,95,${0.3 * (1 - s.t / 3)})`; U.circle(g, s.x, s.y, s.s + s.t * 5); g.fill(); }
+    // caravan
+    for (let i = caravan.length - 1; i >= 0; i--) { const c = caravan[i]; g.save(); g.translate(c.x, c.y); g.rotate(c.a); camelBody(g, c.ph, c.rider, false); g.restore(); if (i > 0) { const p = caravan[i - 1]; g.strokeStyle = 'rgba(70,40,20,.6)'; g.lineWidth = 1; g.beginPath(); g.moveTo(c.x + Math.cos(c.a) * 38, c.y + Math.sin(c.a) * 38); g.lineTo(p.x - Math.cos(p.a) * 20, p.y - Math.sin(p.a) * 20); g.stroke(); } }
+    // lizard
+    { const L = lizard, wig = L.run ? Math.sin(t * 30) * 0.4 : 0; g.save(); g.translate(L.x, L.y); g.rotate(L.a); g.fillStyle = 'rgba(90,50,10,.3)'; U.ellipse(g, 3, 4, 12, 4); g.fill(); g.strokeStyle = '#6a8a3a'; g.lineWidth = 2.2; g.lineCap = 'round'; for (const [x, s] of [[4, 1], [-4, -1]]) { g.beginPath(); g.moveTo(x, -2); g.lineTo(x + 3 * s * wig + 2, -7); g.moveTo(x, 2); g.lineTo(x - 3 * s * wig + 2, 7); g.stroke(); } g.beginPath(); g.moveTo(-6, 0); g.quadraticCurveTo(-14, 6 * wig, -22, 2 * wig); g.lineWidth = 2; g.stroke(); g.fillStyle = '#7aa046'; U.ellipse(g, 0, 0, 9, 3.6); g.fill(); U.ellipse(g, 9, 0, 4, 3); g.fill(); g.fillStyle = '#111'; U.circle(g, 10, -1.8, 0.9); g.fill(); U.circle(g, 10, 1.8, 0.9); g.fill(); g.restore(); }
+    // palms (sway)
+    for (const p of palms) { const k = U.clamp(p.o.grow, 0, 1); if (k < 0.1) continue; g.save(); g.translate(p.x + 6, p.y - 10); g.rotate(p.rot + Math.sin(t * 0.9 + p.ph) * sway); const s = p.sc * k; g.scale(s, s); g.drawImage(p.s, -75, -75); g.restore(); }
+    // tumbleweeds
+    for (const w of weeds) { g.fillStyle = 'rgba(90,50,10,.25)'; U.ellipse(g, w.x + 4 + w.h * 0.3, w.y + 6 + w.h * 0.4, w.r, w.r * 0.7); g.fill(); g.save(); g.translate(w.x, w.y - w.h * 0.6); g.rotate(w.rot); g.strokeStyle = '#9a7a44'; g.lineWidth = 1.2; for (let i = 0; i < 9; i++) { const a = i * 0.7; g.beginPath(); g.ellipse(0, 0, w.r, w.r * 0.45, a, 0, TAU); g.stroke(); } g.strokeStyle = '#6e5228'; U.circle(g, 0, 0, w.r * 0.9); g.stroke(); g.restore(); }
+    // worm burst
+    if (worm && worm.phase === 'burst') { const p = Math.min(1, worm.t / 0.4), out = worm.t < 2.4 ? p : Math.max(0, 1 - (worm.t - 2.4) / 0.8), R = 46 * out; g.fillStyle = 'rgba(120,70,30,.45)'; U.circle(g, worm.x + 10, worm.y + 12, R * 1.25); g.fill(); g.fillStyle = '#b07a52'; U.circle(g, worm.x, worm.y, R); g.fill(); g.fillStyle = '#8a5a3a'; U.circle(g, worm.x, worm.y, R * 0.82); g.fill(); g.fillStyle = '#3a0f14'; U.circle(g, worm.x, worm.y, R * 0.55); g.fill(); g.fillStyle = '#f4ecd8'; for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 14; i++) { const a = i / 14 * TAU + ring * 0.2 + worm.t * (ring ? -1 : 1) * 0.6, r0 = R * (0.78 - ring * 0.18); g.beginPath(); g.moveTo(worm.x + Math.cos(a - 0.1) * r0, worm.y + Math.sin(a - 0.1) * r0); g.lineTo(worm.x + Math.cos(a) * r0 * 0.72, worm.y + Math.sin(a) * r0 * 0.72); g.lineTo(worm.x + Math.cos(a + 0.1) * r0, worm.y + Math.sin(a + 0.1) * r0); g.fill(); } }
+    // dust (devils + worm spray)
+    for (const p of dust) { const x = (p.d ? p.d.x : p.x) + Math.cos(p.a) * p.r, y = (p.d ? p.d.y : p.y) + Math.sin(p.a) * p.r * 0.7 - p.t * 30; g.fillStyle = `rgba(200,150,90,${0.45 * (1 - p.t / p.life)})`; U.circle(g, x, y, 2.5 + p.t * 3); g.fill(); }
+    // vultures (shadow on the sand + bird high above)
+    for (const v of vultures) { const x = v.cx + Math.cos(v.a) * v.R, y = v.cy + Math.sin(v.a) * v.R, a = v.a + Math.PI / 2 * Math.sign(v.sp), fl = Math.sin(t * 3 + v.R) * 0.15;
+      for (const [ox, oy, col, sc] of [[34, 44, 'rgba(90,50,10,.22)', 1], [0, 0, '#2a2220', 0.9]]) { g.save(); g.translate(x + ox, y + oy); g.rotate(a); g.scale(sc, sc); g.fillStyle = col; g.beginPath(); g.moveTo(10, 0); g.lineTo(2, -3); g.quadraticCurveTo(-4, -16, -6, -30 - fl * 20); g.lineTo(-9, -24); g.lineTo(-8, -3); g.lineTo(-14, -2); g.lineTo(-16, 0); g.lineTo(-14, 2); g.lineTo(-8, 3); g.lineTo(-9, 24); g.lineTo(-6, 30 + fl * 20); g.quadraticCurveTo(-4, 16, 2, 3); g.closePath(); g.fill(); if (sc < 1) { g.fillStyle = '#d8c6b4'; U.circle(g, 6, 0, 2.4); g.fill(); } g.restore(); } }
+    // cloud cursor: shade on the sand + the cloud itself
+    if (m.power > 0.05) { g.save(); g.globalAlpha = m.power; const sx = m.x + SH[0] * 6, sy = m.y + SH[1] * 6; g.fillStyle = 'rgba(90,60,30,.22)'; for (const [dx, dy, r] of [[0, 0, 34], [-28, 8, 24], [28, 6, 26], [8, -16, 22]]) { U.circle(g, sx + dx, sy + dy, r); g.fill(); }
+      for (const [dx, dy, r, c] of [[0, 4, 34, '#d9e2ec'], [-28, 10, 24, '#d9e2ec'], [28, 8, 26, '#d9e2ec'], [0, 0, 32, '#fff'], [-26, 6, 22, '#fff'], [26, 4, 24, '#fff'], [8, -16, 22, '#fff']]) { g.fillStyle = c; U.circle(g, m.x + dx + Math.sin(t + dx) * 1.5, m.y + dy, r); g.fill(); } g.restore(); }
+    // sandstorm overlay
+    if (storm > 0) { const a = Math.min(1, storm / 2, (18 - storm) / 2 + 0.2); g.fillStyle = `rgba(210,150,80,${0.3 * a})`; g.fillRect(0, 0, W, H); g.strokeStyle = `rgba(240,200,140,${0.5 * a})`; g.lineWidth = 1.5; g.beginPath(); for (const s of streaks) { g.moveTo(s.x, s.y); g.lineTo(s.x - s.l, s.y - s.l * 0.2); } g.stroke(); }
+  }
+  function click(x, y) { devils.push({ x, y, a: Math.random() * TAU, t: 0, life: 7 }); E.say(x, y, U.pick(['dust devil!', 'whoosh', 'sand in EVERYTHING']), 1.8); }
+  return { dbg: () => ({ pools }), update, draw, click, resize() { init(); terrain.tick(); } };
+};

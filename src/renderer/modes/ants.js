@@ -5,7 +5,7 @@
 Modes.ants = function (E) {
   const TAU = U.TAU, GAP = 135;
   const rOf = (ic) => ic.r * 1.15 + 20;
-  let bugs = [], bg = null, bgKey = '', ants = [], spots = [], puffs = [], nest = { x: 0, y: 0 }, stomp = null, quipCool = 5, trailPh = 0;
+  let bugs = [], bg = null, bgKey = '', ants = [], spots = [], puffs = [], nest = { x: 0, y: 0 }, nest2 = { x: 0, y: 0 }, stomp = null, quipCool = 5, trailPh = 0, fightT = 0;
 
   const FOOD = {
     cake: U.sprite(60, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 4, 5, 20); g.fill(); g.fillStyle = '#f5d7a1'; U.circle(g, 0, 0, 19); g.fill(); g.fillStyle = '#ff8fb8'; U.circle(g, 0, 0, 16); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { U.circle(g, Math.cos(i * 0.63) * 14, Math.sin(i * 0.63) * 14, 3); g.fill(); } g.fillStyle = '#e63946'; U.circle(g, 0, 0, 5); g.fill(); }),
@@ -15,7 +15,49 @@ Modes.ants = function (E) {
     donut: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 3, 4, 16); g.fill(); g.fillStyle = '#d9a066'; U.circle(g, 0, 0, 15); g.fill(); g.fillStyle = '#ff6fb5'; U.circle(g, 0, 0, 13); g.fill(); g.fillStyle = '#d9a066'; U.circle(g, 0, 0, 4.5); g.fill(); for (let i = 0; i < 9; i++) { g.fillStyle = ['#fff', '#ffd23f', '#4cc3ff', '#8bea78'][i % 4]; g.save(); g.rotate(i * 0.7); g.fillRect(8, -1, 4, 1.8); g.restore(); } }),
     cookie: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 3, 4, 14); g.fill(); g.fillStyle = '#c98a45'; U.circle(g, 0, 0, 13); g.fill(); g.fillStyle = '#4a2b14'; for (const [x, y] of [[-5, -4], [4, -6], [6, 3], [-3, 5], [0, 0]]) { U.circle(g, x, y, 2.4); g.fill(); } })
   };
-  const KINDS = Object.keys(FOOD);
+  Object.assign(FOOD, {
+    pizza: U.sprite(60, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; g.beginPath(); g.moveTo(4, -16); g.lineTo(24, 18); g.lineTo(-14, 18); g.fill(); g.fillStyle = '#e9b765'; g.beginPath(); g.moveTo(0, -20); g.lineTo(20, 15); g.lineTo(-20, 15); g.closePath(); g.fill(); g.fillStyle = '#ffd35a'; g.beginPath(); g.moveTo(0, -14); g.lineTo(15, 11); g.lineTo(-15, 11); g.fill(); g.fillStyle = '#c0392b'; for (const [x, y] of [[-4, 0], [5, 6], [-7, 8], [2, -6]]) { U.circle(g, x, y, 2.8); g.fill(); } g.fillStyle = '#c98a45'; g.fillRect(-20, 12, 40, 5); }),
+    cupcake: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 3, 4, 13); g.fill(); g.fillStyle = '#e8a0c8'; U.circle(g, 0, 0, 12); g.fill(); g.strokeStyle = '#c86fa0'; g.lineWidth = 1.5; for (let i = 0; i < 3; i++) { U.circle(g, 0, 0, 3 + i * 3); g.stroke(); } g.fillStyle = '#e63946'; U.circle(g, 0, 0, 3); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 6; i++) g.fillRect(Math.cos(i) * 7, Math.sin(i * 2) * 7, 2, 1); }),
+    grapes: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 3, 5, 11, 14); g.fill(); for (const [x, y] of [[0, -9], [-5, -4], [5, -4], [-7, 2], [0, 2], [7, 2], [-4, 8], [4, 8], [0, 13]]) { g.fillStyle = '#7b3fa0'; U.circle(g, x, y, 4.5); g.fill(); g.fillStyle = 'rgba(255,255,255,.35)'; U.circle(g, x - 1.5, y - 1.5, 1.4); g.fill(); } g.strokeStyle = '#4a7a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -12); g.lineTo(3, -18); g.stroke(); }),
+    cheese: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; g.fillRect(-12, -6, 28, 18); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(-15, 10); g.lineTo(15, 10); g.lineTo(15, -2); g.lineTo(-15, -12); g.closePath(); g.fill(); g.fillStyle = '#e6b800'; for (const [x, y, r] of [[-6, 2, 2.6], [5, 4, 2], [8, -1, 1.6], [-10, -5, 1.6]]) { U.circle(g, x, y, r); g.fill(); } }),
+    juice: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 3, 4, 10); g.fill(); g.fillStyle = '#d9ecff'; U.circle(g, 0, 0, 9.5); g.fill(); g.fillStyle = '#ff9f1c'; U.circle(g, 0, 0, 7.5); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; U.ellipse(g, -3, -3, 3, 1.6, -0.6); g.fill(); g.strokeStyle = '#ff4d6d'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, -2); g.lineTo(10, -12); g.stroke(); }),
+    berries: U.sprite(50, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 3, 4, 14); g.fill(); g.fillStyle = '#f4f4f8'; U.circle(g, 0, 0, 14); g.fill(); g.fillStyle = '#e0e4ee'; U.circle(g, 0, 0, 10); g.fill(); for (const [x, y] of [[-4, -3], [4, -2], [0, 4], [-5, 5], [6, 5]]) { g.fillStyle = '#e63946'; g.beginPath(); g.moveTo(x - 3.5, y - 2); g.quadraticCurveTo(x, y + 6, x + 3.5, y - 2); g.closePath(); g.fill(); g.fillStyle = '#3fae4f'; g.fillRect(x - 2, y - 3.5, 4, 1.6); } })
+  });
+  Object.assign(FOOD, {
+    // wicker picnic basket, lid flipped open, gingham napkin spilling out
+    basket: U.sprite(96, (g) => {
+      g.fillStyle = 'rgba(60,30,0,.28)'; U.ellipse(g, 6, 18, 40, 14); g.fill();
+      g.fillStyle = '#b07636'; g.beginPath(); g.moveTo(-34, -12); g.lineTo(-28, 26); g.lineTo(28, 26); g.lineTo(34, -12); g.closePath(); g.fill();
+      g.save(); g.clip(); for (let y = -12; y < 28; y += 6) for (let x = -36 + ((y / 6) % 2) * 6; x < 36; x += 12) { g.fillStyle = '#c98a45'; g.beginPath(); g.roundRect(x, y + 0.6, 10, 4.8, 2); g.fill(); } g.restore();
+      g.strokeStyle = '#7a4a1c'; g.lineWidth = 2; g.beginPath(); g.moveTo(-34, -12); g.lineTo(-28, 26); g.lineTo(28, 26); g.lineTo(34, -12); g.stroke();
+      g.fillStyle = '#d62839'; g.beginPath(); g.moveTo(-26, -12); g.quadraticCurveTo(-8, -24, 6, -14); g.lineTo(16, -6); g.lineTo(-20, -6); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.85)'; for (let k = 0; k < 5; k++) g.fillRect(-22 + k * 8, -16 + (k % 2) * 3, 4, 4);
+      g.fillStyle = '#8a5a24'; g.fillRect(-36, -15, 72, 5);
+      g.fillStyle = '#9a6430'; g.beginPath(); g.moveTo(-34, -15); g.lineTo(-24, -42); g.lineTo(38, -42); g.lineTo(34, -15); g.closePath(); g.fill();
+      g.strokeStyle = '#7a4a1c'; g.lineWidth = 1.2; for (let x = -26; x < 36; x += 7) { g.beginPath(); g.moveTo(x - 6, -15); g.lineTo(x + 2, -42); g.stroke(); }
+      g.strokeStyle = '#6a3e16'; g.lineWidth = 4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-20, -12); g.quadraticCurveTo(0, -30, 20, -12); g.stroke();
+      g.fillStyle = '#e63946'; U.circle(g, 20, -6, 6); g.fill(); g.fillStyle = '#ffd23f'; U.circle(g, -24, -8, 5); g.fill(); }),
+    meat: U.sprite(60, (g) => { // roast drumstick
+      g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 5, 6, 20, 11); g.fill();
+      g.fillStyle = '#f3ead8'; g.save(); g.rotate(-0.5); g.fillRect(10, -2.5, 16, 5); U.circle(g, 27, -3.5, 3.6); g.fill(); U.circle(g, 27, 3.5, 3.6); g.fill(); g.restore();
+      g.fillStyle = '#8a3c14'; U.ellipse(g, -4, 4, 17, 13, -0.5); g.fill(); g.fillStyle = '#b8571e'; U.ellipse(g, -6, 1, 13, 9, -0.5); g.fill();
+      g.fillStyle = 'rgba(255,220,160,.5)'; U.ellipse(g, -9, -2, 5, 2.4, -0.5); g.fill(); g.fillStyle = '#5a2208'; for (const [x, y] of [[-12, 6], [-2, 9], [2, 0]]) { U.circle(g, x, y, 1.2); g.fill(); } }),
+    steak: U.sprite(60, (g) => {
+      g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 4, 6, 22, 14); g.fill(); g.fillStyle = '#fff'; U.ellipse(g, 0, 2, 22, 15); g.fill(); g.strokeStyle = '#ccd'; g.lineWidth = 1; g.stroke();
+      g.fillStyle = '#7a2a18'; U.blob(g, -1, 1, 15, 4, 0.15, 16); g.fill(); g.fillStyle = '#f0d6b8'; U.blob(g, 6, -4, 4, 9, 0.2, 10); g.fill();
+      g.strokeStyle = 'rgba(30,10,0,.6)'; g.lineWidth = 2; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(-10 + k * 5, -8); g.lineTo(-2 + k * 5, 10); g.stroke(); } }),
+    banana: U.sprite(60, (g) => { // a bunch of three
+      g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 4, 8, 20, 10); g.fill();
+      for (const [dy, rot] of [[6, 0.25], [0, 0], [-6, -0.25]]) { g.save(); g.translate(0, dy); g.rotate(rot); g.fillStyle = '#e8c21a'; g.beginPath(); g.moveTo(-18, 0); g.quadraticCurveTo(0, 14, 18, -2); g.quadraticCurveTo(0, 6, -18, -6); g.closePath(); g.fill(); g.fillStyle = '#ffe14d'; g.beginPath(); g.moveTo(-16, -3); g.quadraticCurveTo(0, 8, 16, -1); g.quadraticCurveTo(0, 4, -16, -5); g.fill(); g.fillStyle = '#4a3410'; U.circle(g, 18, -2, 1.6); g.fill(); g.restore(); }
+      g.fillStyle = '#6a8a2a'; g.fillRect(-22, -6, 6, 12); }),
+    bread: U.sprite(60, (g) => { // round country loaf
+      g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 4, 6, 21, 14); g.fill(); g.fillStyle = '#b8742c'; U.ellipse(g, 0, 0, 21, 15); g.fill(); g.fillStyle = '#d99a48'; U.ellipse(g, -2, -2, 17, 11); g.fill();
+      g.strokeStyle = '#f2d39a'; g.lineWidth = 2.4; g.lineCap = 'round'; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(-10 + k * 8, -8); g.quadraticCurveTo(-4 + k * 8, 0, -8 + k * 8, 8); g.stroke(); } }),
+    baguette: U.sprite(70, (g) => {
+      g.save(); g.rotate(-0.4); g.fillStyle = 'rgba(60,30,0,.25)'; U.ellipse(g, 4, 6, 30, 7); g.fill(); g.fillStyle = '#c4822f'; U.ellipse(g, 0, 0, 30, 7); g.fill(); g.fillStyle = '#e0a552'; U.ellipse(g, -1, -1.5, 27, 4.5); g.fill();
+      g.strokeStyle = '#f5dca8'; g.lineWidth = 2; for (let x = -18; x <= 18; x += 9) { g.beginPath(); g.moveTo(x - 3, 2); g.lineTo(x + 3, -3); g.stroke(); } g.restore(); })
+  });
+  const KINDS = Object.keys(FOOD).filter((k) => k !== 'basket');
 
   function makeBg() {
     bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h;
@@ -24,22 +66,61 @@ Modes.ants = function (E) {
       for (let i = 0; i < 80; i++) { const x = r() * W, y = r() * H, rad = 60 + r() * 150, l = g.createRadialGradient(x, y, 0, x, y, rad); l.addColorStop(0, r() > 0.5 ? 'rgba(160,230,90,.22)' : 'rgba(30,100,40,.16)'); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(x - rad, y - rad, rad * 2, rad * 2); }
       for (let i = 0; i < W * H / 500; i++) { const x = r() * W, y = r() * H; g.strokeStyle = r() > 0.5 ? 'rgba(30,110,40,.55)' : 'rgba(170,240,100,.5)'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 2, y - 7); g.moveTo(x, y); g.lineTo(x + 2, y - 8); g.moveTo(x, y); g.lineTo(x + 5, y - 5); g.stroke(); }
       for (let i = 0; i < W * H / 22000; i++) { g.fillStyle = U.pick(['#fff', '#ffe066', '#ff8fab', '#b8c0ff']); U.circle(g, r() * W, r() * H, 2.6); g.fill(); }
-      nest = { x: W * (0.15 + 0.7 * r()), y: H * (0.78 + 0.15 * r()) };
-      g.fillStyle = 'rgba(40,20,0,.35)'; U.circle(g, nest.x + 3, nest.y + 4, 32); g.fill(); g.fillStyle = '#8a5a30'; U.circle(g, nest.x, nest.y, 30); g.fill(); g.fillStyle = '#a8743f'; U.circle(g, nest.x - 3, nest.y - 3, 24); g.fill(); g.fillStyle = '#160b04'; U.circle(g, nest.x, nest.y, 11); g.fill();
+      // fallen leaves
+      for (let i = 0; i < W * H / 70000; i++) { const x = r() * W, y = r() * H, L = 14 + r() * 14, a = r() * TAU, c = U.pick(['#c98a2a', '#a8642a', '#d9b040', '#7a9a3a', '#b85a2a']); g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = 'rgba(30,60,10,.25)'; U.ellipse(g, 3, 4, L, L * 0.45); g.fill(); g.fillStyle = c; g.beginPath(); g.moveTo(-L, 0); for (let k = 0; k <= 10; k++) { const f = k / 10, w = Math.sin(f * Math.PI) * L * 0.45 * (1 + (k % 2) * 0.12); g.lineTo(-L + f * 2 * L, -w); } for (let k = 10; k >= 0; k--) { const f = k / 10, w = Math.sin(f * Math.PI) * L * 0.45 * (1 + (k % 2) * 0.12); g.lineTo(-L + f * 2 * L, w); } g.fill(); g.strokeStyle = 'rgba(80,40,10,.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-L - 4, 0); g.lineTo(L, 0); for (let k = -0.6; k < 0.8; k += 0.3) { g.moveTo(k * L, 0); g.lineTo(k * L + L * 0.25, -L * 0.3); g.moveTo(k * L, 0); g.lineTo(k * L + L * 0.25, L * 0.3); } g.stroke(); g.restore(); }
+      // pebbles + a few bigger stones
+      for (let i = 0; i < W * H / 45000; i++) { const x = r() * W, y = r() * H, R = r() < 0.2 ? 14 + r() * 12 : 4 + r() * 6; g.fillStyle = 'rgba(30,60,10,.3)'; U.blob(g, x + R * 0.3, y + R * 0.35, R, (r() * 1e6) | 0, 0.2, 10); g.fill(); g.fillStyle = U.pick(['#9a9a92', '#8a867c', '#a8a69c', '#7c7a74']); U.blob(g, x, y, R, (r() * 1e6) | 0, 0.2, 10); g.fill(); g.fillStyle = 'rgba(255,255,255,.22)'; U.blob(g, x - R * 0.3, y - R * 0.3, R * 0.45, (r() * 1e6) | 0, 0.2, 8); g.fill(); }
+      // flower clumps: daisies, dandelions, clover
+      for (let i = 0; i < W * H / 40000; i++) { const cx = r() * W, cy = r() * H, kind = (r() * 3) | 0; for (let k = 0; k < 3 + ((r() * 4) | 0); k++) { const x = cx + (r() - 0.5) * 40, y = cy + (r() - 0.5) * 30;
+        g.strokeStyle = '#3f8a30'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y + 8); g.stroke();
+        if (kind === 0) { g.fillStyle = '#fff'; for (let p = 0; p < 10; p++) { const a = p / 10 * TAU; U.ellipse(g, x + Math.cos(a) * 4.5, y + Math.sin(a) * 4.5, 3.4, 1.4, a); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, x, y, 2.4); g.fill(); }
+        else if (kind === 1) { g.fillStyle = '#ffd23f'; for (let p = 0; p < 14; p++) { const a = p / 14 * TAU; U.ellipse(g, x + Math.cos(a) * 3.5, y + Math.sin(a) * 3.5, 2.6, 1, a); g.fill(); } g.fillStyle = '#f0b020'; U.circle(g, x, y, 2.2); g.fill(); }
+        else { g.fillStyle = '#3f9a3a'; for (let p = 0; p < 3; p++) { const a = p / 3 * TAU; U.circle(g, x + Math.cos(a) * 3, y + Math.sin(a) * 3, 2.6); g.fill(); } g.fillStyle = '#e88ab0'; U.circle(g, x + 6, y - 5, 3.2); g.fill(); g.fillStyle = '#f4b0cc'; U.circle(g, x + 5, y - 6, 1.6); g.fill(); } } }
+      // tall grass tufts + twigs
+      for (let i = 0; i < W * H / 30000; i++) { const x = r() * W, y = r() * H; g.fillStyle = 'rgba(30,60,10,.22)'; U.ellipse(g, x + 6, y + 4, 14, 5); g.fill(); for (let k = 0; k < 12; k++) { const a = -Math.PI / 2 + (r() - 0.5) * 1.6, L = 14 + r() * 22; g.strokeStyle = U.pick(['#2f7a2a', '#4a9a38', '#6ab84a', '#3a8a30']); g.lineWidth = 2; g.beginPath(); g.moveTo(x + (r() - 0.5) * 8, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.6, x + Math.cos(a) * L + (r() - 0.5) * 6, y + Math.sin(a) * L); g.stroke(); } }
+      for (let i = 0; i < W * H / 120000; i++) { const x = r() * W, y = r() * H, a = r() * TAU, L = 20 + r() * 30; g.strokeStyle = '#6a4a28'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); g.moveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.5); g.lineTo(x + Math.cos(a + 0.6) * L * 0.85, y + Math.sin(a + 0.6) * L * 0.85); g.stroke(); }
     });
   }
-  function mkAnt() { return { x: nest.x, y: nest.y, a: Math.random() * TAU, ph: Math.random() * 6, state: 'out', target: null, carry: false, burn: 0, sp: U.rand(46, 66), wob: Math.random() * 6 }; }
-  function init() { makeBg(); bugs = [{ k: 'lady', x: E.w * 0.3, y: E.h * 0.3, a: 0, t: 0 }, { k: 'lady', x: E.w * 0.7, y: E.h * 0.6, a: 2, t: 0 }, { k: 'bee', x: -50, y: E.h * 0.4, a: 0, t: 0, wait: 6 }, { k: 'wasp', x: -50, y: E.h * 0.2, a: 0, t: 0, wait: 40 }, { k: 'hop', x: E.w * 0.5, y: E.h * 0.9, a: 0, t: 0, z: 0, vz: 0, vx: 0, vy: 0, cool: 3 }]; ants = Array.from({ length: Math.round(Math.min(110, 40 + E.w * E.h / 25000)) }, () => { const a = mkAnt(); a.x += U.rand(-60, 60); a.y += U.rand(-60, 60); return a; }); }
+  function mkAnt(red) { const N = red ? nest2 : nest; return { red: !!red, home: N, x: N.x, y: N.y, hole: (Math.random() * 3) | 0, a: Math.random() * TAU, ph: Math.random() * 6, state: 'out', target: null, carry: false, burn: 0, sp: U.rand(46, 66), wob: Math.random() * 6 }; }
+  function init() { makeBg(); bugs = [{ k: 'lady', x: E.w * 0.3, y: E.h * 0.3, a: 0, t: 0 }, { k: 'lady', x: E.w * 0.7, y: E.h * 0.6, a: 2, t: 0 }, { k: 'bee', x: -50, y: E.h * 0.4, a: 0, t: 0, wait: 6 }, { k: 'wasp', x: -50, y: E.h * 0.2, a: 0, t: 0, wait: 40 }, { k: 'hop', x: E.w * 0.5, y: E.h * 0.9, a: 0, t: 0, z: 0, vz: 0, vx: 0, vy: 0, cool: 3 }]; // two colonies, fewer ants in total than the old single colony (110 -> ~95 at 1080p): ~60 black + ~35 red
+    const nb = Math.round(Math.min(60, 22 + E.w * E.h / 50000)), nr = Math.round(Math.min(36, 12 + E.w * E.h / 90000));
+    ants = []; for (let i = 0; i < nb + nr; i++) { const a = mkAnt(i >= nb); a.x += U.rand(-60, 60); a.y += U.rand(-60, 60); ants.push(a); } }
   init();
 
-  let blankets = [];
+  let blankets = [], nestsPlaced = false;
+  function drawHill(g, N, S, cols, grain, seed) {
+    const r = U.rng(seed);
+    g.fillStyle = 'rgba(40,20,0,.35)'; U.blob(g, N.x + 8 * S, N.y + 10 * S, 78 * S, 7, 0.08, 30); g.fill();
+    [76, 62, 46, 30].forEach((R, i) => { g.fillStyle = cols[i]; U.blob(g, N.x - (76 - R) * 0.12 * S, N.y - (76 - R) * 0.15 * S, R * S, 11 + R, 0.08, 30); g.fill(); });
+    for (let i = 0; i < 900 * S * S; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 74 * S, x = N.x + Math.cos(a) * d, y = N.y + Math.sin(a) * d; g.fillStyle = r() < 0.5 ? grain[0] : grain[1]; g.fillRect(x, y, 1.6, 1.6); }
+    for (let i = 0; i < 7; i++) { const a = r() * TAU, d = (30 + r() * 40) * S; g.strokeStyle = '#5a3a1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(N.x + Math.cos(a) * d, N.y + Math.sin(a) * d); g.lineTo(N.x + Math.cos(a) * d + 10, N.y + Math.sin(a) * d + 4); g.stroke(); }
+    N.holes = [[0, 0, 12 * S], [-34 * S, 18 * S, 6 * S], [28 * S, -22 * S, 7 * S]];
+    for (const [dx, dy, R] of N.holes) { g.fillStyle = cols[0]; U.circle(g, N.x + dx, N.y + dy, R + 3); g.fill(); g.fillStyle = '#140802'; U.circle(g, N.x + dx, N.y + dy, R); g.fill(); }
+  }
+  function placeNests() {
+    const W = E.w, H = E.h, live = E.icons.filter((i) => i.grow > 0.05);
+    const blocked = (x, y, pad) => x < 90 || y < 90 || x > W - 90 || y > H - 110 - (E.safeBottom || 0) || blankets.some((b) => Math.hypot((x - b.cx) / (b.rx + pad), (y - b.cy) / (b.ry + pad)) < 1) || U.onIcon(live, x, y, pad);
+    const place = (N, seed, prefY, other) => {
+      if (N.x && !blocked(N.x, N.y, 70) && (!other || Math.hypot(N.x - other.x, N.y - other.y) > 280)) return; // still fine: stay put
+      const r = U.rng(seed); let best = null, bs = -1e9;
+      for (let i = 0; i < 400; i++) { const x = 90 + r() * (W - 180), y = 90 + r() * (H - 200); if (blocked(x, y, 80)) continue; let s = -Math.abs(y - prefY * H) * 0.6; if (other) s += Math.min(700, Math.hypot(x - other.x, y - other.y)); if (s > bs) { bs = s; best = [x, y]; } }
+      if (!best) best = [W * (other ? 0.8 : 0.25), H * prefY];
+      N.x = best[0]; N.y = best[1];
+    };
+    place(nest, 3, 0.78); place(nest2, 9, 0.22, nest);
+    if (!nestsPlaced) { nestsPlaced = true; for (const a of ants) { const N = a.red ? nest2 : nest; a.x = N.x + U.rand(-50, 50); a.y = N.y + U.rand(-50, 50); } }
+  }
   const GING = [['#d62839', '#ffffff'], ['#1d6fd1', '#ffffff'], ['#2a9d4b', '#fffbe8'], ['#f4a019', '#fff8e6']];
   function build(g, icons, H) {
-    blankets = U.roundGroups(icons, 135, 30, 72); spots = [];
+    blankets = U.ovalGroups(icons, 135, 34).map((o) => ({ ...o, R: Math.max(o.rx, o.ry) })); spots = [];
+    placeNests();
+    drawHill(g, nest, 1, ['#7a4a24', '#8a5a30', '#9a6a3a', '#a8743f'], ['rgba(60,30,10,.45)', 'rgba(210,160,100,.4)'], 4);
+    drawHill(g, nest2, 0.75, ['#8a3a22', '#a04a2c', '#b45a36', '#c46c42'], ['rgba(80,20,10,.45)', 'rgba(240,160,120,.35)'], 8);
     for (const b of blankets) {
       const R = b.R * U.outCubic(U.clamp(b.grow, 0, 1)); if (R < 4) continue;
       const [c1, c2] = GING[b.seed % GING.length], r = U.rng(b.seed), rot = (r() - 0.5) * 0.8, cx = b.cx, cy = b.cy, sq = 18;
-      H.layer(0.32, (t) => { t.fillStyle = '#1f3d10'; U.circle(t, cx + 6, cy + 9, R * 1.02); t.fill(); }, 8);
+      const sx = b.rx / b.R, sy = b.ry / b.R; H.layer(0.32, (t) => { t.fillStyle = '#1f3d10'; U.ellipse(t, cx + 6, cy + 9, R * sx * 1.02, R * sy * 1.02); t.fill(); }, 8);
+      g.save(); g.translate(cx, cy); g.scale(sx, sy); g.translate(-cx, -cy);
       g.save(); U.blob(g, cx, cy, R, b.seed, 0.025, 48); g.clip();
       g.fillStyle = c2; g.fillRect(cx - R, cy - R, R * 2, R * 2);
       // gingham: translucent stripes both ways -> dark squares where they cross
@@ -57,17 +138,39 @@ Modes.ants = function (E) {
       g.setLineDash([4, 5]); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 1.6; U.blob(g, cx, cy, R - 7, b.seed, 0.025, 48); g.stroke(); g.setLineDash([]);
       g.strokeStyle = c1; g.lineWidth = 1.6; for (let k = 0; k < R * 0.9; k++) { const a = k / (R * 0.9) * U.TAU, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 6, y + Math.sin(a) * 6); g.stroke(); }
       // snacks on free spots
-      for (let k = 0; k < 22; k++) { const a = r() * U.TAU, d = R * (0.3 + r() * 0.55), x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d; if (U.onIcon(b.icons, x, y, 8)) continue; if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < 46)) continue; if (spots.filter((s) => s.b === b).length >= 2 + Math.ceil(b.n / 2)) break; spots.push({ x, y, ic: b.icons[0], b, kind: KINDS[(r() * KINDS.length) | 0], bites: 0 }); }
+      g.restore();
+      if (b.n >= 2) for (let k = 0; k < 60; k++) { const a = r() * U.TAU, d = R * (0.3 + r() * 0.5), x = cx + Math.cos(a) * d * sx, y = cy + Math.sin(a) * d * sy; if (U.onIcon(b.icons, x, y, 26)) continue; spots.push({ x, y, ic: b.icons[0], b, kind: 'basket', bites: 0 }); break; }
+      for (let k = 0; k < 90; k++) { const a = r() * U.TAU, d = R * (0.2 + r() * 0.68), x = cx + Math.cos(a) * d * sx, y = cy + Math.sin(a) * d * sy; if (U.onIcon(b.icons, x, y, 8)) continue; if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < (s.kind === 'basket' ? 56 : 38))) continue; if (spots.filter((s) => s.b === b).length >= 5 + b.n) break; spots.push({ x, y, ic: b.icons[0], b, kind: KINDS[(r() * KINDS.length) | 0], bites: 0 }); }
     }
+    // dropped snacks out on the grass
+    const gr = U.rng(55 + blankets.length), loose = { grow: 1, dying: false };
+    for (let k = 0, n = 0; k < 120 && n < Math.round(E.w * E.h / 260000) + 3; k++) { const x = 60 + gr() * (E.w - 120), y = 60 + gr() * (E.h - 120); if (blankets.some((b) => Math.hypot((x - b.cx) / (b.rx + 50), (y - b.cy) / (b.ry + 50)) < 1)) continue; if (U.onIcon(E.icons, x, y, 30) || Math.hypot(x - nest.x, y - nest.y) < 130 || Math.hypot(x - nest2.x, y - nest2.y) < 110 || spots.some((s) => Math.hypot(s.x - x, s.y - y) < 120)) continue; n++; spots.push({ x, y, ic: loose, b: null, kind: U.pick(['apple', 'cookie', 'cheese', 'grapes', 'donut', 'berries', 'banana', 'bread', 'meat', 'baguette']), bites: 0, loose: true });
+      g.fillStyle = 'rgba(230,200,140,.85)'; for (let c = 0; c < 9; c++) { const cx2 = x + (gr() - 0.5) * 50, cy2 = y + (gr() - 0.5) * 40; g.fillRect(cx2, cy2, 2 + gr() * 2.5, 2 + gr() * 2); } }
+    // faint pheromone trails nest -> food, worn into the grass (static; the marching ants animate them)
+    g.save(); g.globalCompositeOperation = 'destination-over'; g.setLineDash([3, 9]); g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 2; g.beginPath(); for (const s of spots) { const N = Math.hypot(s.x - nest2.x, s.y - nest2.y) < Math.hypot(s.x - nest.x, s.y - nest.y) ? nest2 : nest; g.moveTo(N.x, N.y); g.lineTo(s.x, s.y); } g.stroke(); g.restore();
   }
   const terrain = U.terrain(E, build);
 
-  function drawAnt(g, a) {
-    g.save(); g.translate(a.x, a.y); g.rotate(a.a); g.fillStyle = 'rgba(0,0,0,.22)'; U.ellipse(g, 1.5, 2, 7, 4); g.fill(); g.strokeStyle = '#1a0f0a'; g.lineWidth = 1.2; g.lineCap = 'round';
-    for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const ph = a.ph * 1 + i * 2.1 + (sd > 0 ? 1.6 : 0), sw = Math.sin(ph) * 2.4; g.beginPath(); g.moveTo(-1 + i * 3 - 3, 0); g.lineTo(-1 + i * 3 - 3 + sw, sd * 5); g.lineTo(-1 + i * 3 - 3 + sw * 1.6, sd * 8.5); g.stroke(); }
-    g.fillStyle = '#2b1810'; U.ellipse(g, -6, 0, 4.4, 3.4); g.fill(); U.circle(g, 0, 0, 2.4); g.fill(); U.circle(g, 4.4, 0, 2.8); g.fill(); g.strokeStyle = '#2b1810'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(5.6, -1); g.lineTo(9, -3); g.moveTo(5.6, 1); g.lineTo(9, 3); g.stroke();
-    if (a.carry) { g.fillStyle = '#ffb703'; U.circle(g, 7.5, 0, 3.2); g.fill(); g.fillStyle = '#fff3b0'; U.circle(g, 6.8, -0.8, 1.2); g.fill(); }
-    g.restore();
+  // ants are drawn from pre-rendered sprites (8 walk-cycle frames x carrying / not carrying): one drawImage per ant
+  // instead of ~14 separate path strokes, which is what made a full colony expensive.
+  const ANT_FR = 8, ANT_SZ = 26, ANT_RES = 2;
+  const antFrames = [['#2b1810', '#1a0f0a'], ['#b8321c', '#6a1608']].map(([body, legs]) => [false, true].map((carry) => Array.from({ length: ANT_FR }, (_, f) => U.cache(ANT_SZ * ANT_RES, ANT_SZ * ANT_RES, (g) => {
+    g.scale(ANT_RES, ANT_RES); g.translate(ANT_SZ / 2, ANT_SZ / 2); const ph = (f / ANT_FR) * TAU;
+    g.fillStyle = 'rgba(0,0,0,.22)'; U.ellipse(g, 1.5, 2, 7, 4); g.fill(); g.strokeStyle = legs; g.lineWidth = 1.2; g.lineCap = 'round';
+    g.beginPath(); for (let i = 0; i < 3; i++) for (const sd of [-1, 1]) { const sw = Math.sin(ph + i * 2.1 + (sd > 0 ? 1.6 : 0)) * 2.4; g.moveTo(-1 + i * 3 - 3, 0); g.lineTo(-1 + i * 3 - 3 + sw, sd * 5); g.lineTo(-1 + i * 3 - 3 + sw * 1.6, sd * 8.5); } g.stroke();
+    g.fillStyle = body; U.ellipse(g, -6, 0, 4.4, 3.4); g.fill(); U.circle(g, 0, 0, 2.4); g.fill(); U.circle(g, 4.4, 0, 2.8); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.25)'; U.ellipse(g, -6.5, -1.2, 2, 1); g.fill();
+    g.strokeStyle = body; g.lineWidth = 0.9; g.beginPath(); g.moveTo(5.6, -1); g.lineTo(9, -3); g.moveTo(5.6, 1); g.lineTo(9, 3); g.stroke();
+    if (carry) { g.fillStyle = '#ffb703'; U.circle(g, 7.5, 0, 3.2); g.fill(); g.fillStyle = '#fff3b0'; U.circle(g, 6.8, -0.8, 1.2); g.fill(); }
+  }, true))));
+  function drawAnts(g) {
+    const base = g.getTransform(), h = ANT_SZ / 2;
+    for (const a of ants) {
+      const fr = antFrames[a.red ? 1 : 0][a.carry ? 1 : 0][((((a.ph % TAU) + TAU) % TAU) / TAU * ANT_FR | 0) % ANT_FR], c = Math.cos(a.a), s = Math.sin(a.a);
+      g.setTransform(base.a * c, base.b * c + base.d * s, -base.a * s, base.d * c - base.b * s, base.a * a.x + base.e, base.d * a.y + base.f);
+      g.drawImage(fr, -h, -h, ANT_SZ, ANT_SZ);
+    }
+    g.setTransform(base);
   }
 
   // ------------------------------------------------------------ other picnic guests
@@ -117,13 +220,15 @@ Modes.ants = function (E) {
       a.ph += dt * a.sp * 0.28; a.wob += dt * 5;
       let tx, ty;
       if (a.state === 'out') { if (!a.target || a.target.ic.dying || !spots.includes(a.target)) a.target = food.length ? U.pick(food) : null; if (a.target) { tx = a.target.x + U.rand(-6, 6) * 0; ty = a.target.y; if (U.dist(a.x, a.y, tx, ty) < 16) { a.state = 'home'; a.carry = true; a.target.bites++; if (Math.random() < 0.03 && quipCool < 0) { E.say(a.x, a.y, U.pick(['crumb acquired', 'this is MY crumb', 'sir, this is a picnic', 'we have a mortgage']), 2.2); quipCool = 5; } } } else { tx = a.x + Math.cos(a.a) * 30; ty = a.y + Math.sin(a.a) * 30; } }
-      else { tx = nest.x; ty = nest.y; if (U.dist(a.x, a.y, tx, ty) < 14) { a.state = 'out'; a.carry = false; a.target = null; } }
+      else { const N = a.home || nest, hl = (N.holes || [[0, 0]])[a.hole || 0]; tx = N.x + hl[0]; ty = N.y + hl[1]; if (U.dist(a.x, a.y, tx, ty) < 10) { a.state = 'out'; a.carry = false; a.target = null; } }
       let desired = Math.atan2(ty - a.y, tx - a.x) + Math.sin(a.wob) * 0.35; a.a = U.turn(a.a, desired, 5 * dt);
       let sp = a.sp;
-      if (m.power > 0.3) { const d = U.dist(a.x, a.y, m.x, m.y); if (d < 70) { a.a = U.turn(a.a, Math.atan2(a.y - m.y, a.x - m.x), 9 * dt); sp *= 1.8; } if (d < 26) { a.burn += dt; if (Math.random() < dt * 14) puffs.push({ x: a.x, y: a.y, t: 0 }); if (a.burn > 0.7) { puffs.push({ x: a.x, y: a.y, t: 0, big: true }); if (quipCool < 0) { E.say(a.x, a.y, U.pick(['SSSS!', 'my crumb!!', 'tell my queen I tried', 'it burns... with a cruel light']), 2); quipCool = 3; } Object.assign(a, mkAnt()); } } else a.burn = Math.max(0, a.burn - dt); } else a.burn = 0;
+      if (m.power > 0.3) { const d = U.dist(a.x, a.y, m.x, m.y); if (d < 70) { a.a = U.turn(a.a, Math.atan2(a.y - m.y, a.x - m.x), 9 * dt); sp *= 1.8; } if (d < 26) { a.burn += dt; if (Math.random() < dt * 14) puffs.push({ x: a.x, y: a.y, t: 0 }); if (a.burn > 0.7) { puffs.push({ x: a.x, y: a.y, t: 0, big: true }); if (quipCool < 0) { E.say(a.x, a.y, U.pick(['SSSS!', 'my crumb!!', 'tell my queen I tried', 'it burns... with a cruel light']), 2); quipCool = 3; } Object.assign(a, mkAnt(a.red)); } } else a.burn = Math.max(0, a.burn - dt); } else a.burn = 0;
       if (stomp && stomp.t > 0.45 && stomp.t < 0.6) { const d = U.dist(a.x, a.y, stomp.x, stomp.y); if (d < 110) { a.a = Math.atan2(a.y - stomp.y, a.x - stomp.x); sp = 260; } }
       a.x += Math.cos(a.a) * sp * dt; a.y += Math.sin(a.a) * sp * dt; a.x = U.clamp(a.x, 4, W - 4); a.y = U.clamp(a.y, 4, H - 4);
     }
+    fightT -= dt;
+    if (fightT < 0) { fightT = 0.25; for (let k = 0; k < 12; k++) { const a = U.pick(ants), b = U.pick(ants); if (a.red === b.red || U.dist(a.x, a.y, b.x, b.y) > 14) continue; a.a = Math.atan2(a.y - b.y, a.x - b.x); b.a = a.a + Math.PI; puffs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0.4 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(a.x, a.y, U.pick(['this crumb is RED territory', 'for the queen!', 'turf war!', 'get your own picnic']), 2); quipCool = 6; } break; } }
     updBugs(dt);
     if (stomp) { stomp.t += dt; if (stomp.t > 1.4) stomp = null; }
     for (let i = puffs.length - 1; i >= 0; i--) { puffs[i].t += dt; puffs[i].y -= 18 * dt; if (puffs[i].t > 0.9) puffs.splice(i, 1); }
@@ -133,11 +238,9 @@ Modes.ants = function (E) {
   function draw(g) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
-    // faint pheromone trails nest -> food
-    g.setLineDash([3, 9]); g.lineDashOffset = -trailPh * 0.2; g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 2; for (const s of spots) { g.beginPath(); g.moveTo(nest.x, nest.y); g.lineTo(s.x, s.y); g.stroke(); } g.setLineDash([]);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
     for (const s of spots) { const k = U.clamp(s.ic.grow, 0, 1); if (k < 0.1) continue; const sp = FOOD[s.kind]; g.save(); g.translate(s.x, s.y); g.scale(k, k); g.rotate(Math.sin(t * 0.4 + s.x) * 0.05); g.drawImage(sp, -sp.width / 2, -sp.height / 2); g.restore(); }
-    for (const a of ants) drawAnt(g, a);
+    drawAnts(g);
     drawBugs(g, t);
     for (const p of puffs) { g.fillStyle = `rgba(90,90,90,${0.6 * (1 - p.t / 0.9)})`; U.circle(g, p.x, p.y, (p.big ? 7 : 3) + p.t * 8); g.fill(); }
     if (stomp) { const p = stomp.t; const drop = p < 0.45 ? 1 - U.smooth(p / 0.45) : 0, sc = 1 + drop * 1.6; g.save(); g.translate(stomp.x, stomp.y);
@@ -150,5 +253,5 @@ Modes.ants = function (E) {
       U.glow(g, 0, 0, 34, 'rgba(255,240,120,A)', 0.6); g.fillStyle = '#fff6c0'; U.circle(g, 0, 0, 4 + Math.sin(t * 20) * 1); g.fill(); g.restore(); }
   }
   function click(x, y) { stomp = { x, y, t: 0 }; E.say(x, y - 70, U.pick(['STOMP!', 'incoming!!', 'RUN']), 1.6); }
-  return { update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ ants, spots, nest, nest2 }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

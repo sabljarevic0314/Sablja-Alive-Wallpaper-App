@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('wp', {
   onPaused: on('paused'),
   setMode: (id) => ipcRenderer.send('set-mode', id),
   updateSettings: (p) => ipcRenderer.send('update-settings', p),
-  reportError: (m) => ipcRenderer.send('renderer-error', m)
+  reportError: (m) => ipcRenderer.send('renderer-error', m),
+  openKofi: () => ipcRenderer.send('open-kofi')
 });

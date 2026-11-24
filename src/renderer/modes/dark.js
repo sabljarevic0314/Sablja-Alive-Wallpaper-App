@@ -6,7 +6,7 @@ Modes.dark = function (E) {
   const TAU = U.TAU;
   let floor = null, mask = null, mg = null, lightSpr = null, vig = null, redVig = null, bgKey = '';
   let lurk = [], stalkers = [], spiders = [], ghost = null, tent = [], whispers = [], giant = null, grin = null;
-  let fogSpr = null, leaves = [], flash = 0, blackout = 0, blackT = 25, giantT = 35, whisperT = 6, grinT = 50, quipCool = 5, fear = 0, flick = 1, lastFlick = 1;
+  let caught = [], fogSpr = null, leaves = [], flash = 0, blackout = 0, blackT = 25, giantT = 35, whisperT = 6, grinT = 50, quipCool = 5, fear = 0, flick = 1, lastFlick = 1;
   const EYE = ['#ff2a2a', '#ffd21f', '#3dff5c', '#f2f7ff', '#ff7a00'];
   const hexA = (h) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},A)`;
   const whisperText = ['behind you', 'it is 3 AM', 'did you save?', 'you have 214 unread emails', 'this isn\'t your wallpaper', 'close some tabs', 'we can see your downloads folder', 'don\'t look at the Recycle Bin', 'hello?', 'it moved when you blinked', 'git commit -m "fix"', 'it\'s in the walls', 'turn the light on', 'you are not alone on this desktop'];
@@ -131,10 +131,236 @@ Modes.dark = function (E) {
     if (iconNote) { const a = Math.min(1, iconNote.t, (7 - iconNote.t)) * 0.45; g.save(); g.font = 'italic 600 15px Georgia, serif'; g.textAlign = 'center'; g.fillStyle = `rgba(200,40,40,${a})`; g.fillText(iconNote.text, iconNote.x, iconNote.y); g.restore(); }
   }
 
+  // ------------------------------------------------------------ bigger horrors
+  // wendigo: an antlered, skull-faced thing that waits right at the edge of a light pool and backs off from the torch
+  // rats: a swarm pours across the floor, only seen where it crosses the light (and by its eyes)
+  // jaws: the light was a lure - a ring of teeth rises around a light pool and bites
+  // burrower: a mound trail chases your torch under the floor, then a ring-mouthed worm bursts out
+  let wen = null, wenT = 22, rats = null, ratT = 30, jaws = null, jawT = 45, worm = null, wormT = 34;
+  function updHorrors(dt, L) {
+    const m = E.mouse, iconL = L.filter((l) => l.ic && l.r > 60);
+    // wendigo
+    wenT -= dt;
+    if (!wen && wenT < 0 && iconL.length) {
+      // stand just outside a light pool, whole body on screen, feet below the pool's middle so the skull peers in
+      for (let i = 0; i < 30 && !wen; i++) { const l = U.pick(iconL), a = U.rand(-0.15, Math.PI + 0.15), x = l.x + Math.cos(a) * l.r * 1.05, y = l.y + Math.sin(a) * l.r * 0.5 + 150; if (x < 60 || x > E.w - 60 || y < 260 || y > E.h - 10) continue; wen = { l, a, x, y, t: 0, fade: 0, flee: 0, dir: x < l.x ? 1 : -1, ph: Math.random() * 9 }; }
+      if (!wen) wenT = 10;
+    }
+    if (wen) {
+      const w = wen; w.t += dt; w.ph += dt;
+      const torch = L.find((l) => l.mouse), hit = torch && Math.hypot(torch.x - w.x, torch.y - (w.y - 90)) < torch.r * 0.6;
+      if (hit && !w.flee) { w.flee = 1; if (quipCool < 0) { whispers.push({ x: w.x, y: w.y - 190, t: 0, text: U.pick(['it saw you see it', 'don\'t follow it', 'it is hungry']) }); quipCool = 6; } }
+      if (w.flee || w.t > 16) { const a = Math.atan2(w.y - w.l.y, w.x - w.l.x); w.x += Math.cos(a) * 55 * dt; w.y += Math.sin(a) * 55 * dt; w.fade -= dt * 0.5; if (w.fade <= 0) { wen = null; wenT = U.rand(45, 90); } }
+      else w.fade = Math.min(1, w.fade + dt * 0.35);
+    }
+    // rat swarm
+    ratT -= dt;
+    if (!rats && ratT < 0) { const side = (Math.random() * 4) | 0, W = E.w, H = E.h, s = [[-40, U.rand(0.2, 0.8) * H], [W + 40, U.rand(0.2, 0.8) * H], [U.rand(0.2, 0.8) * W, -40], [U.rand(0.2, 0.8) * W, H + 40]][side], e = [[W + 60, U.rand(0.2, 0.8) * H], [-60, U.rand(0.2, 0.8) * H], [U.rand(0.2, 0.8) * W, H + 60], [U.rand(0.2, 0.8) * W, -60]][side]; rats = { s, e, t: 0, dur: Math.hypot(e[0] - s[0], e[1] - s[1]) / 150, list: Array.from({ length: 34 }, () => ({ lag: Math.random() * 3.2, off: (Math.random() - 0.5) * 90, ph: Math.random() * 9, sp: U.rand(0.9, 1.15) })) }; }
+    if (rats) { rats.t += dt; if (rats.t > rats.dur * 1.2 + 3.5) { rats = null; ratT = U.rand(40, 80); } }
+    // jaws around a light pool
+    jawT -= dt;
+    if (!jaws && jawT < 0 && iconL.length) { const l = U.pick(iconL); jaws = { l, t: 0, n: 30 + ((Math.random() * 8) | 0) }; whispers.push({ x: l.x, y: l.y - l.r - 20, t: 0, text: U.pick(['it was never a campfire', 'the light is bait', 'stay in the light. please.']) }); }
+    if (jaws) { jaws.t += dt; if (jaws.t > 4.6) { jaws = null; jawT = U.rand(60, 110); } }
+    // burrower
+    wormT -= dt;
+    if (!worm && wormT < 0) { const p = rndDark(); worm = { x: p.x, y: p.y, a: Math.random() * TAU, trail: [], t: 0, state: 'dig', bt: 0 }; }
+    if (worm) {
+      const w = worm; w.t += dt;
+      if (w.state === 'dig') {
+        const tx = m.power > 0.3 ? m.x : (iconL[0] ? iconL[0].x : E.w / 2), ty = m.power > 0.3 ? m.y : (iconL[0] ? iconL[0].y : E.h / 2), d = Math.hypot(tx - w.x, ty - w.y);
+        w.a = U.turn(w.a, Math.atan2(ty - w.y, tx - w.x) + Math.sin(w.t * 2.2) * 0.6, 2.2 * dt); w.x += Math.cos(w.a) * 85 * dt; w.y += Math.sin(w.a) * 85 * dt;
+        if (!w.trail.length || Math.hypot(w.x - w.trail[w.trail.length - 1].x, w.y - w.trail[w.trail.length - 1].y) > 9) w.trail.push({ x: w.x, y: w.y, t: 0, s: U.rand(0.8, 1.2) });
+        if (d < 60 || w.t > 14) { w.state = 'burst'; w.bt = 0; if (quipCool < 0) { E.say(w.x, w.y - 70, U.pick(['*CRUNCH*', 'something is under the floor', 'RUN']), 2); quipCool = 5; } }
+      } else { w.bt += dt; if (w.bt > 3.4) { worm = null; wormT = U.rand(50, 95); } }
+      if (worm) for (const p of w.trail) p.t += dt; if (worm && w.trail.length > 90) w.trail.shift();
+    }
+  }
+  function drawHorrorsUnder(g) {
+    // only visible where light falls: rat bodies, burrow mounds
+    if (rats) { const R = rats, dx = R.e[0] - R.s[0], dy = R.e[1] - R.s[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, a = Math.atan2(dy, dx);
+      for (const r of R.list) { const u = (R.t - r.lag) / R.dur * r.sp; if (u < 0 || u > 1.05) continue; const x = R.s[0] + dx * u - uy * (r.off + Math.sin(R.t * 3 + r.ph) * 14), y = R.s[1] + dy * u + ux * (r.off + Math.sin(R.t * 3 + r.ph) * 14), wob = Math.sin(R.t * 30 + r.ph) * 0.15;
+        g.save(); g.translate(x, y); g.rotate(a + wob); g.strokeStyle = '#6a5a52'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-8, 0); g.quadraticCurveTo(-16, Math.sin(R.t * 14 + r.ph) * 5, -22, 2); g.stroke(); g.fillStyle = '#3a302c'; U.ellipse(g, 0, 0, 9, 4.6); g.fill(); g.fillStyle = '#4a3e38'; U.ellipse(g, 8, 0, 4.4, 3); g.fill(); g.fillStyle = '#7a5a5a'; U.circle(g, 6, -3.2, 1.4); g.fill(); U.circle(g, 6, 3.2, 1.4); g.fill(); g.restore(); } }
+    if (worm) for (const p of worm.trail) { const k = Math.max(0, 1 - p.t / 7); if (k <= 0) continue; g.fillStyle = `rgba(20,14,8,${0.55 * k})`; U.ellipse(g, p.x + 2, p.y + 3, 13 * p.s, 9 * p.s); g.fill(); g.fillStyle = `rgba(96,72,46,${0.9 * k})`; U.ellipse(g, p.x, p.y, 12 * p.s, 8 * p.s); g.fill(); g.fillStyle = `rgba(140,110,76,${0.6 * k})`; U.ellipse(g, p.x - 3, p.y - 3, 5 * p.s, 3 * p.s); g.fill(); }
+  }
+  function drawHorrorsOver(g, L, t) {
+    // rat eyes glint in the dark
+    if (rats) { const R = rats, dx = R.e[0] - R.s[0], dy = R.e[1] - R.s[1], len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len; g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = 'rgba(255,60,40,.7)';
+      for (const r of R.list) { const u = (R.t - r.lag) / R.dur * r.sp; if (u < 0 || u > 1.05) continue; const x = R.s[0] + dx * u - uy * (r.off + Math.sin(R.t * 3 + r.ph) * 14) + ux * 10, y = R.s[1] + dy * u + ux * (r.off + Math.sin(R.t * 3 + r.ph) * 14) + uy * 10; if (Math.sin(t * 7 + r.ph) > -0.3) { g.fillRect(x - uy * 2.5 - 0.8, y + ux * 2.5 - 0.8, 1.6, 1.6); g.fillRect(x + uy * 2.5 - 0.8, y - ux * 2.5 - 0.8, 1.6, 1.6); } } g.restore(); }
+    // burrower bursting out: ring mouth of teeth, dirt flying
+    if (worm && worm.state === 'burst') { const w = worm, b = w.bt, k = b < 0.35 ? U.outBack(b / 0.35) : b < 2.6 ? 1 : Math.max(0, 1 - (b - 2.6) / 0.8), R = 46 * k, a = 0.35 + lightAt(L, w.x, w.y) * 0.65;
+      if (R > 1) { g.save(); g.globalAlpha = a; g.translate(w.x, w.y);
+        for (let i = 0; i < 14; i++) { const ang = i / 14 * TAU + i, d = R * (1.1 + ((b * 3 + i * 0.37) % 1) * 1.4); g.fillStyle = '#4a3a26'; U.circle(g, Math.cos(ang) * d, Math.sin(ang) * d - b * 10, 3 + (i % 3)); g.fill(); }
+        g.fillStyle = '#2a1f16'; U.circle(g, 0, 0, R * 1.25); g.fill(); g.fillStyle = '#c9b8a2'; U.circle(g, 0, 0, R); g.fill(); g.strokeStyle = 'rgba(120,96,80,.6)'; g.lineWidth = 2; for (let rr = R * 0.9; rr > R * 0.6; rr -= 6) { U.circle(g, 0, 0, rr); g.stroke(); }
+        g.fillStyle = '#3a0a10'; U.circle(g, 0, 0, R * 0.62); g.fill(); g.fillStyle = '#080204'; U.circle(g, 0, 0, R * 0.42); g.fill();
+        const n = 22, chew = Math.sin(t * 14) * 0.08; g.fillStyle = '#f2ead6'; for (let i = 0; i < n; i++) { const ang = i / n * TAU + chew, r0 = R * 0.62, r1 = R * (0.3 + (i % 2) * 0.06); g.beginPath(); g.moveTo(Math.cos(ang - 0.11) * r0, Math.sin(ang - 0.11) * r0); g.lineTo(Math.cos(ang) * r1, Math.sin(ang) * r1); g.lineTo(Math.cos(ang + 0.11) * r0, Math.sin(ang + 0.11) * r0); g.fill(); }
+        g.restore(); } }
+    // jaws closing around a light pool
+    if (jaws) { const J = jaws, l = J.l, jt = J.t, rise = U.smooth(U.clamp(jt / 1.2, 0, 1)), bite = jt > 2.2 && jt < 2.6 ? Math.sin((jt - 2.2) / 0.4 * Math.PI) : 0, sink = U.clamp((jt - 3.4) / 1.2, 0, 1), k = rise * (1 - sink); if (k > 0.01) {
+      const R = l.r * (0.98 - bite * 0.22), L2 = 26 + 10 * k; g.save(); g.globalAlpha = k;
+      g.strokeStyle = '#2a0508'; g.lineWidth = 22; U.circle(g, l.x, l.y, R + 12); g.stroke(); g.strokeStyle = '#5a1018'; g.lineWidth = 8; U.circle(g, l.x, l.y, R + 4); g.stroke();
+      for (let i = 0; i < J.n; i++) { const ang = i / J.n * TAU + (i % 2) * 0.05, h = L2 * (0.65 + ((i * 7) % 5) / 10) * k, w = (TAU * R / J.n) * 0.46, cx = l.x + Math.cos(ang) * R, cy = l.y + Math.sin(ang) * R, nx = -Math.cos(ang), ny = -Math.sin(ang);
+        g.fillStyle = '#efe6cf'; g.beginPath(); g.moveTo(cx - ny * w, cy + nx * w); g.quadraticCurveTo(cx + nx * h * 0.6 - ny * w * 0.4, cy + ny * h * 0.6 + nx * w * 0.4, cx + nx * h, cy + ny * h); g.quadraticCurveTo(cx + nx * h * 0.6 + ny * w * 0.4, cy + ny * h * 0.6 - nx * w * 0.4, cx + ny * w, cy - nx * w); g.fill(); g.fillStyle = 'rgba(120,90,60,.35)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + nx * h, cy + ny * h); g.lineTo(cx + ny * w, cy - nx * w); g.fill(); }
+      g.restore(); } }
+    // wendigo at the edge of the light
+    if (wen) { const w = wen, lit = lightAt(L, w.x, w.y - 90), a = w.fade, sw = Math.sin(w.ph * 0.9) * 2, breathe = Math.sin(w.ph * 1.6) * 1.5; g.save(); g.translate(w.x, w.y); g.scale(w.dir, 1);
+      // body: a black silhouette (shows only against lit ground), pale ribs and bone
+      g.globalAlpha = a * 0.92; g.fillStyle = '#060508'; g.strokeStyle = '#060508'; g.lineCap = 'round'; g.lineJoin = 'round';
+      g.lineWidth = 6; g.beginPath(); g.moveTo(-6, -70); g.lineTo(-9, -36); g.lineTo(-7, 0); g.moveTo(6, -70); g.lineTo(10, -36); g.lineTo(8, 0); g.stroke();
+      g.beginPath(); g.moveTo(-14, -150); g.quadraticCurveTo(-18, -110, -9, -68); g.lineTo(9, -68); g.quadraticCurveTo(18, -110, 14, -150); g.quadraticCurveTo(0, -160 + breathe, -14, -150); g.fill();
+      g.lineWidth = 4; g.beginPath(); g.moveTo(-13, -146); g.quadraticCurveTo(-30 + sw, -100, -26 + sw, -42); g.moveTo(13, -146); g.quadraticCurveTo(30 - sw, -100, 28 - sw, -40); g.stroke();
+      g.lineWidth = 1.6; for (const [bx, sd] of [[-26 + sw, -1], [28 - sw, 1]]) for (let f = 0; f < 4; f++) { g.beginPath(); g.moveTo(bx, -42); g.lineTo(bx + (f - 1.5) * 3 * sd, -24); g.stroke(); }
+      g.globalAlpha = a * (0.14 + lit * 0.86);
+      g.strokeStyle = '#cfc3ad'; g.lineWidth = 1.6; for (let i = 0; i < 5; i++) { const y = -138 + i * 11 + breathe * 0.3; g.beginPath(); g.moveTo(-1, y); g.quadraticCurveTo(-11, y + 2, -13, y + 7); g.moveTo(1, y); g.quadraticCurveTo(11, y + 2, 13, y + 7); g.stroke(); }
+      g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, -146); g.lineTo(0, -72); g.stroke();
+      // deer skull + antlers
+      g.translate(0, -160); g.rotate(0.12 + Math.sin(w.ph * 0.5) * 0.06);
+      g.strokeStyle = '#d9cfbb'; g.lineWidth = 3.2; const antler = (sd) => { g.beginPath(); g.moveTo(sd * 6, -10); g.quadraticCurveTo(sd * 20, -30, sd * 18, -58); g.moveTo(sd * 15, -26); g.lineTo(sd * 30, -38); g.lineTo(sd * 36, -54); g.moveTo(sd * 19, -42); g.lineTo(sd * 8, -56); g.moveTo(sd * 30, -38); g.lineTo(sd * 44, -40); g.moveTo(sd * 18, -58); g.lineTo(sd * 26, -70); g.moveTo(sd * 18, -58); g.lineTo(sd * 10, -72); g.stroke(); };
+      antler(-1); antler(1);
+      g.fillStyle = '#e6dcc6'; g.beginPath(); g.moveTo(-10, -12); g.quadraticCurveTo(-12, 2, -6, 12); g.lineTo(-3, 26); g.lineTo(3, 26); g.lineTo(6, 12); g.quadraticCurveTo(12, 2, 10, -12); g.quadraticCurveTo(0, -18, -10, -12); g.fill();
+      g.fillStyle = '#0a0806'; U.ellipse(g, -5, -2, 3.4, 4.2, 0.3); g.fill(); U.ellipse(g, 5, -2, 3.4, 4.2, -0.3); g.fill(); g.fillRect(-1.5, 16, 3, 5);
+      g.strokeStyle = 'rgba(60,40,30,.6)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-2, -12); g.lineTo(1, -4); g.lineTo(-1, 4); g.stroke();
+      g.restore();
+      // pinprick eyes are visible even in the dark
+      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; const ex = w.x + w.dir * 0.5, ey = w.y - 162; U.glow(g, ex, ey, 14, 'rgba(255,250,230,A)', 0.5); g.fillStyle = '#fffbe6'; U.circle(g, ex - 5 * w.dir, ey, 1.1); g.fill(); U.circle(g, ex + 5 * w.dir, ey, 1.1); g.fill(); g.restore(); }
+  }
+
+  // ---------------------------------------------------------------- the forest itself: trunks that cast shadows away from every light,
+  // a canopy overhead, an abandoned campsite by the biggest icon group, and a thunderstorm now and then
+  let trees = [], treeKey = '', canopy = null, canopyKey = '', camp = null, storm = null, stormT = U.rand(70, 120), smoke = [];
+  function placeTrees() {
+    const live = E.icons.filter((i) => i.grow > 0.3), key = E.w + 'x' + E.h + '|' + live.map((i) => Math.round(i.cx / 40) + ',' + Math.round(i.cy / 40)).join(';');
+    if (key === treeKey) return; treeKey = key;
+    const old = camp; camp = null;
+    const groups = U.clusters(live, 150).sort((a, b) => b.n - a.n);
+    if (groups.length && groups[0].n >= 2) {
+      const c = groups[0];
+      for (const [x, y] of [[c.x1 + 130, c.cy + 20], [c.x0 - 130, c.cy + 20], [c.cx, c.y1 + 160], [c.cx, c.y0 - 120]]) if (x > 90 && x < E.w - 90 && y > 90 && y < E.h - 130 && !U.onIcon(live, x, y, 75)) { camp = old && Math.hypot(old.x - x, old.y - y) < 5 ? old : { x, y, fire: 1, lowT: U.rand(40, 80), low: 0, said: false }; break; }
+    }
+    const r = U.rng(77), n = Math.round(E.w * E.h / 60000); trees = [];
+    for (let i = 0; i < n * 10 && trees.length < n; i++) {
+      const x = r() * E.w, y = r() * E.h, rad = 13 + r() * 15;
+      if (U.onIcon(live, x, y, 30) || trees.some((q) => Math.hypot(q.x - x, q.y - y) < 140) || (camp && Math.hypot(camp.x - x, camp.y - y) < 170)) continue;
+      trees.push({ x, y, r: rad, roots: Array.from({ length: 5 + ((r() * 3) | 0) }, () => [r() * TAU, rad * (1.3 + r() * 1.5)]) });
+    }
+  }
+  function drawTreeShadows(g, L) {
+    for (const tr of trees) for (const l of L) {
+      if (l.flash) continue;
+      const dx = tr.x - l.x, dy = tr.y - l.y, d = Math.hypot(dx, dy); if (d > l.r + tr.r || d < tr.r + 2) continue;
+      const ux = dx / d, uy = dy / d, px = -uy, py = ux, len = l.r * 1.2, spread = tr.r * (1 + len / d) * 0.8;
+      const gr = g.createLinearGradient(tr.x, tr.y, tr.x + ux * len, tr.y + uy * len); gr.addColorStop(0, 'rgba(0,0,0,.7)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(tr.x + px * tr.r, tr.y + py * tr.r); g.lineTo(tr.x + ux * len + px * spread, tr.y + uy * len + py * spread); g.lineTo(tr.x + ux * len - px * spread, tr.y + uy * len - py * spread); g.lineTo(tr.x - px * tr.r, tr.y - py * tr.r); g.closePath(); g.fill();
+    }
+  }
+  function drawTrees(g) {
+    g.lineCap = 'round';
+    for (const tr of trees) {
+      for (const [a, len] of tr.roots) {
+        const ex = tr.x + Math.cos(a) * len, ey = tr.y + Math.sin(a) * len, cx = tr.x + Math.cos(a + 0.35) * len * 0.55, cy = tr.y + Math.sin(a + 0.35) * len * 0.55;
+        g.strokeStyle = '#3a2a1c'; g.lineWidth = tr.r * 0.55; g.beginPath(); g.moveTo(tr.x, tr.y); g.quadraticCurveTo(cx, cy, (cx + ex) / 2, (cy + ey) / 2); g.stroke();
+        g.lineWidth = tr.r * 0.25; g.beginPath(); g.moveTo((cx + ex) / 2, (cy + ey) / 2); g.lineTo(ex, ey); g.stroke();
+      }
+      g.fillStyle = '#4a3826'; U.circle(g, tr.x, tr.y, tr.r); g.fill();
+      g.strokeStyle = 'rgba(140,110,78,.6)'; g.lineWidth = 1.2; for (let k = 1; k <= 3; k++) { U.circle(g, tr.x + k * 0.6, tr.y - k * 0.4, tr.r * k / 4); g.stroke(); }
+      g.fillStyle = 'rgba(60,80,40,.5)'; U.ellipse(g, tr.x - tr.r * 0.4, tr.y - tr.r * 0.5, tr.r * 0.35, tr.r * 0.2, 0.6); g.fill(); // moss
+    }
+  }
+  // branches overhead: black leaf masses creeping in from the edges, swaying (silhouetted against every light)
+  function drawCanopy(g, t) {
+    const key = E.w + 'x' + E.h;
+    if (canopyKey !== key) {
+      canopyKey = key;
+      canopy = U.cache(E.w + 80, E.h + 80, (c, w, h) => {
+        const r = U.rng(31); c.fillStyle = '#020302'; c.strokeStyle = '#020302'; c.lineCap = 'round';
+        const edge = (x, y, ix, iy) => { // a branch reaching inward with leaf clumps
+          const len = 70 + r() * 110, a = Math.atan2(iy, ix) + (r() - 0.5) * 0.9; let px = x, py = y;
+          for (let s = 1; s <= 5; s++) { const nx = x + Math.cos(a + Math.sin(s) * 0.3) * len * s / 5, ny = y + Math.sin(a + Math.sin(s) * 0.3) * len * s / 5; c.lineWidth = 8 - s * 1.3; c.beginPath(); c.moveTo(px, py); c.lineTo(nx, ny); c.stroke(); px = nx; py = ny; if (s > 1) for (let k = 0; k < 3; k++) { const lx = nx + (r() - 0.5) * 30, ly = ny + (r() - 0.5) * 30; c.save(); c.translate(lx, ly); c.rotate(r() * TAU); c.beginPath(); c.ellipse(0, 0, 9 + r() * 7, 4 + r() * 3, 0, 0, TAU); c.fill(); c.restore(); } }
+        };
+        for (let x = 0; x < w; x += 220 + r() * 260) edge(x, -10, 0, 1);
+        for (let y = 0; y < h; y += 300 + r() * 300) { edge(-10, y, 1, 0); edge(w + 10, y + 120, -1, 0); }
+        for (const [x, y] of [[0, 0], [w, 0]]) for (let k = 0; k < 4; k++) { U.blob(c, x + (r() - 0.5) * 160, y + (r() - 0.5) * 120, 50 + r() * 40, (r() * 1e6) | 0, 0.3, 18); c.fill(); }
+      }, true);
+    }
+    g.save(); g.globalAlpha = 0.88; g.drawImage(canopy, -40 + Math.sin(t * 0.35) * 8, -40 + Math.cos(t * 0.27) * 6, E.w + 80, E.h + 80); g.restore();
+  }
+  function updForest(dt, L, t, m) {
+    if (camp) {
+      const c = camp; c.lowT -= dt;
+      if (c.lowT < 0 && c.low <= 0) { c.low = U.rand(9, 14); c.lowT = U.rand(60, 110); c.said = false; }
+      if (c.low > 0) { c.low -= dt; if (c.low <= 0 && quipCool < 0) { E.say(c.x, c.y - 30, U.pick(['*fwoomp*', 'who relit the fire?', 'the fire is back. the guest is not.']), 2.6); quipCool = 8; } }
+      c.fire += ((c.low > 0 ? 0.18 : 1) - c.fire) * Math.min(1, dt * (c.low > 0 ? 0.8 : 2.5));
+      // somebody sits down at the dying fire. Get close with the flashlight and they are gone.
+      if (c.low > 0 && !c.said && m.power > 0.3 && Math.hypot(m.x - c.x, m.y - c.y) < 200) { c.said = true; c.low = Math.min(c.low, 0.6); whispers.push({ x: c.x, y: c.y - 70, t: 0, text: U.pick(['you found my camp', 'sit with me', 'it was warm here once']) }); }
+      if (Math.random() < dt * 6 * c.fire) smoke.push({ x: c.x + U.rand(-4, 4), y: c.y - 4, vx: U.rand(4, 14), vy: U.rand(-22, -12), t: 0, r: U.rand(4, 8) });
+    }
+    for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 9; if (s.t > 4) smoke.splice(i, 1); }
+    // thunderstorm: rain, and every lightning strike shows the figures standing between the trees - a little closer each time
+    stormT -= dt;
+    if (!storm && stormT < 0) storm = { t: 0, dur: U.rand(40, 55), next: U.rand(3, 6), step: 0, flick: 0 };
+    if (storm) {
+      const s = storm; s.t += dt; s.next -= dt;
+      if (s.flick > 0) { s.flick -= dt; if (s.flick <= 0) flash = Math.max(flash, 0.75); }
+      if (s.next < 0 && s.t < s.dur - 4) {
+        s.next = U.rand(6, 11); s.step++; flash = 1; s.flick = 0.16;
+        const cx = m.power > 0.3 ? m.x : E.w / 2, cy = m.power > 0.3 ? m.y : E.h / 2, R = Math.max(150, 640 - s.step * 110);
+        caught = [];
+        for (let k = 0; k < 40 && caught.length < 4; k++) {
+          const a = Math.random() * TAU, x = cx + Math.cos(a) * R * U.rand(0.85, 1.15), y = cy + Math.sin(a) * R * U.rand(0.85, 1.15) + 120;
+          if (x < 30 || x > E.w - 30 || y < 160 || y > E.h + 40 || caught.some((q) => Math.hypot(q.x - x, q.y - y) < 120)) continue;
+          caught.push({ x, y, s: U.rand(0.9, 1.35), arm: Math.random() });
+        }
+        if (s.step >= 3 && quipCool < 0) { whispers.push({ x: cx, y: cy - 150, t: 0, text: U.pick(['closer', 'we see you', 'one more flash...']) }); quipCool = 6; }
+      }
+      if (s.t > s.dur) { storm = null; stormT = U.rand(150, 260); }
+    }
+  }
+  function stormRain() { return storm ? U.clamp(Math.min(storm.t / 6, (storm.dur - storm.t) / 6), 0, 1) : 0; }
+  function drawRain(g, t) {
+    const k = stormRain(); if (k <= 0.01) return;
+    g.save(); g.fillStyle = `rgba(0,0,10,${0.25 * k})`; g.fillRect(0, 0, E.w, E.h); // the storm swallows what little light there is
+    g.strokeStyle = `rgba(170,185,210,${0.32 * k})`; g.lineWidth = 1.1; g.beginPath();
+    const n = Math.round(E.w * E.h / 9000 * k), seed = Math.floor(t * 30); const r = U.rng(seed);
+    for (let i = 0; i < n; i++) { const x = r() * (E.w + 100) - 50, y = r() * E.h, l = 10 + r() * 14; g.moveTo(x, y); g.lineTo(x - l * 0.35, y + l); }
+    g.stroke();
+    g.strokeStyle = `rgba(170,185,210,${0.25 * k})`; for (let i = 0; i < n / 6; i++) { const x = r() * E.w, y = r() * E.h, rr = 1 + r() * 4; g.beginPath(); g.ellipse(x, y, rr * 1.6, rr * 0.7, 0, 0, TAU); g.stroke(); }
+    g.restore();
+  }
+  function drawCamp(g, t) {
+    const c = camp; if (!c) return;
+    g.save(); g.translate(c.x, c.y);
+    // tent (top-down A-frame), flap open toward the fire
+    g.save(); g.translate(-70, -46); g.rotate(-0.25); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-30, -20, 66, 46);
+    g.fillStyle = '#4a5a3a'; g.beginPath(); g.moveTo(-34, -24); g.lineTo(30, -24); g.lineTo(34, 0); g.lineTo(30, 24); g.lineTo(-34, 24); g.lineTo(-30, 0); g.closePath(); g.fill();
+    g.fillStyle = '#3a4a2c'; g.beginPath(); g.moveTo(-30, 0); g.lineTo(34, 0); g.lineTo(30, 24); g.lineTo(-34, 24); g.closePath(); g.fill();
+    g.strokeStyle = '#26301c'; g.lineWidth = 2; g.beginPath(); g.moveTo(-32, 0); g.lineTo(34, 0); g.stroke();
+    g.fillStyle = '#1a1a14'; g.beginPath(); g.moveTo(34, 0); g.lineTo(46, -10); g.lineTo(46, 12); g.closePath(); g.fill(); g.restore();
+    // log seat + backpack
+    g.fillStyle = '#4a3420'; g.beginPath(); g.roundRect(-34, 30, 58, 13, 6); g.fill(); g.strokeStyle = '#2e2014'; g.lineWidth = 1.2; U.ellipse(g, -34, 36.5, 3, 6); g.stroke();
+    g.fillStyle = '#7a2a22'; g.beginPath(); g.roundRect(38, 18, 16, 20, 4); g.fill();
+    // stone ring + embers + flames
+    g.fillStyle = '#5a5650'; for (let k = 0; k < 9; k++) { U.circle(g, Math.cos(k * 0.7) * 16, Math.sin(k * 0.7) * 16, 4.5); g.fill(); }
+    g.fillStyle = '#2a1a10'; U.circle(g, 0, 0, 12); g.fill();
+    g.strokeStyle = '#3a2414'; g.lineWidth = 4; g.beginPath(); g.moveTo(-10, -6); g.lineTo(10, 6); g.moveTo(-10, 6); g.lineTo(10, -6); g.stroke();
+    const fl = c.fire, j = Math.sin(t * 17) * 1.4 + Math.sin(t * 29) * 0.8;
+    g.fillStyle = `rgba(255,90,20,${0.5 + fl * 0.5})`; U.circle(g, 0, 0, 4 + fl * 6 + j); g.fill();
+    if (fl > 0.3) { g.fillStyle = '#ffb02e'; U.circle(g, j * 0.4, -1, 3 + fl * 4); g.fill(); g.fillStyle = '#fff2a8'; U.circle(g, 0, -1.5, 1.5 + fl * 2); g.fill(); }
+    g.restore();
+  }
+  function drawCampOver(g, t, L) {
+    if (!camp) return; const c = camp;
+    for (const s of smoke) { g.fillStyle = `rgba(120,115,110,${0.18 * (1 - s.t / 4)})`; U.circle(g, s.x, s.y, s.r); g.fill(); }
+    // the guest at the dying fire: only a shape on the log and two eyes
+    if (c.low > 0 && c.fire < 0.5) {
+      const a = Math.min(1, (0.5 - c.fire) * 3) * Math.max(0, 1 - lightAt(L.filter((l) => l.mouse), c.x, c.y + 34) * 2);
+      if (a > 0.02) { g.save(); g.globalAlpha = a * 0.9; g.fillStyle = '#030304'; U.ellipse(g, c.x - 4, c.y + 30, 15, 11); g.fill(); U.circle(g, c.x - 4, c.y + 16, 9); g.fill(); g.restore(); stalkerEyes(g, { x: c.x - 4, y: c.y + 126 }, a); }
+    }
+  }
+
   function lights() {
     const L = [], mul = blackout > 0 ? flick : 1;
     for (const ic of E.icons) if (ic.grow > 0.02) L.push({ x: ic.cx, y: ic.cy, r: (ic.s.snuff > 0 ? 0.12 : 1) * (135 + 12 * Math.sin(E.time * 7 + ic.seed) + 8 * Math.sin(E.time * 13.3 + ic.seed * 2)) * U.outCubic(ic.grow) * (mul ? 1 : 0.15), ic });
     const m = E.mouse; if (m.power > 0.03) L.push({ x: m.x, y: m.y, r: (220 + (m.down ? 40 : 0)) * m.power * (mul ? 1 : 0.1), mouse: true });
+    if (camp) L.push({ x: camp.x, y: camp.y, r: (150 + 10 * Math.sin(E.time * 9) + 6 * Math.sin(E.time * 23)) * camp.fire * (mul ? 1 : 0.3), fire: true });
     if (flash > 0) L.push({ x: E.w / 2, y: E.h / 2, r: Math.max(E.w, E.h) * 0.9 * flash, flash: true });
     return L;
   }
@@ -186,7 +412,8 @@ Modes.dark = function (E) {
     if (giant) { giant.t += dt; if (giant.t > 8) giant = null; else { const a = Math.atan2(m.y - giant.y, m.x - giant.x); giant.ox += (Math.cos(a) * 9 - giant.ox) * Math.min(1, dt * 2); giant.oy += (Math.sin(a) * 9 - giant.oy) * Math.min(1, dt * 2); } }
     grinT -= dt; if (!grin && grinT < 0) { grinT = U.rand(55, 110); for (let i = 0; i < 20; i++) { const x = U.rand(160, E.w - 160), y = U.rand(120, E.h - 160); if (lightAt(L, x, y) < 0.02) { grin = { x, y, t: 0 }; break; } } }
     if (grin) { grin.t += dt; if (grin.t > 5) grin = null; }
-    updMore(dt, L);
+    updMore(dt, L); updHorrors(dt, L);
+    placeTrees(); updForest(dt, L, t, m);
     if (!leaves.length) leaves = Array.from({ length: 18 }, () => ({ x: Math.random() * E.w, y: Math.random() * E.h, a: Math.random() * TAU, c: U.pick(['#8a4a1e', '#a0642a', '#6e4a22', '#9a7a2a']), v: U.rand(12, 26), ph: Math.random() * 9 }));
     for (const lf of leaves) { lf.ph += dt; lf.y += lf.v * dt; lf.x += Math.sin(lf.ph * 1.3) * 22 * dt; lf.a += dt * 1.6; if (lf.y > E.h + 10) { lf.y = -10; lf.x = Math.random() * E.w; } }
   }
@@ -241,7 +468,8 @@ Modes.dark = function (E) {
   function draw(g) {
     const t = E.time, L = lights(), m = E.mouse;
     g.drawImage(floor, 0, 0, E.w, E.h);
-    drawUnder(g);
+    drawUnder(g); drawHorrorsUnder(g);
+    drawTreeShadows(g, L); drawTrees(g); drawCamp(g, t);
     for (const te of tent) drawTent(g, te);
     for (const s of stalkers) drawStalker(g, s);
     for (const sp of spiders) drawSpider(g, sp);
@@ -251,7 +479,7 @@ Modes.dark = function (E) {
     for (const l of L) { mg.globalAlpha = l.flash ? Math.min(1, flash * 1.3) : 1; mg.drawImage(lightSpr, (l.x - l.r) / 2, (l.y - l.r) / 2, l.r, l.r); } mg.globalAlpha = 1;
     g.drawImage(mask, 0, 0, E.w, E.h);
     g.save(); g.globalCompositeOperation = 'lighter';
-    for (const l of L) { if (l.mouse) { g.globalAlpha = 0.1 * m.power; U.glow(g, l.x, l.y, l.r * 0.9, 'rgba(235,240,255,A)', 1); } else if (l.ic) { g.globalAlpha = 0.17; U.glow(g, l.x, l.y, l.r * 0.85, 'rgba(150,190,255,A)', 0.8); } }
+    for (const l of L) { if (l.mouse) { g.globalAlpha = 0.1 * m.power; U.glow(g, l.x, l.y, l.r * 0.9, 'rgba(235,240,255,A)', 1); } else if (l.ic) { g.globalAlpha = 0.17; U.glow(g, l.x, l.y, l.r * 0.85, 'rgba(150,190,255,A)', 0.8); } else if (l.fire) { g.globalAlpha = 0.32; U.glow(g, l.x, l.y, l.r * 0.9, 'rgba(255,130,40,A)', 0.9); } }
     g.restore();
     // fog drifting over everything
     if (!fogSpr) fogSpr = U.cache(600, 600, (fg) => { const q = U.rng(9); for (let i = 0; i < 26; i++) { const x = q() * 600, y = q() * 600, rad = 60 + q() * 140; for (const ox of [-600, 0, 600]) for (const oy of [-600, 0, 600]) U.glow(fg, x + ox, y + oy, rad, 'rgba(190,200,220,A)', 0.22); } }, true);
@@ -266,14 +494,17 @@ Modes.dark = function (E) {
     if (ghost.active) drawGhost(g, ghost, ghost.fade);
     g.save(); g.font = 'italic 600 20px Georgia, serif'; g.textAlign = 'center';
     for (const w of whispers) { const a = Math.min(1, w.t / 1.5, (6 - w.t) / 1.5) * 0.3; g.fillStyle = `rgba(190,30,30,${a})`; g.fillText(w.text, w.x + Math.sin(w.t * 3) * 1.5, w.y); } g.restore();
-    drawOver(g, L, t);
+    drawOver(g, L, t); drawHorrorsOver(g, L, t); drawCampOver(g, t, L);
+    drawCanopy(g, t); drawRain(g, t);
     if (giant) { const a = Math.min(1, giant.t / 1.8, (8 - giant.t) / 1.8) * 0.85, bl = (giant.t % 3.4) < 0.25; eyes(g, giant.x + giant.ox, giant.y + giant.oy, 24, 44, '#ff2020', a, bl, [giant.ox / 9, giant.oy / 9]); }
     if (grin) { const a = Math.min(1, grin.t / 1, (5 - grin.t) / 1.2) * 0.9; g.save(); g.globalAlpha = a; eyes(g, grin.x, grin.y - 42, 5, 22, '#fff6c0', 1, false, [0, 0]); g.globalAlpha = a; g.fillStyle = '#f7f3e8'; g.beginPath(); g.moveTo(grin.x - 52, grin.y - 6); g.quadraticCurveTo(grin.x, grin.y + 62, grin.x + 52, grin.y - 6); g.quadraticCurveTo(grin.x, grin.y + 22, grin.x - 52, grin.y - 6); g.fill(); g.strokeStyle = 'rgba(40,0,0,.85)'; g.lineWidth = 2; for (let i = -4; i <= 4; i++) { const x = grin.x + i * 11.5, yy = grin.y + 2 + (1 - Math.abs(i) / 4.5) * 14; g.beginPath(); g.moveTo(x, yy - 3); g.lineTo(x, yy + 12); g.stroke(); } g.restore(); }
     g.drawImage(vig, 0, 0, E.w, E.h);
     if (fear > 0.05) { g.globalAlpha = fear * 0.55 * (0.55 + 0.45 * Math.sin(t * (6 + fear * 6))); g.drawImage(redVig, 0, 0, E.w, E.h); g.globalAlpha = 1; }
-    if (flash > 0) { g.fillStyle = `rgba(255,255,255,${flash * 0.5})`; g.fillRect(0, 0, E.w, E.h); }
+    // the camera flash catches what was watching: tall silhouettes, gone by the time your eyes adjust
+    if (flash > 0) { for (const c of caught) { const a = Math.min(1, flash * 1.6) * 0.85; g.save(); g.globalAlpha = a; g.translate(c.x, c.y); g.scale(c.s, c.s); g.fillStyle = '#050407'; g.beginPath(); g.ellipse(0, -118, 9, 12, 0, 0, U.TAU); g.fill(); g.beginPath(); g.moveTo(-8, -104); g.quadraticCurveTo(-14, -60, -9, 0); g.lineTo(-3, 0); g.lineTo(0, -46); g.lineTo(3, 0); g.lineTo(9, 0); g.quadraticCurveTo(14, -60, 8, -104); g.fill(); g.lineWidth = 3.5; g.strokeStyle = '#050407'; g.lineCap = 'round'; g.beginPath(); g.moveTo(-9, -98); g.quadraticCurveTo(-20 - c.arm * 6, -60, -16 - c.arm * 10, -26); g.moveTo(9, -98); g.quadraticCurveTo(20 + c.arm * 6, -60, 16 + c.arm * 10, -26); g.stroke(); g.fillStyle = `rgba(255,255,255,${a})`; U.circle(g, -3, -120, 1.4); g.fill(); U.circle(g, 3, -120, 1.4); g.fill(); g.restore(); }
+      g.fillStyle = `rgba(235,240,255,${flash * 0.28})`; g.fillRect(0, 0, E.w, E.h); }
   }
 
-  function click(x, y) { flash = 1; E.say(x, y, 'FLASH!', 1.2); for (const c of lurk) if (U.dist(c.x, c.y, x, y) < 700) { c.fade = 0; c.hide = U.rand(2, 5); } for (const sp of spiders) { sp.sp = 260; sp.a = Math.atan2(sp.y - y, sp.x - x); } }
-  return { update, draw, click, resize: init };
+  function click(x, y) { flash = 1; caught = lurk.filter((c) => U.dist(c.x, c.y, x, y) < 900).slice(0, 4).map((c) => ({ x: c.x, y: c.y + 120, s: U.rand(0.8, 1.3) * (c.big ? 1.5 : 1), arm: Math.random() })); E.say(x, y, U.pick(['*click*', 'did you see that?', '...how many were there?', 'delete that photo']), 1.6); for (const c of lurk) if (U.dist(c.x, c.y, x, y) < 700) { c.fade = 0; c.hide = U.rand(2, 5); } for (const sp of spiders) { sp.sp = 260; sp.a = Math.atan2(sp.y - y, sp.x - x); } }
+  return { dbg: () => ({ trees, camp, storm, summon(k) { if (k === 'storm') stormT = 0; if (k === 'guest' && camp) { camp.lowT = 0; } } }), update, draw, click, resize() { init(); treeKey = ''; canopyKey = ''; } };
 };

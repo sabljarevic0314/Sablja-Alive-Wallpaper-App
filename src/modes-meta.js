@@ -1,17 +1,22 @@
 'use strict';
 // Shared between the main process (tray menu) and the renderer (settings UI).
 module.exports = [
-  { id: 'islands',  emoji: '🏝️', name: 'Sea Islands',   desc: 'Every icon is a sandy palm island. Ships sail, sharks circle your cursor, turtles judge you.' },
-  { id: 'aquarium', emoji: '🐠', name: 'Aquarium',      desc: 'Side-view reef tank. Icons float in glass air bubbles; octopus, eel, seahorses, squid. Click drops food.' },
-  { id: 'tower',    emoji: '🏰', name: 'Tower Defense', desc: 'Icons are 8 kinds of towers guarding your castle. Rearrange them to win. Cursor = fireball, click = meteor.' },
-  { id: 'dark',     emoji: '👁️', name: 'Darkness',      desc: 'Pitch black, full of watching eyes. Icons are campfires. Your cursor is a flashlight.' },
-  { id: 'sky',      emoji: '☁️', name: 'Sky Islands',   desc: 'Your icons live inside fluffy clouds. Airships, a banner plane, paper planes, a sky whale. Click = lightning.' },
-  { id: 'space',    emoji: '🪐', name: 'Space',         desc: 'Icon groups are round planets. Quasars, comets, shuttles, a space station, UFOs. Cursor = black hole.' },
-  { id: 'pond',     emoji: '🐸', name: 'Frog Pond',     desc: 'Icons are lily pads. Frogs hop and snack on flies, koi follow your finger.' },
+  { id: 'islands',  emoji: '🏝️', name: 'Sea Islands',   desc: 'Every icon group is a grassy palm island with huts, tiki statues and seals on the beach. Ships sail around them, sharks circle your cursor, dolphins leap, clouds roll over.' },
+  { id: 'aquarium', emoji: '🐠', name: 'Aquarium',      desc: 'Side-view reef tank. Icons float in glass air bubbles; octopus, eel, seahorses, squid, a scuba diver, and now and then something huge in the deep. Click drops food.' },
+  { id: 'dark',     emoji: '👁️', name: 'Darkness',      desc: 'A black forest at night. Moonlight falls only on your icons. Trees throw shadows from your flashlight, an abandoned campsite, thunderstorms whose lightning shows what is closing in. Eyes, stalkers, rat swarms, a burrowing worm. Cursor = flashlight, click = camera flash.' },
+  { id: 'sky',      emoji: '☁️', name: 'Sky Islands',   desc: 'Your icons live inside fluffy clouds with cloud-blossom trees, crystal trees and floating bonsai islets. Houses and towers on the bigger clouds, winged folk hop cloud to cloud; airships, a sky whale, a little plane. Click = lightning.' },
+  { id: 'space',    emoji: '🪐', name: 'Space',         desc: 'Icon groups are round planets. An orbital ring station with ferries, quasars, comets, shuttles, UFOs. Cursor = black hole.' },
+  { id: 'pond',     emoji: '🐸', name: 'Frog Pond',     desc: 'Icon groups sit on big round lotus leaves. Frogs hop pad to pad, koi follow your cursor.' },
   { id: 'cats',     emoji: '🐱', name: 'Cat Laser',     desc: 'Icon groups sit in round plush cat beds. Cursor = laser pointer. A cat rides the robot vacuum.' },
-  { id: 'winter',   emoji: '⛄', name: 'Winter Night', desc: 'Moonlit snow hills under an aurora, warm cabins, skaters, a sleigh. Click builds a snowman.' },
-  { id: 'lava',     emoji: '🌋', name: 'Lava World',    desc: 'Obsidian plateaus in magma. Imps, salamanders, a golem, a lava serpent, a phoenix. Cursor = ice orb.' },
-  { id: 'ants',     emoji: '🐜', name: 'Ant Picnic',    desc: 'Round gingham picnic blankets. Ants raid snacks, a wasp crashes the party. Click stomps.' },
-  { id: 'train',    emoji: '🚂', name: 'Toy Train Set', desc: 'Icon groups are stations on a wooden train table. Trains stop, people wave. Cursor = whistle.' },
-  { id: 'neon',     emoji: '🌃', name: 'Neon City',     desc: 'Rainy cyberpunk rooftops, traffic streams, flying cars, neon signs. Cursor = police drone.' }
+  { id: 'winter',   emoji: '⛄', name: 'Winter Night', desc: 'Side view: icon groups are snowy summits under an aurora. Clearly outlined peaks, pine forests, gondolas, sliding penguins, a sleigh.' },
+  { id: 'lava',     emoji: '🌋', name: 'Lava World',    desc: 'Glowing-rimmed obsidian crags in magma, one of them a smoking volcano with a lava-lake crater. Lava falls, a lava serpent, a dragon. Cursor = ice orb, click = eruption.' },
+  { id: 'ants',     emoji: '🐜', name: 'Ant Picnic',    desc: 'Gingham picnic blankets with baskets, bread, bananas and drumsticks. Black and red ant colonies raid the snacks (and each other), a wasp crashes the party. Click stomps.' },
+  { id: 'neon',     emoji: '🌃', name: 'Neon City',     desc: 'Rain-soaked cyberpunk megacity: icon groups are neon-edged skyscrapers with LED screens, tickers, holo signs and glass elevators, under glowing spires. Flying cars, a hologram koi, wet streets. Cursor = police drone, click = glitch surge.' },
+  { id: 'zen', emoji: '🪷', name: 'Zen Garden', desc: 'Dusk over misty karst pillars and a mirror lake. Spring-fed waterfalls, a pagoda, a torii, cherry blossoms, a sampan, cranes and jumping koi. Cursor = wind, click = temple bell.' },
+  { id: 'graveyard', emoji: '🪦', name: 'Haunted Graveyard', desc: 'Moonlit hills of tombstones under a full moon and a haunted mansion. Ghosts, bats, crows, zombie hands and the odd zombie. Cursor = lantern, click = lightning.' },
+  { id: 'village', emoji: '🏘️', name: 'Medieval Village', desc: 'Bird\'s-eye kingdom: the biggest icon group is a walled castle, others a gladiator arena, a grand market and town squares; unique houses with fenced yards line the streets, a patchwork of fields and cow pastures, two castles, a windmill and a river. Dogs, cows, pigs, sheep, knights. Cursor = royal banner, click = dragon.' },
+  { id: 'dwarf', emoji: '⛏️', name: 'Dwarf Hold', desc: 'Cutaway mountain: icon groups are carved stone halls joined by rail tunnels. Halls furnished with libraries, armories, kitchens, feasts and toolsheds; tunnels with shrines, bunk rooms, ale cellars and mushroom farms; dwarves mine, forge and haul carts; a dragon sleeps on its hoard. Cursor = lantern, click = cave-in.' },
+  { id: 'mushroom', emoji: '🍄', name: 'Mushroom Forest', desc: 'Twilight fairy forest: icon groups sit on giant glowing mushroom caps. Fireflies, fairies, snails, slugs, beetles, moths, a fox, rain showers. Cursor = firefly lantern, click = spore puff.' },
+  { id: 'oasis', emoji: '🐪', name: 'Desert Oasis', desc: 'Top-down dunes: icon groups are palm oases with big pools, date, fan and doum palms, tents, shrubs and cacti. Camel caravans, tumbleweeds, vultures, sandstorms, a sand worm. Cursor = a shade cloud, click = dust devil.' },
+  { id: 'autumn', emoji: '🍂', name: 'Autumn Treehouses', desc: 'Icon groups are treehouses in giant autumn trees, each a proper little house (cottage, A-frame, hipped roof, barn, saltbox) with a door and windows, linked by rope bridges. Kids climb, swing and jump in leaf piles; squirrels, geese, a hot-air balloon. Cursor = wind, click = shake the tree.' }
 ];

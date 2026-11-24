@@ -1,12 +1,11 @@
 'use strict';
 // SKY ISLANDS - side view. Every icon sits INSIDE a fluffy, sun-shaded cumulus cloud; icons that sit together
 // share one big cloud. A few houses / windmills / bell towers perch on the cloud tops. Cloud sea below, airships,
-// a sky whale, a banner plane, paper planes, birds and hot-air balloons. Cursor = wind, click = lightning.
+// a sky whale, a little plane, paper planes, birds and hot-air balloons. Cursor = wind, click = lightning.
 Modes.sky = function (E) {
   const TAU = U.TAU, GAP = 150, VR = 66;
   let bg = null, bgKey = '', sun = null, rainbow = null, strips = [], bank = [], ships = [], whale = null, balloons = [], flocks = [], bolt = null, flash = 0, wind = [], sparkles = [], falls = [], feats = [];
-  let bellT = 12, quipCool = 6, puffs = [], plane = null, papers = [], paperT = 6;
-  const BANNERS = ['CLEAN YOUR DESKTOP', 'THIS CLOUD HAS A SHORTCUT IN IT', 'FREE WI-FI (NOT REALLY)', 'HAPPY BIRTHDAY, RECYCLE BIN', 'CLOUD STORAGE, LITERALLY', 'YOUR ICONS ARE WATCHING', 'MOM SAYS HI', 'PLEASE DEFRAG'];
+  let bellT = 12, quipCool = 6, puffs = [], plane = null, papers = [], paperT = 6, folk = [], folkV = -1, perches = [];
 
   // ------------------------------------------------------------ sprites
   function cloudSprite(w, h, seed, col = '#fff', shade = '#bcd8f4') {
@@ -16,8 +15,26 @@ Modes.sky = function (E) {
   const house = (c1, c2) => U.sprite(70, (g) => { g.fillStyle = 'rgba(80,110,160,.3)'; g.fillRect(-18, 18, 40, 5); g.fillStyle = '#fff5e0'; g.fillRect(-18, -2, 36, 22); g.fillStyle = c1; g.beginPath(); g.moveTo(-23, -2); g.lineTo(0, -26); g.lineTo(23, -2); g.closePath(); g.fill(); g.fillStyle = c2; g.beginPath(); g.moveTo(-23, -2); g.lineTo(0, -26); g.lineTo(0, -2); g.fill(); g.fillStyle = '#7ec8ff'; g.fillRect(-12, 4, 9, 9); g.fillRect(4, 4, 9, 9); g.fillStyle = '#8a5a2b'; g.fillRect(-3, 10, 7, 10); g.strokeStyle = '#c0a070'; g.lineWidth = 1; g.strokeRect(-12, 4, 9, 9); g.strokeRect(4, 4, 9, 9); g.fillStyle = '#e9d9b8'; g.fillRect(10, -22, 6, 10); });
   const SP = {
     h1: house('#e5484d', '#c23a40'), h2: house('#f59e0b', '#d78208'), h3: house('#14b8a6', '#0f8f83'), h4: house('#8b5cf6', '#6d3fd6'),
-    tree: U.sprite(80, (g) => { g.fillStyle = 'rgba(60,110,120,.3)'; U.ellipse(g, 4, 28, 26, 5); g.fill(); g.fillStyle = '#7a4a22'; g.fillRect(-4, 4, 8, 26); for (const [x, y, r, c] of [[0, -12, 22, '#3f9f4f'], [-14, -2, 15, '#4fb85d'], [14, 0, 14, '#46ad55'], [-4, -22, 12, '#6ad07a']]) { g.fillStyle = c; U.circle(g, x, y, r); g.fill(); } g.fillStyle = '#ff8fab'; for (let k = 0; k < 6; k++) { U.circle(g, Math.cos(k * 1.9) * 15, -6 + Math.sin(k * 1.9) * 12, 2.4); g.fill(); } }),
-    pine: U.sprite(80, (g) => { g.fillStyle = '#6b4a2b'; g.fillRect(-3, 10, 6, 20); for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#2f8f4a' : '#3fae5c'; g.beginPath(); g.moveTo(0, -34 + i * 11); g.lineTo(-20 + i * 2, -10 + i * 11); g.lineTo(20 - i * 2, -10 + i * 11); g.fill(); } }),
+    // cloud-blossom tree: a pale silver trunk under a puffy pastel canopy with little glowing fruit
+    puff: U.sprite(96, (g) => { g.fillStyle = 'rgba(80,110,160,.25)'; U.ellipse(g, 4, 34, 26, 5); g.fill(); g.strokeStyle = '#d9d0ec'; g.lineCap = 'round'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 34); g.bezierCurveTo(-6, 18, 8, 6, 0, -10); g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.moveTo(1, 12); g.quadraticCurveTo(12, 6, 16, -6); g.moveTo(-1, 4); g.quadraticCurveTo(-12, -2, -15, -12); g.stroke(); g.strokeStyle = '#b4a6d4'; g.lineWidth = 2; g.beginPath(); g.moveTo(2, 32); g.bezierCurveTo(-3, 18, 10, 6, 2, -8); g.stroke();
+      for (const [c, ox, oy, k] of [['#e9a6cf', 2, 3, 1], ['#ffc4dd', 0, 0, 0.94], ['#ffe1ee', -3, -4, 0.7]]) { g.fillStyle = c; for (const [x, y, r] of [[0, -22, 20], [-18, -12, 14], [18, -12, 14], [-10, -32, 12], [11, -33, 13], [0, -8, 13]]) { U.circle(g, x + ox, y + oy, r * k); g.fill(); } }
+      for (const [x, y] of [[-14, -6], [9, -2], [16, -20], [-4, -16], [-16, -26]]) { g.fillStyle = 'rgba(255,230,120,.5)'; U.circle(g, x, y, 4.5); g.fill(); g.fillStyle = '#ffe680'; U.circle(g, x, y, 2.2); g.fill(); } }),
+    // sky willow: a lilac dome that weeps long strands tipped with glowing beads
+    willow: U.sprite(100, (g) => { g.fillStyle = 'rgba(80,110,160,.25)'; U.ellipse(g, 4, 36, 30, 5); g.fill(); g.fillStyle = '#8a73b8'; g.beginPath(); g.moveTo(-5, 36); g.quadraticCurveTo(-3, 6, -8, -14); g.lineTo(6, -14); g.quadraticCurveTo(2, 6, 5, 36); g.fill();
+      g.fillStyle = '#a996e6'; U.ellipse(g, 0, -22, 30, 17); g.fill(); g.fillStyle = '#c4b6f4'; U.ellipse(g, -4, -27, 22, 10); g.fill();
+      for (let i = 0; i < 15; i++) { const x = -27 + i * 3.9, L = 20 + ((i * 7) % 5) * 6 + (i % 3) * 4; g.strokeStyle = i % 2 ? '#b8a8f0' : '#9fd8e8'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, -14); g.quadraticCurveTo(x + 2, -14 + L * 0.5, x - 1, -14 + L); g.stroke(); g.fillStyle = i % 2 ? '#f0e6ff' : '#c8fbff'; U.circle(g, x - 1, -12 + L, 1.8); g.fill(); } }),
+    // crystal tree: pale branches growing floating aquamarine shards
+    crystal: U.sprite(96, (g) => { g.fillStyle = 'rgba(80,110,160,.25)'; U.ellipse(g, 4, 34, 22, 5); g.fill(); g.strokeStyle = '#e6eeff'; g.lineCap = 'round'; g.lineWidth = 5; g.beginPath(); g.moveTo(0, 34); g.lineTo(0, 0); g.stroke(); g.lineWidth = 2.6; g.beginPath(); g.moveTo(0, 14); g.lineTo(-16, -6); g.moveTo(0, 6); g.lineTo(14, -14); g.moveTo(0, -2); g.lineTo(-6, -26); g.moveTo(0, 0); g.lineTo(6, -30); g.stroke();
+      const shard = (x, y, h, a, c) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(0, -h); g.lineTo(h * 0.32, 0); g.lineTo(0, h * 0.45); g.lineTo(-h * 0.32, 0); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.65)'; g.beginPath(); g.moveTo(0, -h); g.lineTo(-h * 0.32, 0); g.lineTo(0, -h * 0.1); g.fill(); g.restore(); };
+      for (const [x, y, h, a, c] of [[-16, -8, 14, -0.5, 'rgba(110,220,240,.9)'], [14, -16, 16, 0.4, 'rgba(150,170,255,.9)'], [-6, -28, 13, -0.2, 'rgba(120,240,220,.9)'], [6, -33, 17, 0.15, 'rgba(110,200,255,.9)'], [-22, -22, 9, -0.7, 'rgba(200,170,255,.85)'], [22, -30, 9, 0.6, 'rgba(120,240,220,.85)'], [0, -14, 10, 0, 'rgba(255,190,240,.85)']]) shard(x, y, h, a, c); }),
+    // floating bonsai islet: hovers above the cloud, roots dangling, a thread of water spilling off
+    floater: U.sprite(110, (g) => { g.fillStyle = '#8c7a68'; g.beginPath(); g.moveTo(-26, 0); g.quadraticCurveTo(-18, 22, -4, 34); g.lineTo(2, 40); g.quadraticCurveTo(10, 24, 26, 0); g.closePath(); g.fill(); g.fillStyle = '#6e5e50'; g.beginPath(); g.moveTo(2, 40); g.quadraticCurveTo(10, 24, 26, 0); g.lineTo(12, 0); g.quadraticCurveTo(6, 20, 2, 40); g.fill();
+      g.strokeStyle = '#7a5a3a'; g.lineWidth = 1.2; for (const [x, L] of [[-12, 16], [-4, 22], [8, 14], [16, 10]]) { g.beginPath(); g.moveTo(x, 8); g.quadraticCurveTo(x + 3, 8 + L * 0.6, x - 2, 8 + L); g.stroke(); }
+      g.fillStyle = '#7ccf6a'; U.ellipse(g, 0, 0, 27, 5); g.fill(); g.fillStyle = '#a4e38a'; U.ellipse(g, -4, -1.5, 18, 2.5); g.fill();
+      g.strokeStyle = 'rgba(200,235,255,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(24, 1); g.quadraticCurveTo(29, 6, 28, 30); g.stroke();
+      g.strokeStyle = '#6a4a2b'; g.lineCap = 'round'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-4, -2); g.bezierCurveTo(-12, -12, 8, -16, 0, -28); g.stroke(); g.lineWidth = 2; g.beginPath(); g.moveTo(-3, -16); g.quadraticCurveTo(-14, -18, -18, -24); g.stroke();
+      for (const [x, y, r, c] of [[0, -32, 11, '#5fc49a'], [-17, -27, 8, '#7fd8b0'], [10, -26, 7, '#4fb08a'], [-3, -36, 6, '#a8f0d0']]) { g.fillStyle = c; U.ellipse(g, x, y, r * 1.3, r * 0.75); g.fill(); }
+      g.fillStyle = '#ff9ec7'; for (const [x, y] of [[-6, -34], [6, -30], [-18, -28]]) { U.circle(g, x, y, 1.8); g.fill(); } }),
     wmbase: U.sprite(90, (g) => { g.fillStyle = 'rgba(80,110,160,.3)'; U.ellipse(g, 6, 34, 22, 5); g.fill(); g.fillStyle = '#f4ece0'; g.beginPath(); g.moveTo(-14, 34); g.lineTo(-8, -18); g.lineTo(8, -18); g.lineTo(14, 34); g.fill(); g.fillStyle = '#d9534f'; g.beginPath(); g.moveTo(-11, -16); g.lineTo(0, -34); g.lineTo(11, -16); g.fill(); g.fillStyle = '#8a5a2b'; g.fillRect(-4, 18, 8, 16); g.fillStyle = '#7ec8ff'; g.fillRect(-3, 0, 6, 8); }),
     tower: U.sprite(100, (g) => { g.fillStyle = 'rgba(80,110,160,.3)'; U.ellipse(g, 6, 40, 24, 5); g.fill(); g.fillStyle = '#e8d5b0'; g.fillRect(-14, -22, 28, 62); g.fillStyle = '#c7a46a'; g.fillRect(-14, -22, 7, 62); g.fillStyle = '#e63946'; g.beginPath(); g.moveTo(-20, -22); g.lineTo(0, -48); g.lineTo(20, -22); g.fill(); g.fillStyle = '#2b2118'; g.beginPath(); g.moveTo(-5, 40); g.lineTo(-5, 22); g.arc(0, 22, 5, Math.PI, 0); g.lineTo(5, 40); g.fill(); g.fillStyle = '#7ec8ff'; g.fillRect(-4, -8, 8, 10); }),
     dome: U.sprite(90, (g) => { g.fillStyle = 'rgba(80,110,160,.3)'; U.ellipse(g, 6, 32, 30, 5); g.fill(); g.fillStyle = '#f6efe0'; g.fillRect(-26, 8, 52, 24); for (let i = -2; i <= 2; i++) { g.fillStyle = '#e5dcc6'; g.fillRect(i * 10 - 2, 8, 4, 24); } const gr = g.createRadialGradient(-6, -8, 2, 0, 0, 28); gr.addColorStop(0, '#fff2a8'); gr.addColorStop(1, '#e6a817'); g.fillStyle = gr; g.beginPath(); g.arc(0, 8, 26, Math.PI, 0); g.fill(); g.fillStyle = '#e63946'; U.circle(g, 0, -20, 3); g.fill(); g.fillRect(-1, -30, 2, 10); }),
@@ -47,14 +64,14 @@ Modes.sky = function (E) {
     bank = [cloudSprite(260, 120, 1), cloudSprite(300, 130, 2), cloudSprite(220, 100, 3), cloudSprite(340, 140, 4)];
   }
   function init() {
-    makeBg(); const r = U.rng(5), W = E.w, H = E.h;
+    makeBg(); const r = U.rng(5), W = E.w, H = E.h; folk = [];
     puffs = Array.from({ length: 9 }, () => ({ x: r() * W, y: 40 + r() * H * 0.5, k: (r() * 4) | 0, v: 4 + r() * 8, ox: 0, oy: 0, a: 0.5 + r() * 0.4, s: 0.6 + r() * 0.8 }));
     ships = [{ x: -200, y: H * 0.22, dir: 1, sc: 0.8, ph: 0, wait: 3 }, { x: W + 200, y: H * 0.5, dir: -1, sc: 0.55, ph: 2, wait: 14 }];
     whale = { x: -500, y: H * 0.15, wait: 20, ph: 0 };
     balloons = Array.from({ length: 2 }, (_, i) => ({ x: W * (0.2 + i * 0.5), y: H * (0.3 + i * 0.2), ph: r() * 6, sc: 0.6 + r() * 0.3 }));
     flocks = [{ x: -100, y: H * 0.35, dir: 1, n: 7, wait: 4 }, { x: W + 100, y: H * 0.55, dir: -1, n: 5, wait: 16 }];
     sparkles = [];
-    plane = { x: -600, y: H * 0.09, wait: 6, ph: 0, text: U.pick(BANNERS) }; papers = [];
+    plane = { x: -200, y: H * 0.09, wait: 6, ph: 0 }; papers = [];
   }
   init();
 
@@ -94,21 +111,31 @@ Modes.sky = function (E) {
     g.restore();
     // a FEW decorations standing on the cloud tops, never over an icon
     tops = P; feats = []; falls = [];
-    const KINDS = ['h1', 'tree', 'wm', 'h2', 'tower', 'pine', 'h3', 'dome', 'shell', 'h4'];
+    const KINDS = ['h1', 'puff', 'wm', 'h2', 'tower', 'willow', 'h3', 'dome', 'crystal', 'shell', 'h4', 'floater', 'puff'];
     const groups = U.clusters(icons, GAP);
     for (const c of groups) {
-      const r = U.rng(c.seed + 11), want = Math.min(3, 1 + Math.floor(c.n / 3));
-      for (let tries = 0; tries < 14 && feats.filter((q) => q.g === c.seed).length < want; tries++) {
-        const x = U.lerp(c.x0 - 90, c.x1 + 90, r()), ty = topY(x); if (ty > 1e8) continue;
+      // only this group's own cloud counts (topY over ALL puffs used to put houses on a different cloud higher up)
+      const own = P.filter((p) => p.x > c.x0 - 170 && p.x < c.x1 + 170 && p.y > c.y0 - 170 && p.y < c.y1 + 170), ownTop = (x) => topY(x, own);
+      const r = U.rng(c.seed + 11), want = Math.min(8, 1 + Math.floor(c.n / 2) + (c.n >= 4 ? 1 : 0));
+      for (let tries = 0; tries < 60 && feats.filter((q) => q.g === c.seed).length < want; tries++) {
+        const x = U.lerp(c.x0 - 90, c.x1 + 90, r()), ty = ownTop(x); if (ty > 1e8) continue;
         if (U.onIcon(icons, x, ty - 20, 16) || U.onIcon(icons, x, ty - 60, 6)) continue;
-        const kind = KINDS[(r() * KINDS.length) | 0], big = ['wm', 'tower', 'dome'].includes(kind);
-        if (feats.some((q) => Math.abs(q.x - x) < 70 && Math.abs(q.y - ty) < 80)) continue;
+        const TREES = ['puff', 'willow', 'crystal', 'floater'], HOUSES = ['h1', 'h2', 'h3', 'h4', 'h1', 'h3', 'shell', 'tower', 'wm', 'dome'], first = !feats.some((q) => q.g === c.seed);
+        const kind = first ? TREES[(r() * TREES.length) | 0] : c.n >= 3 && r() < 0.65 ? HOUSES[(r() * HOUSES.length) | 0] : KINDS[(r() * KINDS.length) | 0], big = ['wm', 'tower', 'dome'].includes(kind);
+        if (feats.some((q) => Math.abs(q.x - x) < 54 && Math.abs(q.y - ty) < 70)) continue;
         feats.push({ kind, x, y: ty + 6, big, ph: r() * TAU, g: c.seed });
       }
     }
     feats.sort((a, b) => a.y - b.y);
   }
-  function topY(x) { let best = 1e9; for (const p of tops) { const dx = x - p.x, rr = p.r * 0.86; if (Math.abs(dx) < rr * 0.8) best = Math.min(best, p.y - 11 - Math.sqrt(rr * rr - dx * dx)); } return best; }
+  // landing spots on the cloud tops (never on an icon)
+  function makePerches() {
+    perches = []; const icons = E.icons.filter((i) => i.grow > 0.3);
+    for (const p of tops) { if (p.r < 26) continue; for (const f of [-0.35, 0.05, 0.4]) { const x = p.x + f * p.r, y = topY(x); if (y > 1e8 || U.onIcon(icons, x, y - 10, 6) || feats.some((q) => Math.abs(q.x - x) < 26 && Math.abs(q.y - y) < 40)) continue; if (perches.some((q) => Math.abs(q.x - x) < 30 && Math.abs(q.y - y) < 30)) continue; perches.push({ x, y: y + 4 }); } }
+  }
+  function folkTarget(f) { const W = E.w, H = E.h; if (perches.length && Math.random() < 0.85) { let best = null; for (let k = 0; k < 6; k++) { const q = U.pick(perches), d = U.dist(q.x, q.y, f.x, f.y); if (d > 120 && d < 900 && (!best || Math.random() < 0.5)) best = q; } if (best) return best; } const x = U.rand(W * 0.05, W * 0.95); return { x, y: Math.min(U.rand(H * 0.1, H * 0.6), topY(x) - 70), air: true }; }
+  function mkFolk(i) { const r = U.rng(900 + i * 37), q = perches.length ? U.pick(perches) : { x: Math.random() * E.w, y: E.h * 0.4 }; return { x: q.x, y: q.y, state: 'stand', t: U.rand(1, 6), dir: Math.random() < 0.5 ? -1 : 1, wing: Math.random() * 6, c: ['#ff7a9c', '#5ab0ff', '#ffc84a', '#8fe08a', '#c79bff', '#ff9f5a'][i % 6], hair: ['#5a3a22', '#f2d27a', '#2a2a3a', '#c4552a', '#f4f0ea'][(r() * 5) | 0], skin: ['#ffdcc0', '#e8b08a', '#b07a52', '#ffe8d4'][(r() * 4) | 0], halo: r() < 0.25, from: null, to: null, u: 0, dur: 1 }; }
+  function topY(x, list = tops) { let best = 1e9; for (const p of list) { const dx = x - p.x, rr = p.r * 0.86; if (Math.abs(dx) < rr * 0.8) best = Math.min(best, p.y - 11 - Math.sqrt(rr * rr - dx * dx)); } return best; }
   const terrain = U.terrain(E, build);
 
   // ------------------------------------------------------------ update / draw
@@ -127,7 +154,18 @@ Modes.sky = function (E) {
     for (let i = wind.length - 1; i >= 0; i--) { wind[i].t += dt; if (wind[i].t > 0.8) wind.splice(i, 1); }
     if (Math.random() < dt * 5) sparkles.push({ x: Math.random() * W, y: Math.random() * H * 0.8, t: 0 }); for (let i = sparkles.length - 1; i >= 0; i--) { sparkles[i].t += dt; if (sparkles[i].t > 1) sparkles.splice(i, 1); }
     if (bolt) { bolt.t += dt; if (bolt.t > 0.45) bolt = null; }
-    plane.ph += dt; if (plane.wait > 0) plane.wait -= dt; else { plane.x += 95 * dt; if (plane.x > W + 700) { plane.x = -300; plane.wait = U.rand(25, 55); plane.y = U.rand(H * 0.06, H * 0.3); plane.text = U.pick(BANNERS); } }
+    // winged folk hop from cloud to cloud: take off, arc over, glide in, rest, chat, repeat
+    if (terrain.version !== folkV) { folkV = terrain.version; makePerches(); for (const f of folk) if (f.state === 'stand' && !perches.some((q) => U.dist(q.x, q.y, f.x, f.y) < 8)) { f.state = 'fly'; f.from = [f.x, f.y]; const q = folkTarget(f); f.to = [q.x, q.y]; f.air = !!q.air; f.u = 0; f.dur = Math.max(1.2, U.dist(f.x, f.y, q.x, q.y) / 110); } }
+    if (!folk.length) folk = Array.from({ length: Math.max(3, Math.min(6, Math.round(W / 380))) }, (_, i) => mkFolk(i));
+    for (const f of folk) {
+      f.wing += dt * (f.state === 'fly' ? 16 : 2);
+      if (f.state === 'stand') { f.t -= dt; if (f.t < 0) { const q = folkTarget(f); f.state = 'fly'; f.from = [f.x, f.y]; f.to = [q.x, q.y]; f.air = !!q.air; f.u = 0; f.dur = Math.max(1.2, U.dist(f.x, f.y, q.x, q.y) / 110); f.dir = q.x > f.x ? 1 : -1; if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y - 26, U.pick(['commute: zero traffic', 'wheee!', 'brb, cloud hopping', 'wings day!', 'mind the turbulence']), 2.2); quipCool = 7; } } }
+      else { f.u += dt / f.dur; const u = Math.min(1, f.u), [ax, ay] = f.from, [bx, by] = f.to, cx = (ax + bx) / 2, cy = Math.min(ay, by) - 50 - U.dist(ax, ay, bx, by) * 0.18, iu = 1 - u, e = U.smooth(u);
+        f.x = iu * iu * ax + 2 * iu * u * cx + u * u * bx; f.y = iu * iu * ay + 2 * iu * u * cy + u * u * by + Math.sin(e * Math.PI * 3) * 3;
+        if (m.power > 0.3 && Math.hypot(m.vx, m.vy) > 80 && U.dist(f.x, f.y, m.x, m.y) < 140) { f.from[0] += m.vx * dt * 0.5; f.from[1] += m.vy * dt * 0.3; f.to[0] += m.vx * dt * 0.5; }
+        if (u >= 1) { if (f.air) { const q = folkTarget(f); f.from = [f.x, f.y]; f.to = [q.x, q.y]; f.air = !!q.air; f.u = 0; f.dur = Math.max(1.2, U.dist(f.x, f.y, q.x, q.y) / 110); f.dir = q.x > f.x ? 1 : -1; } else { f.state = 'stand'; f.t = U.rand(4, 12); } } }
+    }
+    plane.ph += dt; if (plane.wait > 0) plane.wait -= dt; else { plane.x += 95 * dt; if (plane.x > W + 200) { plane.x = -200; plane.wait = U.rand(25, 55); plane.y = U.rand(H * 0.06, H * 0.3); } }
     paperT -= dt; if (paperT < 0 && feats.length) { paperT = U.rand(6, 14); const q = U.pick(feats); papers.push({ x: q.x, y: q.y - 40, vx: U.rand(50, 90) * (Math.random() < 0.5 ? -1 : 1), vy: -20, t: 0, loop: Math.random() < 0.35 ? U.rand(1.5, 3) : -1, a: 0 }); }
     for (let i = papers.length - 1; i >= 0; i--) { const p = papers[i]; p.t += dt; if (p.loop > 0 && p.t > p.loop && p.t < p.loop + 1.4) { p.a += dt * TAU / 1.4; } else { p.vy += 10 * dt; p.a *= 1 - dt; }
       if (m.power > 0.3 && Math.hypot(m.vx, m.vy) > 60 && U.dist(p.x, p.y, m.x, m.y) < 180) { p.vx += m.vx * dt * 0.8; p.vy += m.vy * dt * 0.8; }
@@ -136,6 +174,22 @@ Modes.sky = function (E) {
   }
 
   function drawShip(g, s) { if (s.wait > 0) return; const bob = Math.sin(s.ph * 1.2) * 5; g.save(); g.translate(s.x, s.y + bob); g.scale(s.dir * s.sc, s.sc); g.globalAlpha = 0.97; g.drawImage(ship, -130, -110); g.save(); g.translate(-90, 14); g.rotate(s.ph * 22); g.fillStyle = 'rgba(70,45,20,.75)'; g.fillRect(-1.5, -18, 3, 36); g.restore(); g.fillStyle = '#ffd60a'; g.beginPath(); g.moveTo(0, -64); g.lineTo(26 + Math.sin(s.ph * 6) * 4, -58); g.lineTo(0, -52); g.fill(); g.restore(); }
+  // a tiny winged person (~18px): feathered wings flap in flight and fold when standing
+  function drawFolk(g, f, t) {
+    const fly = f.state === 'fly', flap = fly ? Math.sin(f.wing) : 0; g.save(); g.translate(f.x, f.y); g.scale(f.dir * 1.3, 1.3);
+    if (!fly) { g.fillStyle = 'rgba(80,110,160,.25)'; U.ellipse(g, 0, 1, 6, 1.6); g.fill(); }
+    const lean = fly ? 0.35 : 0; g.rotate(lean);
+    // back wing
+    g.save(); g.translate(-1, -11); g.rotate(fly ? -0.9 - flap * 0.8 : -0.25); g.fillStyle = '#dfe8ff'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-6, -14, -15, -12); g.quadraticCurveTo(-10, -6, -13, -3); g.quadraticCurveTo(-7, -2, 0, 2); g.fill(); g.restore();
+    // legs, body, head
+    g.strokeStyle = '#4a3a5a'; g.lineWidth = 1.6; g.lineCap = 'round'; const st = fly ? 2 : Math.sin(t * 2 + f.wing) * 0.3; g.beginPath(); g.moveTo(-1, -4); g.lineTo(-2 - st, 0); g.moveTo(1, -4); g.lineTo(2 + st, fly ? -1 : 0); g.stroke();
+    g.fillStyle = f.c; g.beginPath(); g.moveTo(-3.5, -4); g.lineTo(-2.5, -12); g.lineTo(2.5, -12); g.lineTo(3.8, -4); g.closePath(); g.fill();
+    g.fillStyle = f.skin; U.circle(g, 0.5, -15, 3.4); g.fill(); g.fillStyle = f.hair; g.beginPath(); g.arc(0.2, -15.6, 3.6, Math.PI * 0.95, Math.PI * 2.05); g.fill(); g.fillStyle = '#2a2030'; U.circle(g, 2.2, -15, 0.6); g.fill();
+    if (f.halo) { g.strokeStyle = 'rgba(255,220,90,.9)'; g.lineWidth = 1.2; U.ellipse(g, 0.4, -20.5, 3.6, 1.1); g.stroke(); }
+    // front wing
+    g.save(); g.translate(0, -11); g.rotate(fly ? -0.6 - flap * 0.9 : -0.1); g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-5, -16, -17, -14); g.quadraticCurveTo(-11, -7, -15, -4); g.quadraticCurveTo(-8, -2, 0, 2); g.fill(); g.strokeStyle = 'rgba(150,170,220,.8)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(-4, -2); g.lineTo(-12, -9); g.moveTo(-3, 0); g.lineTo(-12, -4); g.stroke(); g.restore();
+    g.restore();
+  }
   function drawBird(g, x, y, d, ph) { const f = Math.sin(E.time * 9 + ph) * 6; g.strokeStyle = '#fff'; g.lineWidth = 2.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 9 * d, y - f); g.quadraticCurveTo(x - 3 * d, y - 5 + f * 0.3, x, y); g.quadraticCurveTo(x + 3 * d, y - 5 + f * 0.3, x + 9 * d, y - f); g.stroke(); }
 
   function draw(g) {
@@ -155,19 +209,20 @@ Modes.sky = function (E) {
       g.save(); g.translate(q.x, q.y); const k = q.big ? 0.72 : 0.8; g.scale(k, k);
       if (q.kind === 'wm') { g.drawImage(SP.wmbase, -45, -80); g.save(); g.translate(0, -48); g.rotate(t * (1.2 + windPush) + q.ph); for (let i = 0; i < 4; i++) { g.rotate(TAU / 4); g.fillStyle = '#fff'; g.strokeStyle = '#c0a98a'; g.lineWidth = 1; g.fillRect(2, -4, 30, 8); g.strokeRect(2, -4, 30, 8); } g.fillStyle = '#6b4a2b'; U.circle(g, 0, 0, 3.5); g.fill(); g.restore(); }
       else if (q.kind === 'tower') { g.drawImage(SP.tower, -50, -90); const ring = q.ring > 0 ? Math.sin(t * 40) * q.ring * 3 : 0; U.glow(g, ring, -2, 22, 'rgba(255,225,90,A)', 0.5 + (q.ring || 0) * 0.4); g.fillStyle = '#ffcf2e'; U.circle(g, ring, -2, 5); g.fill(); g.fillStyle = '#e63946'; g.fillRect(-1, -56, 1.5, 14); g.beginPath(); g.moveTo(0.5, -56); g.lineTo(11 + Math.sin(t * 5) * 2, -52); g.lineTo(0.5, -48); g.fill(); }
-      else if (q.kind === 'tree' || q.kind === 'pine') { g.rotate(Math.sin(t * 1.1 + q.ph) * 0.03 * (1 + windPush * 2)); g.drawImage(SP[q.kind], -40, -66); }
+      else if (q.kind === 'puff' || q.kind === 'crystal') { g.rotate(Math.sin(t * 1.1 + q.ph) * 0.03 * (1 + windPush * 2)); g.drawImage(SP[q.kind], -48, -82); }
+      else if (q.kind === 'willow') { g.rotate(Math.sin(t * 0.9 + q.ph) * 0.025 * (1 + windPush * 2)); g.drawImage(SP.willow, -50, -86); }
+      else if (q.kind === 'floater') { const bob = Math.sin(t * 0.9 + q.ph) * 5; g.fillStyle = 'rgba(80,110,160,.18)'; U.ellipse(g, 0, 2, 22 - bob * 0.6, 4); g.fill(); g.drawImage(SP.floater, -55, -112 + bob); }
       else if (q.kind === 'flower') { g.rotate(Math.sin(t * 2 + q.ph) * 0.12); g.drawImage(SP.flower, -20, -28); }
       else g.drawImage(SP[q.kind], -35, q.kind === 'dome' ? -75 : q.kind === 'shell' ? -62 : -50);
       g.restore();
     }
     for (const s of ships) if (s.sc >= 0.7) drawShip(g, s);
+    for (const f of folk) drawFolk(g, f, t);
     for (const f of flocks) if (f.wait <= 0) for (let i = 0; i < f.n; i++) { const side = i % 2 ? 1 : -1, k = Math.ceil(i / 2); drawBird(g, f.x - f.dir * k * 22, f.y + side * k * 12 + Math.sin(t + i) * 3, f.dir, i); }
-    // banner plane
+    // little biplane puffing a dotted smoke trail
     if (plane.wait <= 0) { const bob = Math.sin(plane.ph * 1.6) * 6, px = plane.x, py = plane.y + bob;
-      g.save(); g.font = '800 20px "Segoe UI", sans-serif'; const tw = g.measureText(plane.text).width + 30, bx = px - 70 - tw;
-      g.strokeStyle = 'rgba(60,60,80,.7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px - 30, py + 4); g.lineTo(bx + tw, py + 2); g.stroke();
-      g.fillStyle = '#fff8ea'; g.beginPath(); g.moveTo(bx, py - 15); for (let x = 0; x <= tw; x += 12) g.lineTo(bx + x, py - 15 + Math.sin(t * 6 - x * 0.05) * 3); for (let x = tw; x >= 0; x -= 12) g.lineTo(bx + x, py + 17 + Math.sin(t * 6 - x * 0.05) * 3); g.closePath(); g.fill(); g.strokeStyle = '#e63946'; g.lineWidth = 2; g.stroke();
-      g.fillStyle = '#e63946'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(plane.text, bx + tw / 2, py + 2 + Math.sin(t * 6 - tw * 0.025) * 3);
+      g.save();
+      for (let k = 1; k <= 12; k++) { const sx = px - 40 - k * 26, sy = plane.y + Math.sin((plane.ph - k * 0.27) * 1.6) * 6 + 2, a = 0.55 * (1 - k / 13); g.fillStyle = `rgba(255,255,255,${a})`; U.circle(g, sx, sy, 5 + k * 0.9); g.fill(); }
       g.translate(px, py); g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(0, 0, 36, 9, 0, 0, TAU); g.fill(); g.fillStyle = '#e63946'; g.fillRect(-8, -20, 22, 5); g.fillRect(-8, 12, 22, 5); g.fillStyle = '#c9302c'; g.beginPath(); g.moveTo(-34, -2); g.lineTo(-44, -16); g.lineTo(-30, -6); g.fill(); g.strokeStyle = '#7a5a3a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-4, -15); g.lineTo(-4, 12); g.moveTo(10, -15); g.lineTo(10, 12); g.stroke(); g.fillStyle = '#7ec8ff'; U.circle(g, 8, -6, 5); g.fill(); g.fillStyle = '#6b4a2b'; U.circle(g, 2, -8, 4); g.fill();
       g.fillStyle = 'rgba(80,80,90,.6)'; g.fillRect(36, -14 * Math.abs(Math.sin(t * 40)), 3, 28 * Math.abs(Math.sin(t * 40)) + 1); g.restore(); }
     // paper planes
@@ -181,6 +236,6 @@ Modes.sky = function (E) {
     if (m.power > 0.05) { g.strokeStyle = `rgba(255,255,255,${0.5 * m.power})`; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(m.x, m.y, 8 + k * 7, t * 3 + k * 2, t * 3 + k * 2 + 3.2); g.stroke(); } }
   }
 
-  function click(x, y) { const pts = []; let px = x + U.rand(-60, 60), py = -10; pts.push([px, py]); while (py < y - 20) { py += U.rand(25, 55); px += (x - px) * 0.25 + U.rand(-26, 26); pts.push([px, py]); } pts.push([x, y]); bolt = { pts, x, y, t: 0 }; flash = 1; E.say(x, y, U.pick(['Raigo!', 'Enel was here', 'sorry, thunder', '100 million volts']), 2.2); }
-  return { update, draw, click, resize() { init(); terrain.tick(); } };
+  function click(x, y) { const pts = []; let px = x + U.rand(-60, 60), py = -10; pts.push([px, py]); while (py < y - 20) { py += U.rand(25, 55); px += (x - px) * 0.25 + U.rand(-26, 26); pts.push([px, py]); } pts.push([x, y]); bolt = { pts, x, y, t: 0 }; flash = 1; E.say(x, y, U.pick(['KA-BOOM', 'sorry, thunder', 'static cling!', 'who ordered lightning?']), 2.2); }
+  return { dbg: () => ({ feats, tops }), update, draw, click, resize() { init(); terrain.tick(); } };
 };
