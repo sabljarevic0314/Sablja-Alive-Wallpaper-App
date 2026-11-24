@@ -44,7 +44,7 @@
     // radial glow drawn from a cached sprite (no per-frame gradient creation)
     glow(g, x, y, r, color, a = 1) {
       let s = glowCache[color];
-      if (!s) { s = glowCache[color] = U.cache(96, 96, (c) => { const gr = c.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, color.replace('A', 1)); gr.addColorStop(1, color.replace('A', 0)); c.fillStyle = gr; c.fillRect(0, 0, 96, 96); }); }
+      if (!s) { s = glowCache[color] = U.shared(() => U.cache(96, 96, (c) => { const gr = c.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, color.replace('A', 1)); gr.addColorStop(1, color.replace('A', 0)); c.fillStyle = gr; c.fillRect(0, 0, 96, 96); })); }
       const pa = g.globalAlpha; g.globalAlpha = pa * a; g.drawImage(s, x - r, y - r, r * 2, r * 2); g.globalAlpha = pa;
     },
     // cached full-screen vignette sprite
@@ -135,6 +135,7 @@
     const api = {
       get canvas() { return cv && cv.width > 0 && cv.height > 0 ? cv : null; }, version: 0,
       tick() {
+        if (E.w < 2 || E.h < 2) return false;
         const icons = E.icons.filter((i) => i.grow > 0.02);
         const k = E.w + 'x' + E.h + '|' + icons.map((i) => Math.round(i.cx / 2) + ',' + Math.round(i.cy / 2) + ',' + Math.round(U.clamp(i.grow, 0, 1) * 10)).join(';');
         if (k === key || (cv && E.time - last < 0.12)) return false;
@@ -161,6 +162,54 @@
   };
   // draw something once into a small canvas, get back a sprite (centre = size/2)
   U.sprite = function (size, fn) { return U.cache(size, size, (g, w, h) => { g.translate(w / 2, h / 2); fn(g); }); };
+  // ------------------------------------------------------------------ side-view landforms (Winter-style)
+  // One landform per icon cluster: it rises from below the screen bottom, wraps around the icons and tops out
+  // just above them. U.landforms returns clusters (+ k = grow 0..1) sorted top-first; U.massif gives the outline.
+  U.landforms = function (icons, gap = 135) {
+    return U.clusters(icons.filter((i) => i.grow > 0.05), gap).map((c) => ({ ...c, k: U.outCubic(U.clamp(Math.max(...c.icons.map((i) => i.grow)), 0, 1)) })).sort((a, b) => a.y0 - b.y0);
+  };
+  // o: padX (side room around icons), lift (summit height above the icons), spread (flank width), rough (jitter),
+  //    shape: 'peak' | 'plateau' | 'dome' | 'spire'
+  U.massif = function (E, p, o = {}) {
+    const H = E.h + 12, r = U.rng(p.seed + (o.seed || 0)), rough = o.rough == null ? 1 : o.rough, padX = o.padX == null ? 58 : o.padX;
+    const L = p.x0 - padX, R = p.x1 + padX, mid = (L + R) / 2, sh = p.y0 - 12, top = sh - 22 - (o.lift == null ? 70 : o.lift) * p.k, spread = (H - sh) * (o.spread == null ? 0.42 : o.spread);
+    const pts = [[L - spread, H]], j = (a) => (r() - 0.5) * a * rough;
+    for (let i = 1; i <= 5; i++) { const f = i / 6, e = o.shape === 'dome' ? Math.sin(f * Math.PI / 2) : f; pts.push([U.lerp(L - spread, L, e) + j(30), U.lerp(H, sh, f) + j(24)]); }
+    pts.push([L, sh]);
+    if (o.shape === 'plateau') { pts.push([L + (mid - L) * 0.25 + j(10), top + 8 + j(8)]); pts.push([mid + j(30), top + j(6)]); pts.push([R - (R - mid) * 0.25 + j(10), top + 8 + j(8)]); }
+    else if (o.shape === 'dome') { for (let i = 1; i < 8; i++) { const f = i / 8; pts.push([U.lerp(L, R, f), sh - (sh - top) * Math.sin(f * Math.PI) + j(5)]); } }
+    else if (o.shape === 'spire') { pts.push([U.lerp(L, mid, 0.55) + j(14), U.lerp(sh, top, 0.45) + j(12)]); pts.push([mid - 8 + j(10), top + 14]); pts.push([mid + j(16), top - 40 * p.k]); pts.push([mid + 10 + j(10), top + 18]); pts.push([U.lerp(mid, R, 0.45) + j(14), U.lerp(top, sh, 0.5) + j(12)]); }
+    else { pts.push([U.lerp(L, mid, 0.5), U.lerp(sh, top, 0.6) + j(10)]); pts.push([mid + j(30), top]); pts.push([U.lerp(mid, R, 0.5), U.lerp(top, sh, 0.4) + j(10)]); }
+    pts.push([R, sh]);
+    for (let i = 1; i <= 5; i++) { const f = i / 6, e = o.shape === 'dome' ? 1 - Math.cos(f * Math.PI / 2) : f; pts.push([U.lerp(R, R + spread, e) + j(30), U.lerp(sh, H, f) + j(24)]); }
+    pts.push([R + spread, H]);
+    return pts;
+  };
+  U.poly = function (g, pts, close = true) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (close) g.closePath(); };
+  U.summit = (pts) => pts.reduce((a, b) => (b[1] < a[1] ? b : a));
+  // y of an outline's upper edge at x, or null when x is outside it
+  U.ridgeY = function (pts, x) { let best = null; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { const y = U.lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); if (best == null || y < best) best = y; } } return best; };
+  // far mountain-range silhouette path (fill it yourself)
+  U.range = function (g, W, baseY, amp, seed, step = 90, bottom = 0) { const q = U.rng(seed), B = bottom || baseY + amp * 4; g.beginPath(); g.moveTo(0, B); let x = 0; g.lineTo(0, baseY - q() * amp); while (x < W) { x += step * 0.5 + q() * step; g.lineTo(x, baseY - q() * amp); } g.lineTo(W, B); g.closePath(); };
+  // ------------------------------------------------------------------ canvas ownership
+  // Every canvas created while a mode is running belongs to that mode. Chromium only frees a canvas's GPU texture
+  // when the JS garbage collector gets round to the canvas object, which can take many minutes in a quiet wallpaper,
+  // so switching worlds used to pile up 15-45 MB of dead textures per monitor per world. On a mode switch the engine
+  // calls U.releaseOwned(), which zero-sizes them all and frees that memory at once. Caches shared across modes
+  // (glow sprites) are created inside U.shared() so they are never released.
+  let owned = [], sharing = 0;
+  const createEl = document.createElement.bind(document);
+  document.createElement = function (tag, opts) {
+    const el = createEl(tag, opts);
+    if (!sharing && U.tracking && typeof tag === 'string' && tag.toLowerCase() === 'canvas') {
+      owned.push(new WeakRef(el));
+      if (owned.length > 400) owned = owned.filter((w) => w.deref());
+    }
+    return el;
+  };
+  U.tracking = false;
+  U.shared = function (fn) { sharing++; try { return fn(); } finally { sharing--; } };
+  U.releaseOwned = function () { for (const w of owned) { const c = w.deref(); if (c) { c.width = 0; c.height = 0; } } owned = []; };
   window.U = U;
   window.Modes = {};
 })();

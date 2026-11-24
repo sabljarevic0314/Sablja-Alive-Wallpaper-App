@@ -6,7 +6,9 @@
 // crab, a manta, a turtle, a shark and a whale shark gliding far in the background.
 Modes.aquarium = function (E) {
   const TAU = U.TAU;
-  let reef = [], snow = [], octo = null, eel = null, squid = null, whale = null, hermit = null, ink = [];
+  let reef = [], snow = [], octo = null, eel = null, squid = null, whale = null, hermit = null, ink = [], caves = [], bigShark = null, bigT = 45, farSub = null;
+  // rare visitors: a colossal kraken / sea serpent deep in the background, and a scuba diver up front
+  let monster = null, monsterT = U.rand(70, 130), monsterKind = Math.random() < 0.5 ? 'kraken' : 'serpent', diver = null, diverT = U.rand(35, 70);
   let bg = null, rays = null, vig = null, caustic = null, bgKey = '', fish = [], jelly = [], food = [], bubbles = [], rings = [], crabs = [], extras = [], bubT = 0, quipCool = 6, tapT = 0;
   const floorY = (x) => E.h - 74 + Math.sin(x * 0.006) * 12 + Math.sin(x * 0.017 + 1) * 5;
 
@@ -124,7 +126,15 @@ Modes.aquarium = function (E) {
       for (const [off, col, amp] of [[0.55, 'rgba(14,70,140,.7)', 38], [0.35, 'rgba(32,100,160,.75)', 26]]) { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, H - 130 + Math.sin(x * 0.004 + off * 9) * amp + off * 20); g.lineTo(W, H); g.fill(); }
       const fg = g.createLinearGradient(0, H - 100, 0, H); fg.addColorStop(0, '#f6e7b8'); fg.addColorStop(1, '#cfae6a'); g.fillStyle = fg; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 10) g.lineTo(x, floorY(x)); g.lineTo(W, H); g.fill();
       g.strokeStyle = 'rgba(160,120,50,.28)'; g.lineWidth = 2; for (let y = 14; y < 90; y += 14) { g.beginPath(); for (let x = 0; x <= W; x += 14) { const yy = floorY(x) + y + Math.sin(x * 0.03 + y) * 3; x ? g.lineTo(x, yy) : g.moveTo(x, yy); } g.stroke(); }
-      reef = []; const rr = U.rng(21), n = Math.max(5, Math.round(W / 240)); for (let i = 0; i < n; i++) { const x = (i + 0.2 + rr() * 0.6) * W / n, k = i % 3 === 0 ? (i % 2 ? 3 : 0) : (rr() * 6) | 0; reef.push({ x, k }); g.drawImage(coral(k), x - 75, floorY(x) - 106); }
+      reef = []; const rr = U.rng(21), n = Math.max(5, Math.round(W / 240)); for (let i = 0; i < n; i++) { const x = (i + 0.2 + rr() * 0.6) * W / n, k = i % 3 === 0 ? (i % 2 ? 3 : 0) : (rr() * 6) | 0; reef.push({ x, k }); }
+      // rock piles with dark caves (small fish hide in them when something big shows up)
+      caves = []; const nc = Math.max(2, Math.round(W / 650)); for (let i = 0; i < nc; i++) { let x = (i + 0.5) * W / nc + (rr() - 0.5) * 120; for (const rf of reef) if (Math.abs(rf.x - x) < 90) x = rf.x + (x < rf.x ? -95 : 95); const fy = floorY(x), R = 46 + rr() * 22;
+        g.fillStyle = 'rgba(0,20,60,.35)'; U.ellipse(g, x + 8, fy + 4, R * 1.5, 14); g.fill();
+        for (const [dx, dy, rad, c] of [[-R * 0.7, -R * 0.35, R * 0.62, '#4e5672'], [R * 0.75, -R * 0.3, R * 0.58, '#565e7c'], [0, -R * 0.85, R * 0.7, '#5e6788'], [-R * 0.25, -R * 1.25, R * 0.45, '#68729a'], [R * 0.4, -R * 1.1, R * 0.4, '#626c92']]) { g.fillStyle = c; U.blob(g, x + dx, fy + dy, rad, (rr() * 1e6) | 0, 0.18, 14); g.fill(); g.fillStyle = 'rgba(200,230,255,.12)'; U.blob(g, x + dx - rad * 0.2, fy + dy - rad * 0.35, rad * 0.5, (rr() * 1e6) | 0, 0.2, 10); g.fill(); }
+        const oy = fy - R * 0.45; g.fillStyle = '#081530'; U.blob(g, x, oy, R * 0.42, (rr() * 1e6) | 0, 0.12, 14); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; U.ellipse(g, x, oy + R * 0.1, R * 0.38, R * 0.2); g.fill();
+        for (let k = 0; k < 14; k++) { const a = -Math.PI * rr(), d = R * (0.6 + rr() * 0.6); g.fillStyle = U.pick(['#3fae6a', '#7ac85a', '#c84a7a', '#e8a040']); U.circle(g, x + Math.cos(a) * d * 1.2, fy - R * 0.5 + Math.sin(a) * d, 2 + rr() * 3); g.fill(); }
+        caves.push({ x, y: oy, r: R * 0.42 }); }
+      for (const rf of reef) g.drawImage(coral(rf.k), rf.x - 75, floorY(rf.x) - 106);
     });
     rays = U.cache(W, H, (g) => { for (let i = 0; i < 7; i++) { const x = (i + 0.3) * W / 6, w = 50 + (i % 3) * 30; const gr = g.createLinearGradient(x, 0, x - 140, H); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + w, 0); g.lineTo(x + w - 200, H); g.lineTo(x - 140, H); g.fill(); } });
     vig = U.vignette(W, H, 0.45, 0.45, '0,15,70');
@@ -148,7 +158,8 @@ Modes.aquarium = function (E) {
     const den = reef.length ? (reef[reef.length - 1].x + 90) % W : W * 0.7;
     eel = { x: den, out: 0, target: 0.6, t: 0, jaw: 0 };
     squid = { x: -100, y: H * 0.4, vx: 0, vy: 0, a: 0, pulse: 0, wait: 15 };
-    whale = { x: -700, y: H * 0.42, wait: 20 };
+    whale = { x: -700, y: H * 0.42, wait: 20, type: 'shark' };
+    farSub = { x: -200, y: H * 0.3, dir: 1, wait: 35 };
     hermit = { x: W * 0.55, dir: 1, hide: 0, ph: 0, wait: 0 };
   }
   const whaleSpr = U.cache(640, 240, (g) => { g.translate(320, 120);
@@ -162,6 +173,15 @@ Modes.aquarium = function (E) {
   // ------------------------------------------------------------ icons -> glass air bubbles
   // One bubble per (round) icon group. Fish avoid them, nose at them, and they shed little bubbles.
   let domes = [], domeT = 0;
+  const humpSpr = U.cache(720, 280, (g) => { g.translate(360, 140);
+    g.fillStyle = '#2a3a52'; g.beginPath(); g.moveTo(290, -4); g.bezierCurveTo(280, -50, 150, -66, -20, -50); g.bezierCurveTo(-140, -38, -230, -16, -280, -4); g.lineTo(-340, -46); g.quadraticCurveTo(-320, -6, -300, 0); g.quadraticCurveTo(-320, 6, -340, 46); g.lineTo(-280, 6); g.bezierCurveTo(-200, 34, -60, 58, 80, 50); g.bezierCurveTo(200, 42, 290, 26, 290, -4); g.fill();
+    g.fillStyle = '#c8d4e0'; g.beginPath(); g.moveTo(270, 14); g.bezierCurveTo(200, 40, 80, 52, -60, 42); g.bezierCurveTo(60, 30, 190, 22, 270, 14); g.fill();
+    g.strokeStyle = 'rgba(40,55,75,.6)'; g.lineWidth = 2; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(250 - k * 8, 16 + k * 3); g.quadraticCurveTo(120, 34 + k * 2, -20, 40 + k * 0.5); g.stroke(); }
+    g.fillStyle = '#b8c6d4'; g.beginPath(); g.moveTo(120, 30); g.quadraticCurveTo(60, 110, -40, 130); g.quadraticCurveTo(40, 90, 80, 30); g.fill();
+    g.fillStyle = '#2a3a52'; g.beginPath(); g.moveTo(-60, -48); g.lineTo(-90, -66); g.lineTo(-100, -44); g.fill();
+    g.fillStyle = '#4a5a72'; for (const [x, y] of [[260, -20], [240, -30], [270, -10], [220, -38]]) { U.circle(g, x, y, 4); g.fill(); }
+    g.fillStyle = '#0a1420'; U.circle(g, 220, 4, 4); g.fill(); });
+
   function drawDome(g, d, t) {
     const k = U.outBack(U.clamp(d.grow, 0, 1)); if (k < 0.03) return;
     const R = d.R * k, w1 = Math.sin(t * 1.3 + d.seed) * 0.025, w2 = Math.cos(t * 1.7 + d.seed * 0.3) * 0.025 + d.poke;
@@ -233,7 +253,12 @@ Modes.aquarium = function (E) {
     const q = squid; if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) { q.x = Math.random() < 0.5 ? -80 : W + 80; q.y = U.rand(H * 0.2, H * 0.6); q.dir = q.x < 0 ? 1 : -1; } }
     else { q.pulse -= dt; if (q.pulse < 0) { q.pulse = U.rand(1.2, 2.2); q.vx += q.dir * 150; q.vy += U.rand(-40, 40); } q.vx *= 1 - dt * 1.4; q.vy *= 1 - dt * 1.4; q.x += q.vx * dt; q.y += q.vy * dt; if (q.x < -150 || q.x > W + 150) q.wait = U.rand(20, 45); }
     // whale shark far away
-    if (whale.wait > 0) whale.wait -= dt; else { whale.x += 16 * dt; if (whale.x > W + 700) { whale.x = -700; whale.wait = U.rand(50, 110); whale.y = U.rand(H * 0.25, H * 0.55); } }
+    if (whale.wait > 0) whale.wait -= dt; else { whale.x += 16 * dt; if (whale.x > W + 700) { whale.x = -700; whale.wait = U.rand(45, 90); whale.y = U.rand(H * 0.25, H * 0.55); whale.type = whale.type === 'shark' ? 'hump' : 'shark'; } else if (whale.type === 'hump' && quipCool < 0 && whale.x > W * 0.4 && whale.x < W * 0.45) { E.say(whale.x, whale.y - 60, U.pick(['~ whale song ~', 'hmmmmmMMMMMooooo', 'just passing through']), 3); quipCool = 8; } }
+    // far-off research submarine
+    if (farSub.wait > 0) farSub.wait -= dt; else { farSub.x += farSub.dir * 14 * dt; if (farSub.x > W + 220 || farSub.x < -220) { farSub.dir = Math.random() < 0.5 ? 1 : -1; farSub.x = farSub.dir > 0 ? -200 : W + 200; farSub.y = U.rand(H * 0.18, H * 0.5); farSub.wait = U.rand(60, 120); } }
+    // a big shark cruises right past the glass now and then - small fish bolt for the caves
+    bigT -= dt; if (!bigShark && bigT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; bigShark = { x: dir > 0 ? -300 : W + 300, y: U.rand(H * 0.3, H * 0.6), dir, ph: 0, said: false }; }
+    if (bigShark) { const b = bigShark; b.x += b.dir * 75 * dt; b.ph += dt * 2; b.y += Math.sin(b.ph * 0.3) * 10 * dt; if (!b.said && b.x > W * 0.15 && b.x < W * 0.85 && quipCool < 0) { b.said = true; const f = fish.find((q) => !q.hidden && q.kind === 'yellow') || fish[0]; E.say(f.x, f.y, U.pick(['SHARK!!', 'everybody HIDE', 'to the caves!', 'act natural...']), 2.4); quipCool = 5; } if (b.x < -360 || b.x > W + 360) { bigShark = null; bigT = U.rand(50, 100); } }
     // hermit crab
     const h = hermit; h.ph += dt; const near = m.power > 0.3 && U.dist(m.x, m.y, h.x, floorY(h.x) - 14) < 90; h.hide += ((near ? 1 : 0) - h.hide) * Math.min(1, dt * 6);
     if (h.hide < 0.3) { h.wait -= dt; if (h.wait < 0) { h.x += h.dir * 9 * dt; if (Math.random() < dt * 0.2) { h.wait = U.rand(1, 4); if (Math.random() < 0.4) h.dir *= -1; } } if (h.x < 40) h.dir = 1; if (h.x > W - 40) h.dir = -1; }
@@ -283,6 +308,7 @@ Modes.aquarium = function (E) {
     }
   }
 
+  const HIDERS = { tetra: 1, yellow: 1, blue: 1, gold: 1, betta: 1, angel: 1 };
   function update(dt) {
     if (bgKey !== E.w + 'x' + E.h) init();
     const m = E.mouse, t = E.time, W = E.w, H = E.h; quipCool -= dt;
@@ -296,10 +322,14 @@ Modes.aquarium = function (E) {
       if (n) { ax += (cx / n - f.x) * 0.015 + (nx / n - f.vx) * 0.05; ay += (cy / n - f.y) * 0.012 + (ny / n - f.vy) * 0.04; }
       ax += sx * 90; ay += sy * 60;
       for (const d of domes) { const dx = f.x - d.cx, dy = f.y - d.cy, dd = Math.hypot(dx, dy) || 1, edge = d.R * d.grow + 18; if (dd < edge + 30) { const push = (edge + 30 - dd) * 4; ax += (dx / dd) * push; ay += (dy / dd) * push; if (dd < edge + 12 && Math.random() < dt * 0.3) { d.pv += 0.6; if (quipCool < 0 && Math.random() < 0.3) { E.say(f.x, f.y, U.pick(['*boop*', 'is this a snow globe?', 'hello? anyone in there?', 'tiny glass ocean']), 2); quipCool = 7; } } } }
+      // hide in the rock caves when a big shark (or your finger) gets too close
+      if (caves.length && HIDERS[f.kind]) { const threat = (bigShark && U.dist(f.x, f.y, bigShark.x, bigShark.y) < 420) || (monster && Math.abs(monster.x - f.x) < 520) || (m.power > 0.2 && U.dist(f.x, f.y, m.x, m.y) < 90); if (threat) f.hideT = 4 + Math.random() * 3; f.hideT = Math.max(0, (f.hideT || 0) - dt);
+        if (f.hideT > 0) { if (!f.cave) { let bc = null, bd = 1e9; for (const c of caves) { const d = U.dist(f.x, f.y, c.x, c.y); if (d < bd) { bd = d; bc = c; } } f.cave = bc; } const c = f.cave, d = U.dist(f.x, f.y, c.x, c.y); ax += (c.x - f.x) * 3; ay += (c.y - f.y) * 3; if (d < c.r * 0.8) { f.vx *= 0.8; f.vy *= 0.8; } f.hidden = Math.min(1, (f.hidden || 0) + (d < c.r * 0.9 ? dt * 3 : 0)); f.flee = 2.6; }
+        else { f.cave = null; f.hidden = Math.max(0, (f.hidden || 0) - dt * 2); f.flee = 1; } }
       if (f.kind === 'clown' && reef.length) { let home = null, hd = 1e9; for (const r of reef) if (r.k % 3 === 0) { const d = Math.abs(r.x - f.x); if (d < hd) { hd = d; home = r; } } if (home) { const hy = floorY(home.x) - 70; ax += (home.x - f.x) * 0.25; ay += (hy - f.y) * 0.25; } }
       const mg = 70; if (f.x < mg) ax += 120; if (f.x > W - mg) ax -= 120; if (f.y < 50) ay += 160; const fl = floorY(f.x) - 40; if (f.y > fl) ay -= (f.y - fl) * 3;
       ax += Math.cos(t * 0.3 + f.ph * 7) * 8; ay += Math.sin(t * 0.4 + f.ph * 5) * 5; ay *= 0.75;
-      let boost = 1, nearest = null, nd = 300; for (const fd of food) { const d = U.dist(f.x, f.y, fd.x, fd.y); if (d < nd) { nd = d; nearest = fd; } }
+      let boost = f.flee || 1, nearest = null, nd = 300; for (const fd of food) { const d = U.dist(f.x, f.y, fd.x, fd.y); if (d < nd) { nd = d; nearest = fd; } }
       if (nearest && f.kind !== 'puffer') { ax += (nearest.x - f.x) * 0.9; ay += (nearest.y - f.y) * 0.9; boost = 1.7; if (nd < 14) { nearest.eaten = true; f.ate = 1; if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y, 'nom', 1.2); quipCool = 3; } } }
       let md = 9999; if (m.power > 0.2) { md = U.dist(f.x, f.y, m.x, m.y); if (md < 190) { const k = (1 - md / 190) * m.power; ax += ((f.x - m.x) / md) * k * 1100; ay += ((f.y - m.y) / md) * k * 900; boost = 1 + k * 1.6; } }
       if (f.kind === 'puffer') { f.inflate += ((md < 170 ? 1.9 : 1) - f.inflate) * Math.min(1, dt * 5); if (md < 120 && quipCool < 0 && Math.random() < dt * 2) { E.say(f.x, f.y, U.pick(['PERSONAL SPACE!!', 'I\'m not fat, I\'m fluffy', 'nope nope nope']), 2.5); quipCool = 7; } }
@@ -319,22 +349,112 @@ Modes.aquarium = function (E) {
     for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.y -= (40 + b.r * 8) * dt; b.x += Math.sin(t * 3 + b.ph) * 10 * dt; if (b.y < 18) { rings.push({ x: b.x, y: 18, r: 2, m: 12, a: 0.5 }); bubbles.splice(i, 1); } }
     for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.r += dt * r.m * 1.3; if (r.r > r.m) rings.splice(i, 1); }
     tapT -= dt; if (m.power > 0.4 && Math.hypot(m.vx, m.vy) > 60 && tapT < 0) { rings.push({ x: m.x, y: m.y, r: 2, m: 50, a: 0.4 }); tapT = 0.3; }
+    updVisitors(dt, W, H);
+  }
+  function updVisitors(dt, W, H) {
+    // the deep one: slow, huge, far behind everything (every ~2.5-5 min, kraken and serpent take turns)
+    monsterT -= dt;
+    if (!monster && monsterT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; monster = { kind: monsterKind, dir, x: dir > 0 ? -900 : W + 900, y: U.rand(H * 0.3, H * 0.5), ph: 0, said: false }; monsterKind = monsterKind === 'kraken' ? 'serpent' : 'kraken'; }
+    if (monster) {
+      const mo = monster; mo.x += mo.dir * (mo.kind === 'serpent' ? 48 : 34) * dt; mo.ph += dt; mo.y += Math.sin(mo.ph * 0.25) * 8 * dt;
+      if (!mo.said && mo.x > W * 0.3 && mo.x < W * 0.7 && quipCool < 0) { mo.said = true; const f = fish.find((q) => !q.hidden && q.kind !== 'shark') || fish[0]; if (f) E.say(f.x, f.y, U.pick(['what... is THAT', 'nobody move', 'did the water just get colder?', 'I want my mommy', 'it\'s looking at me']), 3); quipCool = 8; }
+      if (mo.x < -1100 || mo.x > W + 1100) { monster = null; monsterT = U.rand(150, 300); }
+    }
+    // a scuba diver swims across now and then (about every 2 min)
+    diverT -= dt;
+    if (!diver && diverT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; diver = { dir, x: dir > 0 ? -120 : W + 120, y: U.rand(H * 0.2, H * 0.55), ph: 0, bub: 0, said: false, wave: 0 }; }
+    if (diver) {
+      const d = diver; d.ph += dt; d.x += d.dir * 38 * dt; d.y += Math.sin(d.ph * 0.6) * 12 * dt;
+      // stay clear of the icon bubbles
+      for (const dm of domes) { const dx = d.x - dm.cx, dy = d.y - dm.cy, dd = Math.hypot(dx, dy) || 1, lim = dm.R + 50; if (dd < lim) d.y += (dy >= 0 ? 1 : -1) * Math.min(80, (lim - dd)) * dt * 2.5; }
+      d.y = U.clamp(d.y, 60, floorY(d.x) - 90);
+      d.bub -= dt; if (d.bub < 0) { d.bub = U.rand(0.8, 1.6); for (let k = 0; k < 3; k++) bubbles.push({ x: d.x + d.dir * 22 + U.rand(-3, 3), y: d.y - 12 - k * 6, r: U.rand(2, 4.5), ph: Math.random() * 6 }); }
+      if (!d.said && d.x > W * 0.35 && d.x < W * 0.65 && quipCool < 0) { d.said = true; d.wave = 2.5; E.say(d.x, d.y - 20, U.pick(['*blub* hello fish', '*thumbs up*', 'nice tank you got here', 'is that a desktop icon?', 'air: 40%. vibes: 100%']), 3); quipCool = 7; }
+      if (d.wave > 0) d.wave -= dt;
+      if (d.x < -160 || d.x > W + 160) { diver = null; diverT = U.rand(90, 150); }
+    }
+  }
+  function drawMonster(g, t) {
+    const mo = monster; if (!mo) return;
+    const S = mo.kind === 'kraken' ? 1.4 : 1.1; g.save(); g.translate(mo.x, mo.y); g.scale(mo.dir * S, S); g.globalAlpha = 0.55;
+    const body = '#0a2238', body2 = '#0d2b46';
+    if (mo.kind === 'kraken') {
+      // mantle goes first, arms trail behind (-x)
+      g.fillStyle = body; g.beginPath(); g.moveTo(230, 0); g.quadraticCurveTo(200, -70, 40, -64); g.quadraticCurveTo(-60, -58, -90, -20); g.lineTo(-90, 20); g.quadraticCurveTo(-60, 58, 40, 64); g.quadraticCurveTo(200, 70, 230, 0); g.fill();
+      g.beginPath(); g.moveTo(170, -30); g.lineTo(260, -90); g.lineTo(220, 0); g.lineTo(260, 90); g.lineTo(170, 30); g.fill(); // fins
+      g.fillStyle = body2; for (let k = 0; k < 7; k++) { U.circle(g, 140 - k * 30, -30 + (k % 3) * 22, 8 + (k % 2) * 4); g.fill(); }
+      g.lineCap = 'round';
+      for (let i = 0; i < 10; i++) {
+        const long = i >= 8, len = long ? 620 : 300 + (i % 4) * 40, y0 = -34 + (i % 8) * 10, segs = 18;
+        let px = -90, py = y0;
+        for (let s = 1; s <= segs; s++) {
+          const f = s / segs, x = -90 - f * len, y = y0 * (1 + f * 1.8) + Math.sin(t * 1.3 + i * 0.9 - f * 5) * 26 * f;
+          g.strokeStyle = body; g.lineWidth = (long ? 9 : 16) * (1 - f * 0.85) + 1; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y;
+        }
+        if (long) { g.fillStyle = body; U.ellipse(g, px, py, 22, 11); g.fill(); }
+      }
+      // a single glowing eye
+      g.globalAlpha = 0.9; g.globalCompositeOperation = 'lighter'; U.glow(g, -60, -18, 34, 'rgba(255,190,70,A)', 0.55); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#ffcf6a'; U.circle(g, -60, -18, 11); g.fill(); g.fillStyle = '#1a0c00'; U.ellipse(g, -60, -18, 2.5, 9); g.fill();
+    } else {
+      // sea serpent: a long ridged body that ripples behind a horned head
+      const L = 1100, pts = [];
+      for (let s = 0; s <= L; s += 16) pts.push([-s, Math.sin(t * 1.4 - s * 0.009) * 46 * Math.min(1, s / 200)]);
+      for (let i = pts.length - 1; i >= 0; i--) { const f = i / (pts.length - 1), r = 44 * (1 - f * 0.86) + 4; g.fillStyle = i % 2 ? body : body2; U.circle(g, pts[i][0], pts[i][1], r); g.fill(); }
+      g.fillStyle = body; for (let i = 3; i < pts.length - 4; i += 4) { const f = i / (pts.length - 1), r = 44 * (1 - f * 0.86) + 4, [x, y] = pts[i]; g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.8); g.lineTo(x, y - r * 1.9); g.lineTo(x + r * 0.6, y - r * 0.8); g.fill(); }
+      g.beginPath(); g.moveTo(-10, -30); g.quadraticCurveTo(90, -46, 150, -6); g.lineTo(120, 6); g.quadraticCurveTo(80, 30, -10, 34); g.fill(); // head
+      g.beginPath(); g.moveTo(20, -36); g.lineTo(-40, -96); g.lineTo(0, -30); g.fill(); g.beginPath(); g.moveTo(50, -38); g.lineTo(10, -88); g.lineTo(36, -34); g.fill(); // horns
+      g.globalAlpha = 0.9; g.globalCompositeOperation = 'lighter'; U.glow(g, 82, -18, 26, 'rgba(120,255,220,A)', 0.6); g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#9fffe0'; U.ellipse(g, 82, -18, 8, 4); g.fill();
+    }
+    g.restore();
+  }
+  function drawDiver(g, t) {
+    const d = diver; if (!d) return;
+    const kick = Math.sin(d.ph * 5);
+    g.save(); g.translate(d.x, d.y); g.scale(d.dir * 1.4, 1.4); g.rotate(Math.sin(d.ph * 0.8) * 0.05);
+    // torch beam
+    g.save(); g.globalCompositeOperation = 'lighter'; const lg = g.createLinearGradient(30, 0, 220, 0); lg.addColorStop(0, 'rgba(255,250,210,.32)'); lg.addColorStop(1, 'rgba(255,250,210,0)'); g.fillStyle = lg; g.beginPath(); g.moveTo(30, 4); g.lineTo(220, -40); g.lineTo(220, 50); g.closePath(); g.fill(); g.restore();
+    g.lineCap = 'round';
+    // legs + fins
+    for (const [sy, k] of [[-3, kick], [5, -kick]]) { g.strokeStyle = '#1d2a3a'; g.lineWidth = 7; g.beginPath(); g.moveTo(-14, sy); g.lineTo(-34, sy + k * 5); g.stroke(); g.fillStyle = '#f2c94c'; g.beginPath(); g.moveTo(-34, sy + k * 5 - 4); g.lineTo(-58, sy + k * 9 - 8); g.lineTo(-56, sy + k * 9 + 6); g.lineTo(-34, sy + k * 5 + 4); g.fill(); }
+    // body (wetsuit), tank, arm with torch
+    g.fillStyle = '#22334a'; g.beginPath(); g.roundRect(-16, -9, 36, 18, 9); g.fill();
+    g.fillStyle = '#e8743b'; g.beginPath(); g.roundRect(-12, -17, 28, 9, 4); g.fill(); g.fillStyle = '#9aa5b1'; g.fillRect(14, -16, 4, 7);
+    g.fillStyle = '#3d8bd9'; g.fillRect(-6, -9, 4, 18);
+    const wave = d.wave > 0 ? Math.sin(t * 10) * 0.6 - 0.9 : 0.2;
+    g.strokeStyle = '#22334a'; g.lineWidth = 6; g.beginPath(); g.moveTo(14, 2); g.lineTo(14 + Math.cos(wave) * 18, 2 + Math.sin(wave) * 18); g.stroke();
+    if (d.wave <= 0) { g.fillStyle = '#555'; g.fillRect(28, 4, 10, 5); g.fillStyle = '#fff6c0'; U.circle(g, 38, 6.5, 2.4); g.fill(); }
+    // head, mask, regulator hose
+    g.fillStyle = '#22334a'; U.circle(g, 26, -6, 8); g.fill();
+    g.fillStyle = '#8fd8ff'; g.beginPath(); g.roundRect(26, -11, 9, 7, 3); g.fill(); g.strokeStyle = '#111'; g.lineWidth = 1.5; g.stroke();
+    g.strokeStyle = '#111'; g.lineWidth = 2; g.beginPath(); g.moveTo(31, 0); g.quadraticCurveTo(22, 10, 10, -12); g.stroke();
+    g.restore();
   }
 
   function draw(g) {
     const t = E.time, W = E.w, H = E.h;
     g.drawImage(bg, 0, 0, W, H);
-    if (whale.wait <= 0) { g.save(); g.globalAlpha = 0.28; g.translate(whale.x, whale.y + Math.sin(t * 0.3) * 10); g.rotate(Math.sin(t * 0.4) * 0.02); g.drawImage(whaleSpr, -320, -120); g.restore(); }
+    if (whale.wait <= 0) { g.save(); g.globalAlpha = whale.type === 'hump' ? 0.36 : 0.28; g.translate(whale.x, whale.y + Math.sin(t * 0.3) * 10); g.rotate(Math.sin(t * 0.4) * 0.02); if (whale.type === 'hump') g.drawImage(humpSpr, -360, -140); else g.drawImage(whaleSpr, -320, -120); g.restore(); }
+    if (farSub.wait <= 0) { const s = farSub; g.save(); g.translate(s.x, s.y + Math.sin(t * 0.4) * 4); g.scale(s.dir, 1); g.globalAlpha = 0.5;
+      g.save(); g.globalCompositeOperation = 'lighter'; const lg = g.createLinearGradient(50, 0, 260, 0); lg.addColorStop(0, 'rgba(255,250,200,.35)'); lg.addColorStop(1, 'rgba(255,250,200,0)'); g.fillStyle = lg; g.beginPath(); g.moveTo(50, 2); g.lineTo(260, -40); g.lineTo(260, 50); g.closePath(); g.fill(); g.restore();
+      g.fillStyle = '#c8a83a'; g.beginPath(); g.ellipse(0, 0, 56, 16, 0, 0, TAU); g.fill(); g.fillRect(-14, -26, 30, 14); g.fillRect(2, -36, 3, 12); g.fillStyle = '#9a8028'; g.beginPath(); g.moveTo(-54, 0); g.lineTo(-70, -14); g.lineTo(-70, 14); g.fill();
+      g.fillStyle = '#fff6c0'; for (const x of [-26, -8, 10, 28]) { U.circle(g, x, -2, 3.4); g.fill(); } g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1; const pr = (t * 10) % TAU; g.beginPath(); g.moveTo(-72, -6 * Math.cos(pr)); g.lineTo(-72, 6 * Math.cos(pr)); g.stroke(); g.restore(); }
+    drawMonster(g, t);
     g.fillStyle = 'rgba(230,250,255,.35)'; for (const p of snow) g.fillRect(p.x, p.y, p.s, p.s);
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.1 + 0.03 * Math.sin(t * 0.5); g.translate(Math.sin(t * 0.15) * 40, 0); g.drawImage(rays, -40, 0, W + 80, H); g.restore();
     g.save(); g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, floorY(x) + 6); g.lineTo(W, H); g.clip(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.22;
     const ox = (t * 18) % 300; for (let x = -300 + ox; x < W; x += 300) g.drawImage(caustic, x, H - 130); g.restore();
-    for (const s of fish) if (s.z < 0.7 || s.kind === 'shark') drawFish(g, s);
+    for (const s of fish) if ((s.z < 0.7 || s.kind === 'shark') && !(s.hidden > 0.8)) drawFish(g, s);
     for (const e of extras) if (e.wait <= 0) drawManta(g, e);
     drawCritters(g, t);
     for (const c of crabs) { const y = floorY(c.x) - 5; g.save(); g.translate(c.x, y); if (c.k === 'star') { g.fillStyle = '#ff7f50'; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 5 : 13, a = k * TAU / 10 - 1.57; g.lineTo(Math.cos(a) * r, Math.sin(a) * r - 6); } g.closePath(); g.fill(); } else { g.strokeStyle = '#d9482b'; g.lineWidth = 2; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(-9, -4); g.lineTo(-15 - k * 2, 2 + Math.sin(c.ph + k) * 3); g.moveTo(9, -4); g.lineTo(15 + k * 2, 2 - Math.sin(c.ph + k) * 3); g.stroke(); } g.fillStyle = '#ef5a2a'; U.ellipse(g, 0, -8, 12, 8); g.fill(); U.circle(g, -13, -16 + Math.sin(c.ph * 0.5) * 2, 4); g.fill(); U.circle(g, 13, -16 - Math.sin(c.ph * 0.5) * 2, 4); g.fill(); g.fillStyle = '#fff'; U.circle(g, -4, -14, 2); g.fill(); U.circle(g, 4, -14, 2); g.fill(); } g.restore(); }
     for (const j of jelly) drawJelly(g, j);
-    for (const s of fish) if (s.z >= 0.7 && s.kind !== 'shark') drawFish(g, s);
+    if (bigShark) { const b = bigShark; g.save(); g.translate(b.x, b.y); g.scale(b.dir * 2.1, 2.1); g.rotate(Math.sin(b.ph) * 0.03); g.drawImage(shark, -110, -110); g.restore(); }
+    // eyes peeking out of the caves
+    for (const f of fish) if (f.hidden > 0.8 && f.cave) { const c = f.cave; if (Math.sin(t * 2 + f.ph * 3) > 0.95) continue; const ex = c.x + Math.sin(f.ph * 11) * c.r * 0.5, ey = c.y + Math.cos(f.ph * 7) * c.r * 0.25; g.fillStyle = '#fff'; U.circle(g, ex - 2.5, ey, 1.8); g.fill(); U.circle(g, ex + 2.5, ey, 1.8); g.fill(); g.fillStyle = '#000'; U.circle(g, ex - 2.2, ey + 0.4, 0.9); g.fill(); U.circle(g, ex + 2.8, ey + 0.4, 0.9); g.fill(); }
+    for (const s of fish) if (s.z >= 0.7 && s.kind !== 'shark' && !(s.hidden > 0.8)) drawFish(g, s);
+    drawDiver(g, t);
     for (const d of domes) drawDome(g, d, t);
     for (const f of food) { g.fillStyle = f.c; U.ellipse(g, f.x, f.y, 3, 2, f.t); g.fill(); }
     for (const b of bubbles) { g.strokeStyle = 'rgba(255,255,255,.75)'; g.fillStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 1.2; U.circle(g, b.x, b.y, b.r); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.8)'; U.circle(g, b.x - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25); g.fill(); }
@@ -346,5 +466,5 @@ Modes.aquarium = function (E) {
   }
 
   function click(x, y) { for (const d of domes) if (Math.hypot(x - d.cx, y - d.cy) < d.R) { d.pv += 2.5; E.say(x, y, U.pick(['boing', 'please don\'t tap the glass', 'wobble wobble']), 1.6); return; } if (octo && U.dist(x, y, octo.x, floorY(octo.x) - 30 - octo.swim) < 90) scare(); rings.push({ x, y, r: 2, m: 80, a: 0.6 }); for (let i = 0; i < 12; i++) food.push({ x: x + U.rand(-30, 30), y: Math.max(24, y + U.rand(-30, 30)), t: 0, ph: Math.random() * 6, c: U.pick(['#ffb703', '#fb8500', '#ffd166', '#e76f51']) }); E.say(x, y, U.pick(['dinner is served', 'food drop!', 'tap tap tap']), 1.8); }
-  return { update, draw, click, resize: init };
+  return { dbg: () => ({ monster, diver, summon(kind) { if (kind === 'diver') diverT = 0; else { monsterKind = kind || monsterKind; monsterT = 0; } } }), update, draw, click, resize: init };
 };

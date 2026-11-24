@@ -1,10 +1,13 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, globalShortcut, powerMonitor, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const MODES = require('./modes-meta');
+const KOFI_URL = 'https://ko-fi.com/sabljarevic';
+const openKofi = () => shell.openExternal(KOFI_URL).catch(() => { /* no browser */ });
 
 const selftest = (process.argv.find((a) => a.startsWith('--selftest=')) || '').split('=')[1];
+const startMode = (process.argv.find((a) => a.startsWith('--mode=')) || '').split('=')[1]; // test launcher can jump straight to a world
 const devWindowed = process.argv.includes('--windowed'); // don't attach, just show a normal window
 
 // Keep Chromium lean: no network helpers, no native occlusion tracking (we do our own pausing).
@@ -52,12 +55,18 @@ function effective() {
 }
 
 // ------------------------------------------------------------------ pause state
-let covered = false, locked = false, asleep = false, paused = false;
+// Each monitor pauses on its own (a maximised app on screen 1 shouldn't keep screen 1 rendering just because
+// screen 2 is visible). `paused` = every monitor paused -> polling slows down too.
+let locked = false, asleep = false, paused = false;
 function recomputePause() {
-  const p = covered || locked || asleep;
-  if (p === paused) return;
-  paused = p; sendAll('paused', paused);
-  if (!paused) forceIcons = true;
+  let all = wallpapers.size > 0, woke = false;
+  for (const e of wallpapers.values()) {
+    const p = !!(e.covered || locked || asleep);
+    if (p !== e.paused) { e.paused = p; if (!p) woke = true; if (!e.win.isDestroyed()) e.win.webContents.send('paused', p); }
+    if (!p) all = false;
+  }
+  paused = all;
+  if (woke) forceIcons = true;
 }
 
 // ------------------------------------------------------------------ wallpaper windows
@@ -77,7 +86,7 @@ function createWallpaper(display) {
     hasShadow: false, backgroundColor: '#000000', thickFrame: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, backgroundThrottling: false, spellcheck: false, webgl: false }
   });
-  const entry = { win, display, phys: physicalBounds(display) };
+  const entry = { win, display, phys: physicalBounds(display), covered: false, paused: false };
   wallpapers.set(display.id, entry);
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { display: String(display.id), ...(selftest || process.argv.includes('--perf') ? { perf: '1' } : {}) } });
   win.once('ready-to-show', () => {
@@ -163,9 +172,11 @@ function pollInput() {
 }
 
 function pollCovered() {
-  let allCovered = wallpapers.size > 0;
-  if (nat) for (const e of wallpapers.values()) if (!nat.desktopCovered(e.phys)) allCovered = false;
-  covered = nat ? allCovered : false;
+  if (nat && !devWindowed) {
+    const list = [...wallpapers.values()];
+    const cov = nat.coveredMonitors(list.map((e) => e.phys));
+    list.forEach((e, i) => { e.covered = cov[i]; });
+  }
   recomputePause();
   setTimeout(pollCovered, paused ? 1500 : 1000);
 }
@@ -193,6 +204,8 @@ function updateSettings(patch) {
 // ------------------------------------------------------------------ tray + settings window (created on demand)
 let tray = null; let settingsWin = null;
 function trayIcon() {
+  const img = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'tray.png')); // the Sablja app icon
+  if (!img.isEmpty()) return img.resize({ width: 32, height: 32, quality: 'best' });
   const s = 32, buf = Buffer.alloc(s * s * 4);
   for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
     const d = Math.hypot(x - 15.5, y - 15.5), o = (y * s + x) * 4;
@@ -204,7 +217,7 @@ function trayIcon() {
   return nativeImage.createFromBitmap(buf, { width: s, height: s });
 }
 function buildTray() {
-  if (!tray) { tray = new Tray(trayIcon()); tray.setToolTip('Sablja Alive Wallpaper'); tray.on('double-click', openSettings); }
+  if (!tray) { tray = new Tray(trayIcon()); tray.setToolTip('Sablja Alive Wallpaper'); tray.on('click', openSettings); tray.on('double-click', openSettings); }
   tray.setContextMenu(Menu.buildFromTemplate([
     ...MODES.map((m) => ({ label: `${m.emoji}  ${m.name}`, type: 'radio', checked: settings.mode === m.id, click: () => setMode(m.id) })),
     { type: 'separator' },
@@ -214,16 +227,19 @@ function buildTray() {
     { label: 'Mouse interaction', type: 'checkbox', checked: settings.mouse, click: (i) => updateSettings({ mouse: i.checked }) },
     { label: 'Settings…', click: openSettings },
     { type: 'separator' },
+    { label: '☕  Support on Ko-fi', click: openKofi },
+    { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]));
 }
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
-    width: 760, height: 700, title: 'Sablja Alive Wallpaper', backgroundColor: '#0e1a2b', autoHideMenuBar: true,
+    width: 760, height: 700, title: 'Sablja Alive Wallpaper', icon: path.join(__dirname, '..', 'assets', 'icon.png'), backgroundColor: '#0e1a2b', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true }
   });
   settingsWin.setMenu(null);
+  settingsWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); // links never open inside the app
   settingsWin.loadFile(path.join(__dirname, 'renderer', 'settings.html'));
   settingsWin.on('closed', () => { settingsWin = null; }); // destroyed on close -> frees its renderer process
 }
@@ -231,6 +247,7 @@ function openSettings() {
 ipcMain.handle('get-init', (e) => ({ settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(), modes: MODES }));
 ipcMain.on('set-mode', (_e, id) => setMode(id));
 ipcMain.on('update-settings', (_e, patch) => updateSettings(patch));
+ipcMain.on('open-kofi', openKofi); // fixed URL only: the page can't make the app open arbitrary links
 ipcMain.on('renderer-error', (_e, msg) => log('renderer error:', msg));
 
 // ------------------------------------------------------------------ boot
@@ -242,8 +259,9 @@ function logMetrics(tag) {
 
 app.whenReady().then(() => {
   loadSettings();
+  if (startMode && MODES.some((m) => m.id === startMode)) settings.mode = startMode; // session-only override (no save)
   try { onBattery = powerMonitor.isOnBatteryPower(); } catch { /* desktop */ }
-  log('start', 'electron', process.versions.electron, 'selftest', selftest || 'off');
+  log('start', 'electron', process.versions.electron, 'mode', settings.mode, 'selftest', selftest || 'off');
   rebuildWallpapers();
   buildTray();
   applyRotation();

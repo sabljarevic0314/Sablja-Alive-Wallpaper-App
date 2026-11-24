@@ -80,7 +80,10 @@
       sg.drawImage(canvas, 0, 0);
       E.transition = 1;
       if (E.mode.dispose) E.mode.dispose();
+      E.mode = null;
+      U.releaseOwned(); // free the old world's cached canvases (GPU textures) right away
     }
+    U.tracking = true;
     E.modeId = id;
     E.bubbles.length = 0;
     for (const ic of iconMap.values()) ic.s = ic.md[id] || (ic.md[id] = {});
@@ -91,7 +94,7 @@
     const sc = U.clamp(E.settings.scale || 0.75, 0.4, 1); // never above 1 backing pixel per CSS px
     U.bgScale = Math.max(0.5, sc); // big cached backdrops/terrain follow the render scale (saves GPU memory)
     if (window.innerWidth < 64 || window.innerHeight < 64) return; // hidden / minimised: keep last good size
-    E.w = window.innerWidth; E.h = window.innerHeight;
+    E.w = window.innerWidth; E.h = window.innerHeight; E.safeBottom = Math.max(0, Math.round(screen.height - screen.availTop - screen.availHeight)); // taskbar height: keep ground-level props above it
     canvas.width = Math.round(E.w * sc); canvas.height = Math.round(E.h * sc);
     canvas.style.width = E.w + 'px'; canvas.style.height = E.h + 'px';
     g.setTransform(sc, 0, 0, sc, 0, 0);
@@ -142,8 +145,12 @@
   E.wake = function () { if (looping || E.paused) return; looping = true; prevRaf = 0; acc = 0; last = performance.now(); requestAnimationFrame(loop); };
   function step(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    frame(dt);
+  }
+  function frame(dt) {
     E.dt = dt; E.time += dt;
     updateMouse(dt); updateIcons(dt);
+    if (E.w < 64 || E.h < 64) { resize(); if (E.w < 64 || E.h < 64) return; } // no real size yet (hidden / display change): wait
     if (E.mode) {
       g.save();
       try { E.mode.update(dt); E.mode.draw(g); } catch (err) { console.error(err); if (window.wp) wp.reportError(String(err.stack || err)); }
@@ -154,6 +161,7 @@
       E.transition = Math.max(0, E.transition - dt / 0.9);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = U.smooth(E.transition); g.drawImage(snap, 0, 0, canvas.width, canvas.height); g.restore();
+      if (E.transition <= 0) { snap.width = 0; snap.height = 0; } // crossfade done: drop the full-screen snapshot
     }
   }
 
@@ -178,5 +186,8 @@
     }
     E.wake();
   };
-  E.setIcons = setIcons; E.setInput = setInput; E.applySettings = applySettings; E.setMode = setMode;
+  E.setIcons = setIcons; E.setInput = setInput; E.applySettings = applySettings; E.setMode = setMode; E.updateIcons = updateIcons;
+  // test hooks (tools/tester): advance one frame by hand, read/reset perf counters, wipe icons instantly
+  E.frame = (dt) => { const t0 = performance.now(); frame(dt); return performance.now() - t0; };
+  E.perf = perf; E.resize = resize; E.resetIcons = () => { iconMap.clear(); E.icons = []; };
 })();
