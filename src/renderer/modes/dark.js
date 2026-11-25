@@ -60,7 +60,7 @@ Modes.dark = function (E) {
       const P = prints; P.stepT -= dt;
       const tx = m.power > 0.3 ? m.x - Math.cos(Math.atan2(m.vy || 1, m.vx || 0)) * 60 : P.x, ty = m.power > 0.3 ? m.y - Math.sin(Math.atan2(m.vy || 1, m.vx || 0)) * 60 : P.y;
       const d = Math.hypot(tx - P.x, ty - P.y);
-      if (!P.done && P.stepT < 0) { P.stepT = 0.55; if (d > 50) { const a = Math.atan2(ty - P.y, tx - P.x); P.x += Math.cos(a) * 34; P.y += Math.sin(a) * 34; P.side *= -1; P.steps.push({ x: P.x + Math.cos(a + Math.PI / 2) * 7 * P.side, y: P.y + Math.sin(a + Math.PI / 2) * 7 * P.side, a, t: 0 }); } else if (P.steps.length > 4) { P.done = 1; if (quipCool < 0) { E.say(m.x, m.y - 40, U.pick(['...don\'t look behind you', 'it stopped.', 'right behind you']), 3); quipCool = 8; } } }
+      if (!P.done && P.stepT < 0) { P.stepT = 0.55; if (d > 50) { const a = Math.atan2(ty - P.y, tx - P.x); P.x += Math.cos(a) * 34; P.y += Math.sin(a) * 34; P.side *= -1; P.steps.push({ x: P.x + Math.cos(a + Math.PI / 2) * 7 * P.side, y: P.y + Math.sin(a + Math.PI / 2) * 7 * P.side, a, t: 0 }); } else if (P.steps.length > 4) { P.done = 1; if (quipCool < 0) { E.say(m.x, m.y - 40, U.pick(['...the footsteps stopped.', 'it was right behind you. now it is not.', 'do not turn around. too late.']), 3); quipCool = 8; } } }
       for (const s of P.steps) s.t += dt; if (P.steps.length > 40) P.steps.shift();
       if (P.done) { P.done += dt; if (P.done > 9) prints = null; }
     }
@@ -170,7 +170,7 @@ Modes.dark = function (E) {
         const tx = m.power > 0.3 ? m.x : (iconL[0] ? iconL[0].x : E.w / 2), ty = m.power > 0.3 ? m.y : (iconL[0] ? iconL[0].y : E.h / 2), d = Math.hypot(tx - w.x, ty - w.y);
         w.a = U.turn(w.a, Math.atan2(ty - w.y, tx - w.x) + Math.sin(w.t * 2.2) * 0.6, 2.2 * dt); w.x += Math.cos(w.a) * 85 * dt; w.y += Math.sin(w.a) * 85 * dt;
         if (!w.trail.length || Math.hypot(w.x - w.trail[w.trail.length - 1].x, w.y - w.trail[w.trail.length - 1].y) > 9) w.trail.push({ x: w.x, y: w.y, t: 0, s: U.rand(0.8, 1.2) });
-        if (d < 60 || w.t > 14) { w.state = 'burst'; w.bt = 0; if (quipCool < 0) { E.say(w.x, w.y - 70, U.pick(['*CRUNCH*', 'something is under the floor', 'RUN']), 2); quipCool = 5; } }
+        if (d < 60 || w.t > 14) { w.state = 'burst'; w.bt = 0; if (quipCool < 0) { E.say(w.x, w.y - 70, U.pick(['something is under the floor. it is hungry.', 'that was not the house settling', 'the floor is breathing']), 2); quipCool = 5; } }
       } else { w.bt += dt; if (w.bt > 3.4) { worm = null; wormT = U.rand(50, 95); } }
       if (worm) for (const p of w.trail) p.t += dt; if (worm && w.trail.length > 90) w.trail.shift();
     }
@@ -287,7 +287,7 @@ Modes.dark = function (E) {
     if (camp) {
       const c = camp; c.lowT -= dt;
       if (c.lowT < 0 && c.low <= 0) { c.low = U.rand(9, 14); c.lowT = U.rand(60, 110); c.said = false; }
-      if (c.low > 0) { c.low -= dt; if (c.low <= 0 && quipCool < 0) { E.say(c.x, c.y - 30, U.pick(['*fwoomp*', 'who relit the fire?', 'the fire is back. the guest is not.']), 2.6); quipCool = 8; } }
+      if (c.low > 0) { c.low -= dt; if (c.low <= 0 && quipCool < 0) { E.say(c.x, c.y - 30, U.pick(['who relit the fire?', 'the fire is back. the camper is not.', 'warm. inviting. definitely a trap.']), 2.6); quipCool = 8; } }
       c.fire += ((c.low > 0 ? 0.18 : 1) - c.fire) * Math.min(1, dt * (c.low > 0 ? 0.8 : 2.5));
       // somebody sits down at the dying fire. Get close with the flashlight and they are gone.
       if (c.low > 0 && !c.said && m.power > 0.3 && Math.hypot(m.x - c.x, m.y - c.y) < 200) { c.said = true; c.low = Math.min(c.low, 0.6); whispers.push({ x: c.x, y: c.y - 70, t: 0, text: U.pick(['you found my camp', 'sit with me', 'it was warm here once']) }); }
@@ -402,7 +402,7 @@ Modes.dark = function (E) {
     // ghost girl: drifts toward the cursor, fades out in light
     const gh = ghost; gh.ph += dt; gh.t -= dt;
     if (!gh.active && gh.t < 0) { gh.active = true; const p = rndDark(); gh.x = p.x; gh.y = p.y; gh.fade = 0; gh.life = 0; }
-    if (gh.active) { gh.life += dt; const light = lightAt(L, gh.x, gh.y); gh.fade += ((light > 0.08 ? 0 : 1) - gh.fade) * Math.min(1, dt * 3); const tx = m.power > 0.3 ? m.x : E.w / 2, ty = m.power > 0.3 ? m.y : E.h / 2, d = Math.hypot(tx - gh.x, ty - gh.y) || 1; if (d > 140) { gh.x += (tx - gh.x) / d * 20 * dt; gh.y += (ty - gh.y) / d * 20 * dt; } else if (quipCool < 0 && Math.random() < dt) { E.say(gh.x, gh.y - 40, U.pick(['...play with me', 'don\'t turn around', 'why did you close the tab?']), 3); quipCool = 8; } if (gh.life > 28) { gh.active = false; gh.t = U.rand(25, 55); } }
+    if (gh.active) { gh.life += dt; const light = lightAt(L, gh.x, gh.y); gh.fade += ((light > 0.08 ? 0 : 1) - gh.fade) * Math.min(1, dt * 3); const tx = m.power > 0.3 ? m.x : E.w / 2, ty = m.power > 0.3 ? m.y : E.h / 2, d = Math.hypot(tx - gh.x, ty - gh.y) || 1; if (d > 140) { gh.x += (tx - gh.x) / d * 20 * dt; gh.y += (ty - gh.y) / d * 20 * dt; } else if (quipCool < 0 && Math.random() < dt) { E.say(gh.x, gh.y - 40, U.pick(['...will you play with me?', 'why did you close the tab?', 'I live in your recycle bin now']), 3); quipCool = 8; } if (gh.life > 28) { gh.active = false; gh.t = U.rand(25, 55); } }
     // tentacles reach in; retract from light
     for (const te of tent) { const tip = tentTip(te); const lit = lightAt(L, tip.x, tip.y); te.reach += ((lit > 0.12 ? 0.3 : 1) - te.reach) * Math.min(1, dt * (lit > 0.12 ? 2.2 : 0.25)); }
     // whispers / watcher / grin
@@ -505,6 +505,6 @@ Modes.dark = function (E) {
       g.fillStyle = `rgba(235,240,255,${flash * 0.28})`; g.fillRect(0, 0, E.w, E.h); }
   }
 
-  function click(x, y) { flash = 1; caught = lurk.filter((c) => U.dist(c.x, c.y, x, y) < 900).slice(0, 4).map((c) => ({ x: c.x, y: c.y + 120, s: U.rand(0.8, 1.3) * (c.big ? 1.5 : 1), arm: Math.random() })); E.say(x, y, U.pick(['*click*', 'did you see that?', '...how many were there?', 'delete that photo']), 1.6); for (const c of lurk) if (U.dist(c.x, c.y, x, y) < 700) { c.fade = 0; c.hide = U.rand(2, 5); } for (const sp of spiders) { sp.sp = 260; sp.a = Math.atan2(sp.y - y, sp.x - x); } }
+  function click(x, y) { flash = 1; caught = lurk.filter((c) => U.dist(c.x, c.y, x, y) < 900).slice(0, 4).map((c) => ({ x: c.x, y: c.y + 120, s: U.rand(0.8, 1.3) * (c.big ? 1.5 : 1), arm: Math.random() })); E.say(x, y, U.pick(['...how many were there?', 'delete that photo. please.', 'did the flash make them angrier?']), 1.6); for (const c of lurk) if (U.dist(c.x, c.y, x, y) < 700) { c.fade = 0; c.hide = U.rand(2, 5); } for (const sp of spiders) { sp.sp = 260; sp.a = Math.atan2(sp.y - y, sp.x - x); } }
   return { dbg: () => ({ trees, camp, storm, summon(k) { if (k === 'storm') stormT = 0; if (k === 'guest' && camp) { camp.lowT = 0; } } }), update, draw, click, resize() { init(); treeKey = ''; canopyKey = ''; } };
 };

@@ -297,15 +297,17 @@ Modes.islands = function (E) {
     const r = U.rng(c.seed), puffs = [];
     for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * 60 * c.s; puffs.push([c.x + Math.cos(a) * d * 1.7, c.y + Math.sin(a) * d * 0.6, (24 + r() * 24) * c.s]); }
     const layer = (dx, dy, k, ox, oy, style) => { g.fillStyle = style; g.beginPath(); for (const [x, y, rr] of puffs) { const cx = x + dx + rr * ox, cy = y + dy + rr * oy; g.moveTo(cx + rr * k, cy); g.arc(cx, cy, rr * k, 0, TAU); } g.fill(); };
-    if (shadow) { layer(70, 95, 1, 0, 0, 'rgba(0,40,90,.09)'); return; }
+    const pa = g.globalAlpha; g.globalAlpha = pa * (c.a == null ? 1 : c.a);
+    if (shadow) { layer(70, 95, 1, 0, 0, 'rgba(0,40,90,.09)'); g.globalAlpha = pa; return; }
     layer(0, 0, 1, 0.12, 0.18, 'rgba(196,214,232,.8)');
     layer(0, 0, 0.9, 0, 0, 'rgba(255,255,255,.85)');
     layer(0, 0, 0.5, -0.2, -0.25, 'rgba(255,255,255,.7)');
+    g.globalAlpha = pa;
   }
 
   // ------------------------------------------------------------ update
-  const sharkQuips = ['is that a duck?', 'it\'s a duck. I\'m 90% sure', 'I\'m not scared of a duck', 'duck. duck. SHARK.', 'why does it follow us?'];
-  const turtleQuips = ['slow and steady...', 'no rush', 'I saw dinosaurs. You are not one.', 'wow so fast'];
+  const sharkQuips = ['is that a duck? why is it following us?', 'I am not scared of a duck. I am cautious.', 'duck. duck. SHARK.', 'it squeaks. I do not trust things that squeak.'];
+  const turtleQuips = ['I saw dinosaurs. you are not one.', 'no rush. I am 140.', 'slow and steady loses races but wins at living'];
   function update(dt) {
     if (bgKey !== E.w + 'x' + E.h) init();
     terrain.tick();
@@ -315,7 +317,7 @@ Modes.islands = function (E) {
       if (d < 50 || b.t > 25) { [b.tx, b.ty] = seaPoint(); b.t = 0; }
       b.trail.push({ x: b.x - Math.cos(b.a) * 14, y: b.y - Math.sin(b.a) * 14, age: 0 }); for (const p of b.trail) p.age += dt; while (b.trail.length && b.trail[0].age > 3) b.trail.shift();
       if (b.type === 'pirate') { const navy = boats.find((o) => o.type === 'navy'); b.fire -= dt;
-        if (navy && b.fire < 0 && U.dist(b.x, b.y, navy.x, navy.y) < 380) { b.fire = 9 + Math.random() * 6; balls.push({ x0: b.x, y0: b.y, x1: navy.x + U.rand(-45, 45), y1: navy.y + U.rand(-45, 45), t: 0 }); E.say(b.x, b.y, 'FIRE!', 1.8); setTimeout(() => E.say(navy.x, navy.y, 'Missed me!', 2), 1000); } else if (b.fire < -1) b.fire = 3; }
+        if (navy && b.fire < 0 && U.dist(b.x, b.y, navy.x, navy.y) < 380) { b.fire = 9 + Math.random() * 6; balls.push({ x0: b.x, y0: b.y, x1: navy.x + U.rand(-45, 45), y1: navy.y + U.rand(-45, 45), t: 0 }); E.say(b.x, b.y, U.pick(['fire! aim for the boring ship!', 'cannons away! loot later!']), 1.8); setTimeout(() => E.say(navy.x, navy.y, U.pick(['missed! pirates cannot aim.', 'that was a warning shot, right? RIGHT?']), 2), 1000); } else if (b.fire < -1) b.fire = 3; }
     }
     for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt / 0.9; if (b.t >= 1) { ripple(b.x1, b.y1, 60, 0.8); ripple(b.x1, b.y1, 36, 0.8); balls.splice(i, 1); } }
     idleT = Math.hypot(m.vx, m.vy) < 6 && m.power > 0.6 ? idleT + dt : 0; quipCool -= dt;
@@ -329,7 +331,9 @@ Modes.islands = function (E) {
     if (idleT > 6 && quipCool < 0) { const s = U.pick(sharks); E.say(s.x, s.y, U.pick(sharkQuips), 3.5); quipCool = 14; idleT = 0; }
     for (const tt of turtles) { if (m.power > 0.5 && U.dist(tt.x, tt.y, m.x, m.y) < 220) { tt.tx = m.x; tt.ty = m.y; } else if (U.dist(tt.x, tt.y, tt.tx, tt.ty) < 40) [tt.tx, tt.ty] = seaPoint(); steer(tt, tt.tx, tt.ty, 16, 0.7, 16, dt); if (Math.random() < dt * 0.015 && quipCool < 0) { E.say(tt.x, tt.y, U.pick(turtleQuips), 3.5); quipCool = 10; } }
     for (const gl of gulls) gl.a += gl.sp * dt;
-    for (const f of feats) if (f.k === 'seal') { f.bark -= dt; if (f.barking > 0) f.barking -= dt; if (f.bark < 0) { f.bark = U.rand(14, 40); f.barking = 1.2; if (quipCool < 0 && Math.random() < 0.5) { E.say(f.x, f.y - 10, U.pick(['ARF!', 'arf arf', 'sunbathing, go away', 'got any fish?']), 2); quipCool = 7; } } }
+    for (const f of feats) if (f.k === 'seal') { f.bark -= dt; if (f.barking > 0) f.barking -= dt; if (f.bark < 0) { f.bark = U.rand(14, 40); f.barking = 1.2; if (quipCool < 0 && Math.random() < 0.5) { E.say(f.x, f.y - 10, U.pick(['sunbathing. do not block the light.', 'got any fish? I accept tips.', 'I am a seal of approval']), 2); quipCool = 7; } } }
+    // clouds thin out to a veil while they pass over an icon (the icon must stay readable)
+    for (const c of clouds) { const hw = 150 * c.s, hh = 84 * c.s, over = E.icons.some((ic) => ic.grow > 0.2 && Math.abs(ic.cx - c.x) < hw + 42 && ic.cy + 68 > c.y - hh && ic.cy - 34 < c.y + hh); c.a = U.clamp((c.a == null ? 1 : c.a) + ((over ? 0.28 : 1) - (c.a == null ? 1 : c.a)) * Math.min(1, dt * 3), 0, 1); }
     for (let i = clouds.length - 1; i >= 0; i--) { const c = clouds[i]; c.x += c.v * dt; if (c.x > E.w + 260) { if (c.temp) clouds.splice(i, 1); else c.x = -200; } }
     // now and then a bank of clouds rolls over
     frontT -= dt; if (frontT < 0) { frontT = U.rand(35, 70); const n = 4 + ((Math.random() * 5) | 0), y0 = Math.random() * E.h; for (let i = 0; i < n; i++) clouds.push({ x: -260 - Math.random() * 500, y: U.clamp(y0 + (Math.random() - 0.5) * E.h * 0.7, 0, E.h), s: 0.8 + Math.random() * 0.9, v: 10 + Math.random() * 6, seed: (Math.random() * 1e6) | 0, temp: true }); }
@@ -341,7 +345,7 @@ Modes.islands = function (E) {
     // a whale cruises through, surfacing to blow
     whaleT -= dt; if (!whale && whaleT < 0) { const side = Math.random() < 0.5; whale = { x: side ? -160 : E.w + 160, y: U.rand(E.h * 0.2, E.h * 0.8), a: side ? 0 : Math.PI, tx: side ? E.w + 200 : -200, ty: U.rand(E.h * 0.2, E.h * 0.8), surf: 0, cyc: 0, blown: false, tail: 0 }; }
     if (whale) { const w = whale; steer(w, w.tx, w.ty, 22, 0.35, 60, dt); w.cyc += dt; w.tail += dt * 1.6; const phase = (w.cyc % 16) / 16; w.surf = U.clamp(Math.sin(phase * Math.PI) * 2.2 - 0.6, 0, 1);
-      if (w.surf > 0.9 && !w.blown) { w.blown = true; const bx = w.x + Math.cos(w.a) * 30, by = w.y + Math.sin(w.a) * 30; ripple(bx, by, 50, 0.6); for (let k = 0; k < 26; k++) spray.push({ x: bx, y: by, vx: U.rand(-40, 40), vy: U.rand(-130, -40), t: 0 }); if (quipCool < 0) { E.say(bx, by - 10, U.pick(['PFFFHHHH', 'big breath...', 'excuse me, whale coming through', 'I am a large boi']), 2.4); quipCool = 8; } }
+      if (w.surf > 0.9 && !w.blown) { w.blown = true; const bx = w.x + Math.cos(w.a) * 30, by = w.y + Math.sin(w.a) * 30; ripple(bx, by, 50, 0.6); for (let k = 0; k < 26; k++) spray.push({ x: bx, y: by, vx: U.rand(-40, 40), vy: U.rand(-130, -40), t: 0 }); if (quipCool < 0) { E.say(bx, by - 10, U.pick(['excuse me, whale coming through', 'big breath... no, bigger...', 'I am mostly feelings and krill']), 2.4); quipCool = 8; } }
       if (w.surf < 0.1) w.blown = false; if (w.x < -260 || w.x > E.w + 260) { whale = null; whaleT = U.rand(60, 110); } }
     separate(dt);
     rippleT -= dt; if (m.power > 0.4 && Math.hypot(m.vx, m.vy) > 40 && rippleT < 0) { ripple(m.x, m.y, 36, 0.4); rippleT = 0.25; }
@@ -353,14 +357,14 @@ Modes.islands = function (E) {
     if (dolT < 0) { dolT = U.rand(12, 24); const run = seaRun(150, 40);
       if (run) { const [x, y, a] = run; for (let i = 0; i < 3; i++) { const x0 = x + Math.cos(a + 1.57) * i * 36, y0 = y + Math.sin(a + 1.57) * i * 36; let ok = true; for (let s = 0; s <= 6; s++) if (onLand(x0 + Math.cos(a) * 25 * s, y0 + Math.sin(a) * 25 * s, 30)) ok = false; if (ok) dolphins.push({ x0, y0, a, dist: 150, t: -i * 0.28, dur: 1.15, splashed: 0 }); } } }
     for (let i = dolphins.length - 1; i >= 0; i--) { const d = dolphins[i]; d.t += dt;
-      if (d.t > 0 && !d.splashed) { d.splashed = 1; ripple(d.x0, d.y0, 40, 0.7); for (let k = 0; k < 8; k++) spray.push({ x: d.x0, y: d.y0, vx: U.rand(-50, 50), vy: U.rand(-80, -20), t: 0 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(d.x0, d.y0, U.pick(['eeeee!', 'so long, and thanks for all the fish', 'wheee']), 2); quipCool = 6; } }
+      if (d.t > 0 && !d.splashed) { d.splashed = 1; ripple(d.x0, d.y0, 40, 0.7); for (let k = 0; k < 8; k++) spray.push({ x: d.x0, y: d.y0, vx: U.rand(-50, 50), vy: U.rand(-80, -20), t: 0 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(d.x0, d.y0, U.pick(['so long, and thanks for all the fish', 'backflip! ten out of ten', 'humans: cute, but cannot jump']), 2); quipCool = 6; } }
       if (d.t >= d.dur) { const ex = d.x0 + Math.cos(d.a) * d.dist, ey = d.y0 + Math.sin(d.a) * d.dist; ripple(ex, ey, 46, 0.7); for (let k = 0; k < 8; k++) spray.push({ x: ex, y: ey, vx: U.rand(-50, 50), vy: U.rand(-80, -20), t: 0 }); dolphins.splice(i, 1); } }
     for (let i = spray.length - 1; i >= 0; i--) { const p = spray[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 220 * dt; if (p.t > 0.6) spray.splice(i, 1); }
     // submarine
     subT -= dt;
     if (!sub && subT < 0) { const side = Math.random() < 0.5; sub = { x: side ? -50 : E.w + 50, y: U.rand(80, E.h - 80), a: side ? 0 : Math.PI, state: 'under', t: 0, tx: side ? E.w + 80 : -80, ty: U.rand(80, E.h - 80), life: 0 }; }
     if (sub) { const s = sub; s.t += dt; s.life += dt; steer(s, s.tx, s.ty, s.state === 'surf' ? 24 : 34, 0.8, 34, dt); s.x = U.clamp(s.x, -90, E.w + 90);
-      if (s.state === 'under' && s.t > 7) { s.state = 'peri'; s.t = 0; } else if (s.state === 'peri' && s.t > 4) { s.state = 'surf'; s.t = 0; ripple(s.x, s.y, 70, 0.7); E.say(s.x, s.y, U.pick(['Ping.', 'yellow submarine!', 'we all live in a...', 'periscope up, desktop clear']), 3); }
+      if (s.state === 'under' && s.t > 7) { s.state = 'peri'; s.t = 0; } else if (s.state === 'peri' && s.t > 4) { s.state = 'surf'; s.t = 0; ripple(s.x, s.y, 70, 0.7); E.say(s.x, s.y, U.pick(['periscope up. desktop clear.', 'one ping only', 'we come in peace. and in yellow.']), 3); }
       else if (s.state === 'surf' && s.t > 8) { s.state = 'under'; s.t = 0; ripple(s.x, s.y, 70, 0.7); }
       if (s.life > 12 && (s.x < -60 || s.x > E.w + 60)) { sub = null; subT = U.rand(50, 90); }
       if (sub && sub.life > 70) { sub = null; subT = U.rand(50, 90); } }
@@ -416,6 +420,6 @@ Modes.islands = function (E) {
     for (const c of clouds) drawCloud(g, c, false);
   }
 
-  function click(x, y) { ripple(x, y, 70, 0.7); ripple(x, y, 45, 0.7); for (const s of sharks) s.food = { x, y, t: 3 }; E.say(x, y, U.pick(['free food?!', 'splash!', 'cannonball!', 'did someone say snacks']), 2.2); }
+  function click(x, y) { ripple(x, y, 70, 0.7); ripple(x, y, 45, 0.7); for (const s of sharks) s.food = { x, y, t: 3 }; E.say(x, y, U.pick(['did someone say snacks?', 'free food! (it is a rubber duck)', 'that splash was 9.5 at least']), 2.2); }
   return { dbg: () => ({ obst, boats, sharks, turtles, dolphins, whale, sub, feats }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

@@ -191,6 +191,63 @@
   U.ridgeY = function (pts, x) { let best = null; for (let i = 1; i < pts.length; i++) { const a = pts[i - 1], b = pts[i]; if ((x - a[0]) * (x - b[0]) <= 0 && a[0] !== b[0]) { const y = U.lerp(a[1], b[1], (x - a[0]) / (b[0] - a[0])); if (best == null || y < best) best = y; } } return best; };
   // far mountain-range silhouette path (fill it yourself)
   U.range = function (g, W, baseY, amp, seed, step = 90, bottom = 0) { const q = U.rng(seed), B = bottom || baseY + amp * 4; g.beginPath(); g.moveTo(0, B); let x = 0; g.lineTo(0, baseY - q() * amp); while (x < W) { x += step * 0.5 + q() * step; g.lineTo(x, baseY - q() * amp); } g.lineTo(W, B); g.closePath(); };
+  // ------------------------------------------------------------------ navigation grid (top-down worlds)
+  // U.navGrid(W, H, cell, isBlocked(x, y)) -> { path(ax, ay, bx, by), free(x, y), nearestFree(x, y), randomFree(rng) }
+  // A* over an 8-connected grid, then string-pulled to as few straight legs as line-of-sight allows.
+  U.navGrid = function (W, H, cell, isBlocked) {
+    const cols = Math.max(1, Math.ceil(W / cell)), rows = Math.max(1, Math.ceil(H / cell)), N = cols * rows, bl = new Uint8Array(N);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) bl[r * cols + c] = isBlocked((c + 0.5) * cell, (r + 0.5) * cell) ? 1 : 0;
+    { // walled-in pockets (a gap inside an icon block) are unreachable: block them so nobody spawns or ends up in one
+      const comp = new Int32Array(N).fill(-1), sizes = [], q = new Int32Array(N);
+      for (let i0 = 0; i0 < N; i0++) { if (bl[i0] || comp[i0] >= 0) continue; const id = sizes.length; let h = 0, tl = 0; q[tl++] = i0; comp[i0] = id;
+        while (h < tl) { const i = q[h++], c = i % cols; for (const j of [i - cols, i + cols, c > 0 ? i - 1 : -1, c < cols - 1 ? i + 1 : -1]) if (j >= 0 && j < N && !bl[j] && comp[j] < 0) { comp[j] = id; q[tl++] = j; } }
+        sizes.push(tl); }
+      if (sizes.length > 1) { const big = sizes.indexOf(Math.max(...sizes)); for (let i = 0; i < N; i++) if (!bl[i] && comp[i] !== big) bl[i] = 1; }
+    }
+    const ci = (x) => U.clamp(Math.floor(x / cell), 0, cols - 1), ri = (y) => U.clamp(Math.floor(y / cell), 0, rows - 1);
+    const g = new Float32Array(N), from = new Int32Array(N), seen = new Uint32Array(N), closed = new Uint32Array(N); let stamp = 0;
+    const heap = [];
+    const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && heap[a][0] < heap[m][0]) m = a; if (b < heap.length && heap[b][0] < heap[m][0]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top[1]; };
+    const api = {
+      cols, rows, cell, blocked: bl,
+      free: (x, y) => x >= 0 && y >= 0 && x < W && y < H && !bl[ri(y) * cols + ci(x)],
+      nearestFree(x, y) { // breadth-first ring search
+        const c0 = ci(x), r0 = ri(y); if (!bl[r0 * cols + c0]) return [x, y];
+        for (let d = 1; d < Math.max(cols, rows); d++) for (let dr = -d; dr <= d; dr++) for (let dc = -d; dc <= d; dc++) { if (Math.max(Math.abs(dr), Math.abs(dc)) !== d) continue; const c = c0 + dc, r = r0 + dr; if (c < 0 || r < 0 || c >= cols || r >= rows || bl[r * cols + c]) continue; return [(c + 0.5) * cell, (r + 0.5) * cell]; }
+        return [x, y];
+      },
+      randomFree(rnd = Math.random) { for (let k = 0; k < 200; k++) { const i = (rnd() * N) | 0; if (!bl[i]) return [((i % cols) + 0.5) * cell, (((i / cols) | 0) + 0.5) * cell]; } return [W / 2, H / 2]; },
+      // straight line clear of blocked cells?
+      sight(ax, ay, bx, by) { const n = Math.ceil(Math.hypot(bx - ax, by - ay) / (cell * 0.4)); for (let k = 1; k < n; k++) { const u = k / n; if (bl[ri(U.lerp(ay, by, u)) * cols + ci(U.lerp(ax, bx, u))]) return false; } return true; },
+      path(ax, ay, bx, by) {
+        [bx, by] = api.nearestFree(bx, by);
+        let pre = null; if (!api.free(ax, ay)) { pre = [ax, ay]; [ax, ay] = api.nearestFree(ax, ay); }
+        if (api.sight(ax, ay, bx, by)) return pre ? [[ax, ay], [bx, by]] : [[bx, by]];
+        const s = ri(ay) * cols + ci(ax), t = ri(by) * cols + ci(bx), tc = t % cols, tr = (t / cols) | 0;
+        if (s === t) return pre ? [[ax, ay], [bx, by]] : [[bx, by]];
+        stamp++; heap.length = 0; g[s] = 0; from[s] = -1; seen[s] = stamp; push(s, 0); let found = false, iter = 0;
+        while (heap.length && iter++ < N * 2) {
+          const i = pop(); if (closed[i] === stamp) continue; closed[i] = stamp; if (i === t) { found = true; break; }
+          const c = i % cols, r = (i / cols) | 0;
+          for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+            if (!dr && !dc) continue; const nc = c + dc, nr = r + dr; if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+            const j = nr * cols + nc; if (bl[j] || closed[j] === stamp) continue;
+            if (dr && dc && (bl[r * cols + nc] || bl[nr * cols + c])) continue; // no corner cutting
+            const ng = g[i] + (dr && dc ? 1.414 : 1);
+            if (seen[j] !== stamp || ng < g[j]) { seen[j] = stamp; g[j] = ng; from[j] = i; const hx = Math.abs(nc - tc), hy = Math.abs(nr - tr); push(j, ng + Math.max(hx, hy) + 0.414 * Math.min(hx, hy)); }
+          }
+        }
+        if (!found) return pre ? [[ax, ay]] : [[bx, by]];
+        const raw = []; for (let i = t; i !== -1 && i !== s; i = from[i]) raw.push([((i % cols) + 0.5) * cell, (((i / cols) | 0) + 0.5) * cell]); raw.reverse(); raw[raw.length - 1] = [bx, by];
+        const out = []; let cx = ax, cy = ay, k = 0; // string pulling
+        while (k < raw.length) { let far = k; for (let j = raw.length - 1; j > k; j--) if (api.sight(cx, cy, raw[j][0], raw[j][1])) { far = j; break; } out.push(raw[far]); [cx, cy] = raw[far]; k = far + 1; }
+        if (pre) out.unshift([ax, ay]);
+        return out;
+      }
+    };
+    return api;
+  };
   // ------------------------------------------------------------------ canvas ownership
   // Every canvas created while a mode is running belongs to that mode. Chromium only frees a canvas's GPU texture
   // when the JS garbage collector gets round to the canvas object, which can take many minutes in a quiet wallpaper,

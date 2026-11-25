@@ -185,7 +185,7 @@ Modes.ants = function (E) {
         const dx = b.tgt.x - b.x, dy = b.tgt.y - b.y - 14, d = Math.hypot(dx, dy) || 1; b.a = Math.atan2(dy, dx); const sp = d < 20 ? 0 : 90; b.x += (dx / d) * sp * dt + Math.sin(E.time * 7) * 20 * dt; b.y += (dy / d) * sp * dt + Math.cos(E.time * 9) * 20 * dt;
         if (b.tgt.away && d < 30) { b.wait = U.rand(10, 25); b.tgt = null; }
       } else if (b.k === 'wasp') {
-        if (b.wait > 0) { b.wait -= dt; if (b.wait <= 0) { b.x = -40; b.y = U.rand(H * 0.1, H * 0.8); b.t = 0; if (quipCool < 0) { E.say(80, b.y, U.pick(['WHO INVITED THE WASP', 'nobody panic', 'it\'s just here for the soda']), 2.5); quipCool = 6; } } continue; }
+        if (b.wait > 0) { b.wait -= dt; if (b.wait <= 0) { b.x = -40; b.y = U.rand(H * 0.1, H * 0.8); b.t = 0; if (quipCool < 0) { E.say(80, b.y, U.pick(['who invited the wasp? Gary. it was Gary.', 'stay calm. it smells fear. and lemonade.', 'it is just here for the soda. probably.']), 2.5); quipCool = 6; } } continue; }
         b.a += Math.sin(E.time * 3) * dt * 3; const tx = m.power > 0.3 ? m.x : W / 2, ty = m.power > 0.3 ? m.y : H / 2; b.a = U.turn(b.a, Math.atan2(ty - b.y, tx - b.x) + Math.sin(b.t * 2) * 1.2, dt * 2.5); b.x += Math.cos(b.a) * 120 * dt; b.y += Math.sin(b.a) * 120 * dt;
         for (const a of ants) if (U.dist(a.x, a.y, b.x, b.y) < 60) { a.a = Math.atan2(a.y - b.y, a.x - b.x); }
         if (b.t > 18) { b.a = Math.atan2(-b.y, W + 100 - b.x); if (b.x > W + 60 || b.x < -60 || b.y < -60 || b.y > H + 60) b.wait = U.rand(50, 90); }
@@ -219,16 +219,16 @@ Modes.ants = function (E) {
     for (const a of ants) {
       a.ph += dt * a.sp * 0.28; a.wob += dt * 5;
       let tx, ty;
-      if (a.state === 'out') { if (!a.target || a.target.ic.dying || !spots.includes(a.target)) a.target = food.length ? U.pick(food) : null; if (a.target) { tx = a.target.x + U.rand(-6, 6) * 0; ty = a.target.y; if (U.dist(a.x, a.y, tx, ty) < 16) { a.state = 'home'; a.carry = true; a.target.bites++; if (Math.random() < 0.03 && quipCool < 0) { E.say(a.x, a.y, U.pick(['crumb acquired', 'this is MY crumb', 'sir, this is a picnic', 'we have a mortgage']), 2.2); quipCool = 5; } } } else { tx = a.x + Math.cos(a.a) * 30; ty = a.y + Math.sin(a.a) * 30; } }
+      if (a.state === 'out') { if (!a.target || a.target.ic.dying || !spots.includes(a.target)) a.target = food.length ? U.pick(food) : null; if (a.target) { tx = a.target.x + U.rand(-6, 6) * 0; ty = a.target.y; if (U.dist(a.x, a.y, tx, ty) < 16) { a.state = 'home'; a.carry = true; a.target.bites++; if (Math.random() < 0.03 && quipCool < 0) { E.say(a.x, a.y, U.pick(['I can lift 50 times my weight. not this crumb though.', 'the queen will hear of this crumb', 'we have a mortgage on that anthill', 'picnics are just free food with extra steps']), 2.2); quipCool = 5; } } } else { tx = a.x + Math.cos(a.a) * 30; ty = a.y + Math.sin(a.a) * 30; } }
       else { const N = a.home || nest, hl = (N.holes || [[0, 0]])[a.hole || 0]; tx = N.x + hl[0]; ty = N.y + hl[1]; if (U.dist(a.x, a.y, tx, ty) < 10) { a.state = 'out'; a.carry = false; a.target = null; } }
       let desired = Math.atan2(ty - a.y, tx - a.x) + Math.sin(a.wob) * 0.35; a.a = U.turn(a.a, desired, 5 * dt);
       let sp = a.sp;
-      if (m.power > 0.3) { const d = U.dist(a.x, a.y, m.x, m.y); if (d < 70) { a.a = U.turn(a.a, Math.atan2(a.y - m.y, a.x - m.x), 9 * dt); sp *= 1.8; } if (d < 26) { a.burn += dt; if (Math.random() < dt * 14) puffs.push({ x: a.x, y: a.y, t: 0 }); if (a.burn > 0.7) { puffs.push({ x: a.x, y: a.y, t: 0, big: true }); if (quipCool < 0) { E.say(a.x, a.y, U.pick(['SSSS!', 'my crumb!!', 'tell my queen I tried', 'it burns... with a cruel light']), 2); quipCool = 3; } Object.assign(a, mkAnt(a.red)); } } else a.burn = Math.max(0, a.burn - dt); } else a.burn = 0;
+      if (m.power > 0.3) { const d = U.dist(a.x, a.y, m.x, m.y); if (d < 70) { a.a = U.turn(a.a, Math.atan2(a.y - m.y, a.x - m.x), 9 * dt); sp *= 1.8; } if (d < 26) { a.burn += dt; if (Math.random() < dt * 14) puffs.push({ x: a.x, y: a.y, t: 0 }); if (a.burn > 0.7) { puffs.push({ x: a.x, y: a.y, t: 0, big: true }); if (quipCool < 0) { E.say(a.x, a.y, U.pick(['tell the queen I died doing crumbs', 'focused sunlight is a war crime', 'this is why we cannot have nice picnics', 'I am sizzling. respectfully.']), 2); quipCool = 3; } Object.assign(a, mkAnt(a.red)); } } else a.burn = Math.max(0, a.burn - dt); } else a.burn = 0;
       if (stomp && stomp.t > 0.45 && stomp.t < 0.6) { const d = U.dist(a.x, a.y, stomp.x, stomp.y); if (d < 110) { a.a = Math.atan2(a.y - stomp.y, a.x - stomp.x); sp = 260; } }
       a.x += Math.cos(a.a) * sp * dt; a.y += Math.sin(a.a) * sp * dt; a.x = U.clamp(a.x, 4, W - 4); a.y = U.clamp(a.y, 4, H - 4);
     }
     fightT -= dt;
-    if (fightT < 0) { fightT = 0.25; for (let k = 0; k < 12; k++) { const a = U.pick(ants), b = U.pick(ants); if (a.red === b.red || U.dist(a.x, a.y, b.x, b.y) > 14) continue; a.a = Math.atan2(a.y - b.y, a.x - b.x); b.a = a.a + Math.PI; puffs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0.4 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(a.x, a.y, U.pick(['this crumb is RED territory', 'for the queen!', 'turf war!', 'get your own picnic']), 2); quipCool = 6; } break; } }
+    if (fightT < 0) { fightT = 0.25; for (let k = 0; k < 12; k++) { const a = U.pick(ants), b = U.pick(ants); if (a.red === b.red || U.dist(a.x, a.y, b.x, b.y) > 14) continue; a.a = Math.atan2(a.y - b.y, a.x - b.x); b.a = a.a + Math.PI; puffs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0.4 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(a.x, a.y, U.pick(['this crumb is red territory now', 'for the queen! which one? ours.', 'get your own picnic, you black-legged fiends', 'border dispute over a bread crumb']), 2); quipCool = 6; } break; } }
     updBugs(dt);
     if (stomp) { stomp.t += dt; if (stomp.t > 1.4) stomp = null; }
     for (let i = puffs.length - 1; i >= 0; i--) { puffs[i].t += dt; puffs[i].y -= 18 * dt; if (puffs[i].t > 0.9) puffs.splice(i, 1); }
@@ -252,6 +252,6 @@ Modes.ants = function (E) {
       g.fillStyle = 'rgba(255,255,255,.18)'; U.circle(g, 0, 0, 26); g.fill(); g.strokeStyle = '#d4a017'; g.lineWidth = 5; U.circle(g, 0, 0, 26); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 19, 3.6, 4.6); g.stroke();
       U.glow(g, 0, 0, 34, 'rgba(255,240,120,A)', 0.6); g.fillStyle = '#fff6c0'; U.circle(g, 0, 0, 4 + Math.sin(t * 20) * 1); g.fill(); g.restore(); }
   }
-  function click(x, y) { stomp = { x, y, t: 0 }; E.say(x, y - 70, U.pick(['STOMP!', 'incoming!!', 'RUN']), 1.6); }
+  function click(x, y) { stomp = { x, y, t: 0 }; E.say(x, y - 70, U.pick(['the sky is falling! it is a shoe.', 'giant foot! scatter!', 'someone call ant insurance']), 1.6); }
   return { dbg: () => ({ ants, spots, nest, nest2 }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

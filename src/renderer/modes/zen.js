@@ -125,7 +125,7 @@ Modes.zen = function (E) {
     if (!boat) boat = { x: -60, dir: 1, v: 12 }; boat.x += boat.dir * boat.v * dt; if (boat.x > W + 80) { boat.dir = -1; } if (boat.x < -80 && boat.dir < 0) boat.dir = 1;
     koiT -= dt; if (koiT < 0 && !koi) { koiT = U.rand(7, 14); const x = U.rand(W * 0.05, W * 0.95); koi = { x0: x, x1: x + U.rand(40, 80) * (Math.random() < 0.5 ? 1 : -1), t: 0, dur: 0.9, h: U.rand(30, 55) }; ripples.push({ x, t: 0, dur: 2.4, big: false }); }
     if (koi) { koi.t += dt; if (koi.t > koi.dur) { ripples.push({ x: koi.x1, t: 0, dur: 2.4, big: false }); koi = null; } }
-    if (quipCool < 0 && Math.random() < dt * 0.03) { const l = U.pick(lights.length ? lights : [{ x: W / 2, y: H / 2 }]); E.say(l.x, l.y - 30, U.pick(['inner peace: loading...', 'breathe in. Ctrl+S. breathe out.', 'the pond has no deadlines', 'one with the desktop']), 3.2); quipCool = 25; }
+    if (quipCool < 0 && Math.random() < dt * 0.03) { const l = U.pick(lights.length ? lights : [{ x: W / 2, y: H / 2 }]); E.say(l.x, l.y - 30, U.pick(['breathe in. Ctrl+S. breathe out.', 'the pond has no deadlines', 'inner peace: 87% downloaded', 'the rake teaches patience. and blisters.']), 3.2); quipCool = 25; }
   }
 
   function draw(g) {
@@ -174,7 +174,7 @@ Modes.zen = function (E) {
     ripples.push({ x, t: 0, dur: 4, big: true });
     for (let i = 0; i < 26; i++) petals.push({ x: x + U.rand(-20, 20), y: y + U.rand(-20, 20), vx: U.rand(-90, 90), a: Math.random() * TAU, v: U.rand(10, 40), s: U.rand(2.5, 4.5), ph: Math.random() * 6 });
     if (petals.length > 260) petals.splice(0, petals.length - 260);
-    E.say(x, y - 10, U.pick(['*BONNNG*', 'the bell remembers', 'gong-ratulations']), 2.2);
+    E.say(x, y - 10, U.pick(['the bell remembers every ring', 'gong-ratulations, you are enlightened. for a second.', 'that sound was your inbox leaving']), 2.2);
   }
   return { update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

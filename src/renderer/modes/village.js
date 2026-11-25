@@ -13,7 +13,7 @@ Modes.village = function (E) {
   const MATS = { thatch: ['#dcb862', '#b8903a'], tile: ['#c4583a', '#9a3e28'], darktile: ['#9a4030', '#702a20'], slate: ['#66728a', '#4a546c'], blueslate: ['#557294', '#3c5676'], shingle: ['#7a8a50', '#5c6c3a'], orange: ['#dc7c3c', '#b25a28'] };
   const MATK = Object.keys(MATS);
   let bg = null, bgKey = '', towns = [], roads = [], nodes = [], houses = [], yards = [], fields = [], lanes = [], castles = [], mill = null, river = null, bridges = [], wells = [], stalls = [], trees = [];
-  let townFlags = [], glads = [], arenaCheer = 0;
+  let townFlags = [], glads = [], arenaCheer = 0, squareFx = [], squareFolk = [];
   let folk = [], sheep = [], chickens = [], dogs = [], cows = [], pigs = [], smoke = [], fires = [], clouds = [], birds = null, birdT = 10, dragon = null, dragT = 70, quipCool = 6, cheerT = 0, lifeV = -1;
 
   // ------------------------------------------------------------ static countryside (grass only; fields are laid out per icon layout)
@@ -103,16 +103,52 @@ Modes.village = function (E) {
   }
 
   // ------------------------------------------------------------ castles
+  // round tower seen from above: stone ring + a conical roof (light from the top-left), gold finial
+  function coneTower(g, x, y, R, cols) {
+    g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, x + SH[0] * 0.9, y + SH[1] * 0.9, R + 1); g.fill();
+    g.fillStyle = '#8f887a'; U.circle(g, x, y, R); g.fill(); g.fillStyle = '#b0a898'; U.circle(g, x, y, R - 2); g.fill();
+    const r2 = R - 3.5; for (let k = 0; k < 12; k++) { g.fillStyle = k % 2 ? cols[0] : cols[1]; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r2, k / 12 * TAU, (k + 1) / 12 * TAU); g.fill(); }
+    g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r2, -Math.PI * 0.25, Math.PI * 0.75); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r2, Math.PI * 0.95, Math.PI * 1.55); g.fill();
+    g.fillStyle = '#e8c547'; U.circle(g, x, y, 1.8); g.fill();
+  }
+  // the standalone castle: moat, drawbridge, crenellated walls, cone-roofed corner towers, a gatehouse, a tall keep
+  // with turrets, and a busy courtyard (well, stables, smithy, garden, training dummies)
   function squareCastle(g, H, c) {
-    const { x, y, R } = c, w = R * 1.2; H.layer(0.4, (t) => { t.fillStyle = '#1a2a1a'; t.fillRect(x - w / 2 - 22 + SH[0], y - w / 2 - 22 + SH[1], w + 44, w + 44); }, 8);
-    g.fillStyle = '#3a8ab8'; g.beginPath(); g.roundRect(x - w / 2 - 26, y - w / 2 - 26, w + 52, w + 52, 22); g.fill(); g.fillStyle = '#7fb34a'; g.beginPath(); g.roundRect(x - w / 2 - 14, y - w / 2 - 14, w + 28, w + 28, 12); g.fill();
-    g.fillStyle = '#9a9488'; g.fillRect(x - w / 2, y - w / 2, w, w); g.fillStyle = '#7e8a5a'; g.fillRect(x - w / 2 + 12, y - w / 2 + 12, w - 24, w - 24); g.fillStyle = '#c8b890'; g.fillRect(x - 8, y + w / 2 - 12, 16, 40);
-    g.fillStyle = '#b8b2a4'; for (let k = 0; k < w; k += 9) { g.fillRect(x - w / 2 + k, y - w / 2, 5, 4); g.fillRect(x - w / 2 + k, y + w / 2 - 4, 5, 4); g.fillRect(x - w / 2, y - w / 2 + k, 4, 5); g.fillRect(x + w / 2 - 4, y - w / 2 + k, 4, 5); }
-    g.fillStyle = '#6a4428'; g.fillRect(x - 9, y + w / 2 + 2, 18, 26);
-    // stables + barracks in the bailey
-    gableRect(g, x - w / 2 + 30, y + w / 2 - 26, 30, 14, 'thatch', U.rng(4), true); gableRect(g, x + w / 2 - 28, y - w / 2 + 28, 14, 30, 'darktile', U.rng(5), false);
-    c.towers = []; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tx = x + dx * w / 2, ty = y + dy * w / 2; g.fillStyle = 'rgba(20,30,20,.35)'; U.circle(g, tx + SH[0], ty + SH[1], 19); g.fill(); g.fillStyle = '#a8a092'; U.circle(g, tx, ty, 18); g.fill(); g.fillStyle = '#3a5a9a'; U.circle(g, tx, ty, 13); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; for (let a = 0; a < TAU; a += TAU / 10) { g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(a) * 13, ty + Math.sin(a) * 13); g.stroke(); } c.towers.push([tx, ty]); }
-    g.fillStyle = 'rgba(20,30,20,.35)'; g.fillRect(x - 26 + SH[0], y - 30 + SH[1], 52, 48); g.fillStyle = '#b0a898'; g.fillRect(x - 26, y - 30, 52, 48); hipRoof2(g, x, y - 6, 44, 40, 'darktile'); c.keep = [x, y - 6]; c.flag = '#c0392b';
+    const { x, y, R } = c, w = R * 1.25, r = U.rng((x * 7 + y) | 0), ga = c.gateA ?? Math.PI / 2;
+    H.layer(0.4, (t) => { t.fillStyle = '#1a2a1a'; t.beginPath(); t.roundRect(x - w / 2 - 30 + SH[0], y - w / 2 - 30 + SH[1], w + 60, w + 60, 26); t.fill(); }, 8);
+    g.fillStyle = '#8a7a5a'; g.beginPath(); g.roundRect(x - w / 2 - 32, y - w / 2 - 32, w + 64, w + 64, 26); g.fill();
+    g.fillStyle = '#3a8ab8'; g.beginPath(); g.roundRect(x - w / 2 - 28, y - w / 2 - 28, w + 56, w + 56, 24); g.fill();
+    g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 2; g.setLineDash([12, 18]); g.beginPath(); g.roundRect(x - w / 2 - 24, y - w / 2 - 24, w + 48, w + 48, 20); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#76ac48'; g.beginPath(); g.roundRect(x - w / 2 - 14, y - w / 2 - 14, w + 28, w + 28, 12); g.fill();
+    // courtyard: flagstones near the walls, a lawn with a gravel cross in the middle
+    g.fillStyle = '#c4b8a0'; g.fillRect(x - w / 2, y - w / 2, w, w);
+    g.save(); g.beginPath(); g.rect(x - w / 2, y - w / 2, w, w); g.clip(); for (let yy = y - w / 2; yy < y + w / 2; yy += 10) for (let xx = x - w / 2 + ((yy / 10) % 2) * 5; xx < x + w / 2; xx += 10) { const v = 170 + r() * 35; g.fillStyle = `rgb(${v | 0},${(v - 10) | 0},${(v - 28) | 0})`; g.fillRect(xx + 0.5, yy + 0.5, 9, 9); } g.restore();
+    const lw = w - 44; g.fillStyle = '#8cbf58'; g.fillRect(x - lw / 2, y - lw / 2, lw, lw); g.fillStyle = 'rgba(255,255,255,.07)'; for (let k = 0; k < lw; k += 16) g.fillRect(x - lw / 2 + k, y - lw / 2, 8, lw);
+    g.fillStyle = '#d8c49a'; g.fillRect(x - 6, y - lw / 2, 12, lw); g.fillRect(x - lw / 2, y - 6, lw, 12);
+    // buildings against the inner walls
+    gableRect(g, x - w / 2 + 26, y + w / 2 - 14, 40, 16, 'thatch', U.rng(4), true); g.fillStyle = '#5a3a22'; for (let k = 0; k < 3; k++) g.fillRect(x - w / 2 + 12 + k * 12, y + w / 2 - 5, 8, 3);
+    gableRect(g, x + w / 2 - 14, y - w / 2 + 30, 16, 44, 'darktile', U.rng(5), false);
+    gableRect(g, x - w / 2 + 14, y - w / 2 + 34, 16, 36, 'slate', U.rng(6), false); g.fillStyle = '#8a7a6e'; g.fillRect(x - w / 2 + 10, y - w / 2 + 22, 6, 6); g.fillStyle = '#2a2220'; g.fillRect(x - w / 2 + 11.5, y - w / 2 + 23.5, 3, 3);
+    // well, garden beds, training dummies
+    { const wx = x + lw * 0.28, wy = y + lw * 0.28; g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, wx + 3, wy + 4, 8); g.fill(); g.fillStyle = '#8a8276'; U.circle(g, wx, wy, 7.5); g.fill(); g.fillStyle = '#2a6a9a'; U.circle(g, wx, wy, 4.5); g.fill(); g.fillStyle = '#6a4428'; g.fillRect(wx - 9, wy - 1, 18, 2); }
+    for (let k = 0; k < 3; k++) { const bx = x - lw * 0.38 + k * 9, by = y + lw * 0.2; g.fillStyle = '#7a5a36'; g.fillRect(bx, by, 6, 18); g.fillStyle = ['#e8741e', '#6ab84a', '#c77dff'][k]; for (let q = 0; q < 4; q++) { U.circle(g, bx + 3, by + 2.5 + q * 4.3, 1.8); g.fill(); } }
+    for (const [dx, dy] of [[0.28, -0.3], [0.36, -0.2]]) { g.fillStyle = '#6a4428'; g.fillRect(x + lw * dx - 1, y + lw * dy - 6, 2, 9); g.fillStyle = '#c9a050'; U.circle(g, x + lw * dx, y + lw * dy - 6, 3); g.fill(); }
+    // crenellated walls with a walkway
+    const wall = (x0, y0, x1, y1) => { g.strokeStyle = '#7a7468'; g.lineWidth = 14; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = '#aaa294'; g.lineWidth = 7; g.stroke(); const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L; for (let d = 4; d < L - 2; d += 8) { g.fillStyle = '#8a8476'; g.fillRect(x0 + ux * d - uy * 6 - 2, y0 + uy * d + ux * 6 - 2, 4, 4); g.fillRect(x0 + ux * d + uy * 6 - 2, y0 + uy * d - ux * 6 - 2, 4, 4); } };
+    const hw = w / 2; wall(x - hw, y - hw, x + hw, y - hw); wall(x + hw, y - hw, x + hw, y + hw); wall(x + hw, y + hw, x - hw, y + hw); wall(x - hw, y + hw, x - hw, y - hw);
+    // gatehouse + drawbridge facing the road
+    { const side = Math.abs(Math.cos(ga)) > Math.abs(Math.sin(ga)) ? (Math.cos(ga) > 0 ? 0 : 2) : (Math.sin(ga) > 0 ? 1 : 3), ang = side * Math.PI / 2, gx = x + Math.cos(ang) * hw, gy = y + Math.sin(ang) * hw;
+      g.save(); g.translate(gx, gy); g.rotate(ang); g.fillStyle = '#6a4428'; g.fillRect(8, -9, 30, 18); g.strokeStyle = '#3a2414'; g.lineWidth = 1.2; for (let q = 10; q < 38; q += 4) { g.beginPath(); g.moveTo(q, -9); g.lineTo(q, 9); g.stroke(); }
+      g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-12 + 5, -22 + 6, 24, 44); g.fillStyle = '#8f887a'; g.fillRect(-12, -22, 24, 44); g.fillStyle = '#b0a898'; g.fillRect(-8, -10, 16, 20); g.fillStyle = '#4a3020'; g.fillRect(2, -6, 10, 12);
+      for (const sd of [-1, 1]) coneTower(g, 0, sd * 20, 11, ['#9a4030', '#702a20']); g.restore(); }
+    c.towers = []; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const tx = x + dx * hw, ty = y + dy * hw; coneTower(g, tx, ty, 19, ['#3f6a9a', '#2e5482']); c.towers.push([tx, ty]); }
+    // keep: a big hall with a hipped roof, four turrets and a tall central tower
+    const kw = 50, kh = 44, kx = x - 4, ky = y - 8; g.fillStyle = 'rgba(30,40,20,.4)'; g.fillRect(kx - kw / 2 + 9, ky - kh / 2 + 11, kw, kh); g.fillStyle = '#b0a898'; g.fillRect(kx - kw / 2, ky - kh / 2, kw, kh);
+    hipRoof2(g, kx, ky, kw - 8, kh - 8, 'darktile');
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) coneTower(g, kx + dx * kw / 2, ky + dy * kh / 2, 8, ['#9a4030', '#702a20']);
+    coneTower(g, kx, ky, 12, ['#c0392b', '#8a2a20']);
+    c.keep = [kx, ky]; c.flag = '#c0392b';
   }
   function hipRoof2(g, x, y, w, h, mat) { g.save(); g.translate(x, y); hipRoof(g, w, h, mat, U.rng(x | 0)); g.restore(); }
   function roundCastle(g, H, c) {
@@ -139,7 +175,7 @@ Modes.village = function (E) {
       if (bySize[0] && bySize[0].n >= 4) bySize[0].role = 'castle';
       const rest = bySize.filter((o) => o.role === 'town' && o.n >= 3); if (rest[0]) rest[0].role = 'arena'; if (rest[1]) rest[1].role = 'market';
       if (!ovals.some((o) => o.role === 'market')) { const m2 = bySize.find((o) => o.role === 'town' && o.n >= 2); if (m2) m2.role = 'market'; } }
-    const ringPad = (o) => (o.role === 'castle' ? 24 : o.role === 'arena' ? 32 : 0);
+    const ringPad = (o) => (o.role === 'castle' ? 50 : o.role === 'arena' ? 32 : 0);
     towns = ovals; houses = []; yards = []; fields = []; lanes = []; wells = []; stalls = []; trees = []; bridges = []; castles = []; const chim = [];
     // two castles + a windmill on the emptiest ground
     const cs = freeSpot(icons, ovals, 110, 160, r); if (cs) castles.push({ x: cs.x, y: cs.y, R: 92, kind: 'square' });
@@ -229,43 +265,77 @@ Modes.village = function (E) {
     for (const b of bridges) { g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.fillStyle = 'rgba(20,30,40,.35)'; g.fillRect(-36 + SH[0], -13 + SH[1], 72, 26); g.fillStyle = '#a8a092'; g.fillRect(-36, -13, 72, 26); g.fillStyle = '#c8c0b0'; g.fillRect(-36, -9, 72, 18); g.strokeStyle = 'rgba(0,0,0,.2)'; g.lineWidth = 1; for (let k = -34; k < 36; k += 8) { g.beginPath(); g.moveTo(k, -9); g.lineTo(k, 9); g.stroke(); } g.fillStyle = '#8a8276'; g.fillRect(-36, -13, 72, 4); g.fillRect(-36, 9, 72, 4); g.restore(); }
     for (const ln of lanes) { g.strokeStyle = '#a0814e'; g.lineWidth = 15; U.poly(g, ln, false); g.stroke(); g.strokeStyle = '#c9ab72'; g.lineWidth = 10; U.poly(g, ln, false); g.stroke(); }
     // town squares; the bigger groups become a walled castle, a gladiator arena and a grand market instead
-    townFlags = []; glads = [];
+    townFlags = []; glads = []; squareFx = []; squareFolk = [];
     for (const o of ovals) {
       const k = kOf(o), rr = U.rng(o.seed), RX = o.rx * k, RY = o.ry * k, role = o.role || 'town', pad = ringPad(o);
       if (RX < 6 || RY < 6) continue;
       H.layer(0.4, (t) => { t.fillStyle = '#2a3a1a'; U.ellipse(t, o.cx + SH[0], o.cy + SH[1], RX + 8 + pad, RY + 8 + pad); t.fill(); }, 8);
       const iconShade = (a = 0.25) => { g.fillStyle = `rgba(40,30,20,${a})`; for (const ic of o.icons) { g.beginPath(); g.roundRect(ic.cx - 44, ic.cy - 38, 88, 108, 12); g.fill(); } };
       const cobbles = () => { g.fillStyle = '#8a7e6a'; U.ellipse(g, o.cx, o.cy, RX + 7, RY + 7); g.fill(); g.fillStyle = '#b5a68a'; U.ellipse(g, o.cx, o.cy, RX, RY); g.fill();
-        g.save(); U.ellipse(g, o.cx, o.cy, RX, RY); g.clip(); for (let y = o.cy - o.ry; y < o.cy + o.ry; y += 9) for (let x = o.cx - o.rx + ((y / 9) % 2) * 5; x < o.cx + o.rx; x += 10) { g.fillStyle = `rgba(${130 + rr() * 50},${118 + rr() * 40},${96 + rr() * 30},.85)`; g.beginPath(); g.roundRect(x, y, 9, 8, 3); g.fill(); } iconShade(); g.restore(); };
+        g.save(); U.ellipse(g, o.cx, o.cy, RX, RY); g.clip();
+          // stones laid in concentric rings (a rosette in the middle), each ring a slightly different tone
+          for (let d = 1; d > 0.02; d -= 9 / Math.max(RX, RY)) { const rx2 = RX * d, ry2 = RY * d, n = Math.max(6, Math.round(Math.PI * (rx2 + ry2) / 10)), tone = (d * 40) % 2 < 1 ? 0 : 10, off = rr() * TAU;
+            for (let q = 0; q < n; q++) { const a = off + q / n * TAU, x = o.cx + Math.cos(a) * rx2, y = o.cy + Math.sin(a) * ry2; g.save(); g.translate(x, y); g.rotate(outA(a)); g.fillStyle = `rgba(${130 + tone + rr() * 45},${118 + tone + rr() * 36},${96 + tone + rr() * 28},.9)`; g.beginPath(); g.roundRect(-4, -4.6, 8, 9.2, 2.6); g.fill(); g.restore(); } }
+          g.fillStyle = '#9a6a4a'; for (let q = 0; q < 8; q++) { const a = q / 8 * TAU; g.beginPath(); g.moveTo(o.cx, o.cy); g.lineTo(o.cx + Math.cos(a - 0.12) * 26, o.cy + Math.sin(a - 0.12) * 26); g.lineTo(o.cx + Math.cos(a) * (q % 2 ? 30 : 40), o.cy + Math.sin(a) * (q % 2 ? 30 : 40)); g.lineTo(o.cx + Math.cos(a + 0.12) * 26, o.cy + Math.sin(a + 0.12) * 26); g.fill(); } g.fillStyle = '#d8c8a0'; U.circle(g, o.cx, o.cy, 7); g.fill();
+          iconShade(); g.restore(); };
       const free = (x, y, p) => !U.onIcon(o.icons, x, y, p) && U.inOval(o, x, y, 0.86);
       const spot = (p, sep, list) => { for (let i = 0; i < 50; i++) { const a = rr() * TAU, d = 0.25 + rr() * 0.6, x = o.cx + Math.cos(a) * RX * d, y = o.cy + Math.sin(a) * RY * d; if (free(x, y, p) && !list.some((q) => U.dist(q.x, q.y, x, y) < sep)) return { x, y }; } return null; };
       const outA = (a) => Math.atan2(Math.sin(a) / RY, Math.cos(a) / RX); // outward normal of the oval at parameter a
       const rd = roads.find((q) => q.a.o === o || q.b.o === o), gp = rd ? (rd.a.o === o ? rd.pts[Math.min(5, rd.pts.length - 1)] : rd.pts[Math.max(0, rd.pts.length - 6)]) : [o.cx, o.cy + RY + 60];
       const ga = Math.atan2((gp[1] - o.cy) / RY, (gp[0] - o.cx) / RX); // the gate / main entrance faces the road
       if (role === 'castle') {
-        // bailey: flagstone courtyard inside a crenellated curtain wall, round slate-roofed towers, a gatehouse
-        g.fillStyle = '#7a7468'; U.ellipse(g, o.cx, o.cy, RX + 20, RY + 20); g.fill();
-        g.fillStyle = '#bdb4a0'; U.ellipse(g, o.cx, o.cy, RX + 2, RY + 2); g.fill();
-        g.save(); U.ellipse(g, o.cx, o.cy, RX + 2, RY + 2); g.clip();
-        for (let y = o.cy - RY - 8; y < o.cy + RY + 8; y += 15) for (let x = o.cx - RX - 8 + (Math.round(y / 15) % 2) * 7; x < o.cx + RX + 8; x += 15) { const v = 160 + rr() * 40; g.fillStyle = `rgba(${v | 0},${(v - 8) | 0},${(v - 24) | 0},.9)`; g.fillRect(x, y, 14, 14); }
-        iconShade(0.18); g.restore();
-        g.strokeStyle = '#948d7e'; g.lineWidth = 15; U.ellipse(g, o.cx, o.cy, RX + 10, RY + 10); g.stroke();
-        g.strokeStyle = '#b8b1a2'; g.lineWidth = 6; U.ellipse(g, o.cx, o.cy, RX + 8, RY + 8); g.stroke();
-        g.setLineDash([7, 6]); g.strokeStyle = '#6e685c'; g.lineWidth = 5; U.ellipse(g, o.cx, o.cy, RX + 16, RY + 16); g.stroke(); g.setLineDash([]);
-        const nT = Math.max(6, Math.round(Math.PI * (RX + RY) / 130)), flag = ['#c0392b', '#2c4a9a', '#e8c547'][o.seed % 3];
+        // a castle town: moat + drawbridge, a crenellated curtain wall with cone-roofed towers, houses and halls built
+        // against the inside of the wall, a lawn bailey with gravel paths, trees and flower beds, and a keep.
+        const flag = ['#c0392b', '#2c4a9a', '#e8c547'][o.seed % 3];
+        g.fillStyle = '#6a9a40'; U.ellipse(g, o.cx, o.cy, RX + 50, RY + 50); g.fill();
+        g.strokeStyle = '#8a7a5a'; g.lineWidth = 22; U.ellipse(g, o.cx, o.cy, RX + 38, RY + 38); g.stroke();
+        g.strokeStyle = '#3a8ab8'; g.lineWidth = 17; U.ellipse(g, o.cx, o.cy, RX + 38, RY + 38); g.stroke();
+        g.strokeStyle = 'rgba(160,220,255,.35)'; g.lineWidth = 2; g.setLineDash([14, 22]); U.ellipse(g, o.cx, o.cy, RX + 35, RY + 35); g.stroke(); g.setLineDash([]);
+        // bailey lawn with mowing stripes, a ring path inside the wall, paths from the gate
+        g.fillStyle = '#8cbf58'; U.ellipse(g, o.cx, o.cy, RX + 4, RY + 4); g.fill();
+        g.save(); U.ellipse(g, o.cx, o.cy, RX + 4, RY + 4); g.clip();
+        g.fillStyle = 'rgba(255,255,255,.07)'; for (let x = o.cx - RX - RY - 40; x < o.cx + RX + 40; x += 36) { g.beginPath(); g.moveTo(x, o.cy - RY - 10); g.lineTo(x + 18, o.cy - RY - 10); g.lineTo(x + 18 + RY * 2 + 20, o.cy + RY + 10); g.lineTo(x + RY * 2 + 20, o.cy + RY + 10); g.fill(); }
+        g.lineCap = 'round'; g.strokeStyle = '#b09a70'; g.lineWidth = 16; U.ellipse(g, o.cx, o.cy, RX - 46, RY - 46); g.stroke(); g.strokeStyle = '#d8c49a'; g.lineWidth = 12; U.ellipse(g, o.cx, o.cy, RX - 46, RY - 46); g.stroke();
+        for (const a of [ga, ga + Math.PI * 0.5, ga - Math.PI * 0.5, ga + Math.PI]) { g.strokeStyle = '#b09a70'; g.lineWidth = 15; g.beginPath(); g.moveTo(o.cx + Math.cos(a) * RX, o.cy + Math.sin(a) * RY); g.lineTo(o.cx, o.cy); g.stroke(); g.strokeStyle = '#d8c49a'; g.lineWidth = 11; g.stroke(); }
+        g.fillStyle = '#c8b48a'; U.ellipse(g, o.cx, o.cy, 30, 24); g.fill(); g.strokeStyle = '#a08a62'; g.lineWidth = 2; U.ellipse(g, o.cx, o.cy, 30, 24); g.stroke();
+        iconShade(0.16); g.restore();
+        const used = [];
+        // houses, halls, stables and a chapel leaning on the inside of the wall
+        { const per = (a) => Math.hypot(RX * Math.sin(a), RY * Math.cos(a)) || 1; let a = ga + 0.32;
+          while (a < ga + TAU - 0.32) {
+            const L = 34 + rr() * 26, D = 20 + rr() * 6, rx = RX - 6 - D / 2, ry = RY - 6 - D / 2, x = o.cx + Math.cos(a) * rx, y = o.cy + Math.sin(a) * ry, tang = outA(a) + Math.PI / 2;
+            const ends = [[x, y], [x + Math.cos(tang) * L / 2, y + Math.sin(tang) * L / 2], [x - Math.cos(tang) * L / 2, y - Math.sin(tang) * L / 2]];
+            if (!ends.some(([ex, ey]) => U.onIcon(o.icons, ex, ey, 6))) {
+              const mat = ['darktile', 'slate', 'tile', 'blueslate', 'orange'][(rr() * 5) | 0], q = rr();
+              g.save(); g.translate(x, y); g.rotate(tang); g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-L / 2 + 4, -D / 2 + 5, L, D);
+              if (q < 0.5) gableRect(g, 0, 0, L, D, mat, rr, true); else hipRoof(g, L, D, mat, rr);
+              if (rr() < 0.5) { g.fillStyle = '#8a7a6e'; g.fillRect(L * 0.2, -D / 2 + 2, 5, 5); g.fillStyle = '#2a2220'; g.fillRect(L * 0.2 + 1.2, -D / 2 + 3.2, 2.6, 2.6); }
+              g.restore(); used.push({ x, y });
+            }
+            a += (L + 8 + rr() * 14) / per(a);
+          } }
+        // trees, flower beds and a training yard on the lawn
+        for (let i = 0; i < 6; i++) { const s = spot(22, 46, used); if (!s) break; used.push(s); if (i % 3 === 2) { g.fillStyle = '#7a5a36'; g.fillRect(s.x - 13, s.y - 7, 26, 14); for (let k = 0; k < 10; k++) { g.fillStyle = ['#ff6b8a', '#ffd23f', '#c77dff', '#fff'][k % 4]; U.circle(g, s.x - 10 + (k % 5) * 5, s.y - 3 + ((k / 5) | 0) * 6, 2); g.fill(); } } else treeTop(g, s.x, s.y, 11 + rr() * 5, rr); }
+        { const s = spot(26, 60, used); if (s) { used.push(s); g.strokeStyle = '#8a6a3a'; g.lineWidth = 2; g.strokeRect(s.x - 20, s.y - 13, 40, 26); g.fillStyle = '#d8c48a'; g.fillRect(s.x - 19, s.y - 12, 38, 24); for (const [dx, dy] of [[-9, -3], [7, 4]]) { g.fillStyle = '#6a4428'; g.fillRect(s.x + dx - 1, s.y + dy - 6, 2, 8); g.fillStyle = '#c9a050'; U.circle(g, s.x + dx, s.y + dy - 6, 3); g.fill(); } } }
+        // the keep: a square hall with four corner turrets, on the freest spot of the bailey
+        { let best = null, bd = 0; for (let i = 0; i < 80; i++) { const a = rr() * TAU, d = rr() * 0.6, x = o.cx + Math.cos(a) * RX * d, y = o.cy + Math.sin(a) * RY * d; let m = 1e9; for (const ic of o.icons) m = Math.min(m, Math.max(Math.abs(ic.cx - x) - 42, Math.abs(ic.cy + 17 - y) - 52)); for (const u2 of used) m = Math.min(m, U.dist(u2.x, u2.y, x, y) - 22); if (m > bd) { bd = m; best = { x, y }; } }
+          if (best && bd > 30) { const S = U.clamp(bd * 1.3, 40, 70), { x, y } = best; g.fillStyle = 'rgba(30,40,20,.4)'; g.fillRect(x - S / 2 + 8, y - S / 2 + 10, S, S); g.fillStyle = '#a8a092'; g.fillRect(x - S / 2, y - S / 2, S, S); hipRoof2(g, x, y, S - 10, S - 10, 'slate'); for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) coneTower(g, x + dx * S / 2, y + dy * S / 2, 9, ['#4a5a78', '#3a4a66']); townFlags.push({ x, y: y - 2, c: flag }); used.push(best); } }
+        // crenellated curtain wall with a walkway
+        g.strokeStyle = '#7a7468'; g.lineWidth = 20; U.ellipse(g, o.cx, o.cy, RX + 12, RY + 12); g.stroke();
+        g.strokeStyle = '#a9a294'; g.lineWidth = 11; U.ellipse(g, o.cx, o.cy, RX + 11, RY + 11); g.stroke();
+        g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = 1; g.setLineDash([3, 5]); U.ellipse(g, o.cx, o.cy, RX + 11, RY + 11); g.stroke(); g.setLineDash([]);
+        { const n = Math.round(Math.PI * (RX + RY + 40) / 9); for (let i = 0; i < n; i++) { const a = i / n * TAU, x = o.cx + Math.cos(a) * (RX + 19), y = o.cy + Math.sin(a) * (RY + 19); if (i % 2) continue; g.save(); g.translate(x, y); g.rotate(outA(a)); g.fillStyle = '#8a8476'; g.fillRect(-2.5, -3, 5, 6); g.fillStyle = '#bab3a4'; g.fillRect(-2.5, -3, 3.2, 6); g.restore(); } }
+        const nT = Math.max(6, Math.round(Math.PI * (RX + RY) / 130));
         for (let i = 0; i < nT; i++) {
-          const a = ga + (i + 0.5) / nT * TAU, x = o.cx + Math.cos(a) * (RX + 10), y = o.cy + Math.sin(a) * (RY + 10);
-          g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, x + SH[0], y + SH[1], 16); g.fill(); g.fillStyle = '#8f887a'; U.circle(g, x, y, 16); g.fill(); g.fillStyle = '#a9a294'; U.circle(g, x, y, 12.5); g.fill();
-          g.fillStyle = '#4a5a78'; U.circle(g, x, y, 10); g.fill(); g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1; for (let q = 0; q < 8; q++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(q * TAU / 8) * 10, y + Math.sin(q * TAU / 8) * 10); g.stroke(); }
+          const a = ga + (i + 0.5) / nT * TAU, x = o.cx + Math.cos(a) * (RX + 12), y = o.cy + Math.sin(a) * (RY + 12);
+          if (i % 3 === 1) { g.save(); g.translate(x, y); g.rotate(outA(a)); g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-14 + 5, -14 + 6, 28, 28); g.fillStyle = '#8f887a'; g.fillRect(-14, -14, 28, 28); g.fillStyle = '#b0a898'; g.fillRect(-10, -10, 20, 20); for (let k = -12; k <= 10; k += 6) { g.fillStyle = '#7a7468'; g.fillRect(k, -14, 3, 3); g.fillRect(k, 11, 3, 3); g.fillRect(-14, k, 3, 3); g.fillRect(11, k, 3, 3); } g.restore(); }
+          else coneTower(g, x, y, 15, ['#4a5a78', '#3a4a66']);
           if (i % 2 === 0) townFlags.push({ x, y: y - 2, c: flag });
         }
         { const gx = o.cx + Math.cos(ga) * (RX + 12), gy = o.cy + Math.sin(ga) * (RY + 12); g.save(); g.translate(gx, gy); g.rotate(outA(ga));
-          g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-14 + SH[0], -26 + SH[1], 30, 52); g.fillStyle = '#8f887a'; g.fillRect(-14, -24, 28, 48); g.fillStyle = '#5a3a1e'; g.fillRect(4, -9, 12, 18); g.strokeStyle = '#2a1a0a'; g.lineWidth = 1.2; for (let q = -7; q <= 7; q += 3.5) { g.beginPath(); g.moveTo(4, q); g.lineTo(16, q); g.stroke(); }
-          for (const sd of [-1, 1]) { g.fillStyle = '#8f887a'; U.circle(g, 0, sd * 22, 13); g.fill(); g.fillStyle = '#4a5a78'; U.circle(g, 0, sd * 22, 9); g.fill(); } g.restore(); townFlags.push({ x: gx, y: gy - 24, c: flag }); }
-        // barracks, stables, a training yard inside the walls
-        const used = [];
-        for (let i = 0; i < 2 + (o.n >= 7 ? 1 : 0); i++) { const s = spot(30, 70, used); if (!s) break; used.push(s); g.save(); g.translate(s.x, s.y); g.rotate(outA(Math.atan2(s.y - o.cy, s.x - o.cx)) + Math.PI / 2); g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-22 + SH[0], -12 + SH[1], 44, 24); hipRoof(g, 44, 24, i % 2 ? 'darktile' : 'slate', rr); g.restore(); }
-        { const s = spot(22, 60, used); if (s) { used.push(s); g.strokeStyle = '#8a6a3a'; g.lineWidth = 2; g.strokeRect(s.x - 18, s.y - 12, 36, 24); g.fillStyle = '#d8c48a'; g.fillRect(s.x - 17, s.y - 11, 34, 22); for (const [dx, dy] of [[-8, -3], [6, 4]]) { g.fillStyle = '#6a4428'; g.fillRect(s.x + dx - 1, s.y + dy - 6, 2, 8); g.fillStyle = '#c9a050'; U.circle(g, s.x + dx, s.y + dy - 6, 3); g.fill(); } } }
+          g.fillStyle = '#6a4428'; g.fillRect(10, -9, 32, 18); g.strokeStyle = '#3a2414'; g.lineWidth = 1.2; for (let q = 12; q < 42; q += 4) { g.beginPath(); g.moveTo(q, -9); g.lineTo(q, 9); g.stroke(); } g.strokeStyle = '#2a2a2a'; g.lineWidth = 1; g.beginPath(); g.moveTo(42, -9); g.lineTo(14, -16); g.moveTo(42, 9); g.lineTo(14, 16); g.stroke();
+          g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-14 + SH[0], -26 + SH[1], 30, 52); g.fillStyle = '#8f887a'; g.fillRect(-14, -24, 28, 48); g.fillStyle = '#b0a898'; g.fillRect(-10, -12, 20, 24); g.fillStyle = '#5a3a1e'; g.fillRect(4, -7, 10, 14);
+          for (const sd of [-1, 1]) coneTower(g, 0, sd * 22, 13, ['#4a5a78', '#3a4a66']); g.restore(); townFlags.push({ x: gx, y: gy - 24, c: flag }); }
       } else if (role === 'arena') {
         // gladiator arena: arched outer wall, stepped seating full of spectators, striped awnings, a raked sand floor
         g.fillStyle = '#a8916a'; U.ellipse(g, o.cx, o.cy, RX + 30, RY + 30); g.fill();
@@ -293,11 +363,38 @@ Modes.village = function (E) {
         for (let i = 0; i < 2; i++) { const s = spot(20, 46, used); if (!s) break; used.push(s); g.save(); g.translate(s.x, s.y); g.rotate(rr() * TAU); g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-12 + 4, -8 + 5, 24, 16); g.fillStyle = '#7a5030'; g.fillRect(-12, -8, 24, 16); g.fillStyle = '#9a6a40'; g.fillRect(-10, -6, 20, 12); g.fillStyle = '#2a2a2a'; for (const [wx, wy] of [[-8, -10], [8, -10], [-8, 10], [8, 10]]) { g.fillRect(wx - 3, wy - 1.5, 6, 3); } g.fillStyle = i ? '#e0a020' : '#3f8a3a'; U.circle(g, -3, 0, 3.5); g.fill(); U.circle(g, 4, 1, 3); g.fill(); g.restore(); }
       } else {
         cobbles();
-        for (let i = 0, made = 0; i < 40 && made < 2 + Math.floor(o.n / 3); i++) { const a = rr() * TAU, d = 0.3 + rr() * 0.55, x = o.cx + Math.cos(a) * o.rx * d, y = o.cy + Math.sin(a) * o.ry * d; if (!free(x, y, 18)) continue; if ([...wells, ...stalls, ...trees].some((q) => U.dist(q.x, q.y, x, y) < 40)) continue; made++;
-          if (!wells.some((q) => q.o === o)) { wells.push({ x, y, o }); g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, x + 4, y + 5, 12); g.fill(); g.fillStyle = '#8a8276'; U.circle(g, x, y, 11); g.fill(); g.fillStyle = '#2a6a9a'; U.circle(g, x, y, 7); g.fill(); g.fillStyle = '#6a4428'; g.fillRect(x - 12, y - 1.5, 24, 3); }
-          else if (rr() < 0.6) { const c = U.pick(['#c0392b', '#2c6eb8', '#e0a020', '#3f8a3a']); stalls.push({ x, y, o }); g.save(); g.translate(x, y); g.rotate((rr() - 0.5) * 0.6); g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(-13 + 4, -9 + 5, 26, 18); for (let s = 0; s < 5; s++) { g.fillStyle = s % 2 ? '#f2ead8' : c; g.fillRect(-13 + s * 5.2, -9, 5.4, 18); } g.restore(); }
-          else { trees.push({ x, y, o }); treeTop(g, x, y, 13, rr); }
-        }
+        // a decorative paving band, furniture round the rim (planters, lamps, benches, potted trees, barrels) and one
+        // centrepiece on the freest spot: a fountain with a statue, a maypole with dancers, an old oak, or a knight statue
+        const used = [];
+        g.save(); U.ellipse(g, o.cx, o.cy, RX, RY); g.clip();
+        g.strokeStyle = '#a0704a'; g.lineWidth = 12; U.ellipse(g, o.cx, o.cy, RX - 7, RY - 7); g.stroke();
+        g.strokeStyle = '#c8986a'; g.lineWidth = 1.4; g.setLineDash([5, 4]); U.ellipse(g, o.cx, o.cy, RX - 7, RY - 7); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = 'rgba(90,60,40,.5)'; g.lineWidth = 1; U.ellipse(g, o.cx, o.cy, RX - 13, RY - 13); g.stroke();
+        iconShade(0.2); g.restore();
+        { const per = (a) => Math.hypot(RX * Math.sin(a), RY * Math.cos(a)) || 1; let a = ga + 0.45, k = o.seed % 5;
+          while (a < ga + TAU - 0.45) {
+            const x = o.cx + Math.cos(a) * (RX - 24), y = o.cy + Math.sin(a) * (RY - 24), tang = outA(a) + Math.PI / 2;
+            if (!U.onIcon(o.icons, x, y, 6)) { const kind = k++ % 5; used.push({ x, y }); g.save(); g.translate(x, y); g.rotate(tang);
+              if (kind === 0) { g.fillStyle = 'rgba(30,40,20,.3)'; g.fillRect(-8 + 3, -5 + 4, 16, 10); g.fillStyle = '#7a5030'; g.fillRect(-8, -5, 16, 10); g.fillStyle = '#4e8a32'; g.fillRect(-6.5, -3.5, 13, 7); for (let q = 0; q < 6; q++) { g.fillStyle = ['#ff6b8a', '#ffd23f', '#c77dff', '#fff', '#ff9f43'][(q + o.seed) % 5]; U.circle(g, -4.5 + (q % 3) * 4.5, -1.6 + ((q / 3) | 0) * 3.4, 1.7); g.fill(); } }
+              else if (kind === 1) { g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, 3, 4, 3.5); g.fill(); g.fillStyle = '#2a2a2a'; U.circle(g, 0, 0, 3.2); g.fill(); g.fillStyle = '#ffd27a'; g.fillRect(-1.4, -1.4, 2.8, 2.8); }
+              else if (kind === 2) { g.fillStyle = 'rgba(30,40,20,.3)'; g.fillRect(-9 + 3, -3 + 4, 18, 6); g.fillStyle = '#8a5a30'; g.fillRect(-9, -3, 18, 6); g.fillStyle = '#a8763e'; g.fillRect(-9, -3, 18, 2); g.fillStyle = '#5a3a1e'; g.fillRect(-8, 2.4, 2, 1.6); g.fillRect(6, 2.4, 2, 1.6); }
+              else if (kind === 3) { g.fillStyle = '#8a8276'; U.circle(g, 0, 0, 9); g.fill(); g.fillStyle = '#6a5a40'; U.circle(g, 0, 0, 7); g.fill(); treeTop(g, 0, 0, 9, rr); }
+              else { for (const [bx, by] of [[-4, -2], [4, -2], [0, 4]]) { g.fillStyle = 'rgba(30,40,20,.3)'; U.circle(g, bx + 2, by + 3, 4); g.fill(); g.fillStyle = '#8a5a30'; U.circle(g, bx, by, 4); g.fill(); g.strokeStyle = '#3a2a1a'; g.lineWidth = 1; U.circle(g, bx, by, 2.6); g.stroke(); } }
+              g.restore(); }
+            a += (40 + rr() * 16) / per(a);
+          } }
+        // centrepiece
+        { let best = null, bd = 0; for (let i = 0; i < 80; i++) { const a = rr() * TAU, d = rr() * 0.62, x = o.cx + Math.cos(a) * RX * d, y = o.cy + Math.sin(a) * RY * d; let m = 1e9; for (const ic of o.icons) m = Math.min(m, Math.max(Math.abs(ic.cx - x) - 42, Math.abs(ic.cy + 17 - y) - 52)); for (const u2 of used) m = Math.min(m, U.dist(u2.x, u2.y, x, y) - 12); m = Math.min(m, (1 - Math.hypot((x - o.cx) / RX, (y - o.cy) / RY)) * Math.min(RX, RY) - 14); if (m > bd) { bd = m; best = { x, y }; } }
+          const kind = ['fountain', 'maypole', 'oak', 'statue'][o.seed % 4];
+          if (best && bd > 22) { const { x, y } = best, R = U.clamp(bd, 22, 34); wells.push({ x, y, o });
+            if (kind === 'fountain') { g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, x + 4, y + 5, R); g.fill(); g.fillStyle = '#a8a092'; g.beginPath(); for (let q = 0; q < 8; q++) { const a = q / 8 * TAU + 0.39; g.lineTo(x + Math.cos(a) * R, y + Math.sin(a) * R); } g.fill(); g.fillStyle = '#3a8ab8'; g.beginPath(); for (let q = 0; q < 8; q++) { const a = q / 8 * TAU + 0.39; g.lineTo(x + Math.cos(a) * (R - 4), y + Math.sin(a) * (R - 4)); } g.fill(); g.fillStyle = '#c8c0b0'; U.circle(g, x, y, 7); g.fill(); g.fillStyle = '#9a9488'; U.circle(g, x, y, 4.5); g.fill(); g.fillStyle = '#d8d0c0'; U.circle(g, x - 0.8, y - 0.8, 2.4); g.fill(); squareFx.push({ kind, x, y, R }); }
+            else if (kind === 'maypole') { g.strokeStyle = 'rgba(120,90,50,.35)'; g.lineWidth = 1; U.circle(g, x, y, R - 4); g.stroke(); squareFx.push({ kind, x, y, R: R - 4, ph: rr() * TAU }); }
+            else if (kind === 'oak') { g.strokeStyle = '#8a5a30'; g.lineWidth = 4; U.circle(g, x, y, R - 2); g.stroke(); g.strokeStyle = '#a8763e'; g.lineWidth = 1.5; U.circle(g, x, y, R - 3); g.stroke(); treeTop(g, x, y, R - 4, rr, '#9a6a2a'); }
+            else { g.fillStyle = 'rgba(30,40,20,.35)'; g.fillRect(x - 10 + 4, y - 10 + 5, 20, 20); g.fillStyle = '#a8a092'; g.fillRect(x - 11, y - 11, 22, 22); g.fillStyle = '#c8c0b0'; g.fillRect(x - 8, y - 8, 16, 16); for (let q = 0; q < 8; q++) { g.fillStyle = ['#ff6b8a', '#ffd23f', '#c77dff', '#fff'][q % 4]; const a = q / 8 * TAU; U.circle(g, x + Math.cos(a) * 15, y + Math.sin(a) * 15, 2); g.fill(); }
+              g.fillStyle = '#7a8a8a'; U.ellipse(g, x, y + 1, 5, 3.4); g.fill(); U.circle(g, x + 4, y, 2.2); g.fill(); g.fillStyle = '#9aa8a8'; U.circle(g, x - 1, y - 1, 2.6); g.fill(); g.strokeStyle = '#b8c4c4'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x - 1, y - 1); g.lineTo(x + 7, y - 7); g.stroke(); }
+          } }
+        // a few townsfolk loitering and chatting by the rim
+        for (let i = 0; i < 1 + Math.min(3, o.n >> 1); i++) { const s = spot(10, 26, used); if (!s) break; used.push(s); squareFolk.push({ x: s.x, y: s.y, a: rr() * TAU, c: U.pick(['#c0392b', '#2c6eb8', '#e0a020', '#3f8a3a', '#7a4a8a', '#a0522d']), ph: rr() * TAU, o }); }
       }
     }
     for (const y of yards) drawYard(g, y);
@@ -364,25 +461,26 @@ Modes.village = function (E) {
     const banner = m.power > 0.3;
     for (const f of folk) {
       f.ph += dt * 8;
-      if (banner && U.dist(f.x, f.y, m.x, m.y) < 260 && f.kind === 'walker') { const a = Math.atan2(m.y - f.y, m.x - f.x), d = U.dist(f.x, f.y, m.x, m.y); if (d > 40) { f.x += Math.cos(a) * 40 * dt; f.y += Math.sin(a) * 40 * dt; f.a = a; } else if (cheerT < 0 && quipCool < 0) { E.say(f.x, f.y - 10, U.pick(['LONG LIVE THE KING!', 'huzzah!', 'for the realm!', 'nice flag']), 2); quipCool = 4; cheerT = 3; } f.road = null; f.wait = 0.5; continue; }
+      if (banner && U.dist(f.x, f.y, m.x, m.y) < 260 && f.kind === 'walker') { const a = Math.atan2(m.y - f.y, m.x - f.x), d = U.dist(f.x, f.y, m.x, m.y); if (d > 40) { f.x += Math.cos(a) * 40 * dt; f.y += Math.sin(a) * 40 * dt; f.a = a; } else if (cheerT < 0 && quipCool < 0) { E.say(f.x, f.y - 10, U.pick(['long live the... whoever you are!', 'a banner! are we invading something?', 'huzzah! (what are we cheering?)', 'finally, some leadership around here']), 2); quipCool = 4; cheerT = 3; } f.road = null; f.wait = 0.5; continue; }
       if (!roads.length) continue;
       if (!f.road) { if ((f.wait -= dt) > 0) continue; let best = null, bd = 1e9; for (const rd of roads) for (const [u, p] of [[0, rd.pts[0]], [1, rd.pts[rd.pts.length - 1]]]) { const d = f.x < -50 ? Math.random() : U.dist(p[0], p[1], f.x, f.y) + Math.random() * 60; if (d < bd) { bd = d; best = { rd, u }; } } f.road = best.rd; f.u = best.u; f.dir = best.u === 0 ? 1 : -1; }
       const sp = (f.kind === 'knight' ? 42 : f.kind === 'cart' ? 22 : 26) / Math.max(30, f.road.len); f.u += f.dir * sp * dt;
       const [x, y, a] = along(f.road, f.u); f.x = x; f.y = y; f.a = f.dir > 0 ? a : a + Math.PI;
       if (f.u > 1 || f.u < 0) { const node = f.dir > 0 ? f.road.b : f.road.a, next = roads.filter((q) => q !== f.road && (q.a === node || q.b === node)); if (next.length && Math.random() < 0.8) { f.road = U.pick(next); const st = f.road.a === node; f.u = st ? 0 : 1; f.dir = st ? 1 : -1; } else { f.dir *= -1; f.u = U.clamp(f.u, 0, 1); } if (node.edge) { f.dir = -1; f.u = 1; } }
     }
-    if (quipCool < 0 && Math.random() < dt * 0.03 && folk.length) { const f = U.pick(folk); if (f.x > 0) { E.say(f.x, f.y - 12, f.kind === 'knight' ? U.pick(['for honour!', 'my horse is called Gerald', 'patrolling the realm']) : f.kind === 'cart' ? U.pick(['fresh turnips!', 'cabbages for sale', 'mind the potholes']) : U.pick(['lovely weather', 'taxes again?!', 'have you seen my goat?', 'two castles, zero plumbing']), 2.4); quipCool = 8; } }
+    if (quipCool < 0 && Math.random() < dt * 0.02 && squareFolk.length) { const p = U.pick(squareFolk); E.say(p.x, p.y - 14, U.pick(['the bard owes me three silver', 'they say the dragon is just misunderstood', 'my cousin was turned into a newt. he got better.', 'the king taxed the fountain. again.', 'have you tried the new turnip?', 'the castle has a moat. we have a puddle.']), 3); quipCool = 9; }
+    if (quipCool < 0 && Math.random() < dt * 0.03 && folk.length) { const f = U.pick(folk); if (f.x > 0) { E.say(f.x, f.y - 12, f.kind === 'knight' ? U.pick(['my horse is called Gerald. he is the brains.', 'patrolling. or lost. same thing.', 'this armour itches in places I cannot reach', 'I trained ten years to escort turnips']) : f.kind === 'cart' ? U.pick(['turnips! now 10% less mud!', 'the potholes have potholes', 'my cabbages have seen things']) : U.pick(['two castles and still no plumbing', 'taxes went up. so did the castle.', 'has anyone seen my goat? he owes me money', 'plague? no, just a cold. probably.']), 2.4); quipCool = 8; } }
     // yard dogs, pigs, chickens, pasture cows
     for (const c of [...pigs, ...cows, ...sheep]) moveCritter(c, dt);
     for (const c of chickens) { if (c.town) { c.peck -= dt; if (c.peck < 0) { c.peck = U.rand(0.3, 1.5); c.a += U.rand(-1.5, 1.5); } c.x += Math.cos(c.a) * 10 * dt; c.y += Math.sin(c.a) * 10 * dt; if (!U.inOval(c.town, c.x, c.y, 1.0)) c.a = Math.atan2(c.town.cy - c.y, c.town.cx - c.x); c.wa = c.a; } else moveCritter(c, dt); }
     for (const d of dogs) {
       if (d.pen) { const P = d.pen, pw = P.w - 16, ph2 = P.h - 16, per = 2 * (pw + ph2); d.p = (d.p + dt * 38) % per; let q = d.p, u, v, a; if (q < pw) { u = -pw / 2 + q; v = -ph2 / 2; a = 0; } else if ((q -= pw) < ph2) { u = pw / 2; v = -ph2 / 2 + q; a = Math.PI / 2; } else if ((q -= ph2) < pw) { u = pw / 2 - q; v = ph2 / 2; a = Math.PI; } else { q -= pw; u = -pw / 2; v = ph2 / 2 - q; a = -Math.PI / 2; } [d.x, d.y] = toW(d.f, u, v); d.wa = dirW(d.f, a); d.ph += dt * 10; continue; }
-      if (!d.street) { moveCritter(d, dt); if (banner && U.dist(d.x, d.y, m.x, m.y) < 120 && quipCool < 0 && Math.random() < dt * 2) { E.say(d.x, d.y - 8, U.pick(['WOOF!', 'woof woof', 'arf!', 'GRRR... woof']), 1.4); quipCool = 4; } continue; }
+      if (!d.street) { moveCritter(d, dt); if (banner && U.dist(d.x, d.y, m.x, m.y) < 120 && quipCool < 0 && Math.random() < dt * 2) { E.say(d.x, d.y - 8, U.pick(['I will guard this fence with my LIFE', 'is that flag edible?', 'chickens: 0, me: still trying']), 1.4); quipCool = 4; } continue; }
       // street dogs trot after a villager on the roads
       if (!d.follow || d.follow.x < -50) { const ws = folk.filter((f) => f.kind === 'walker' && f.x > 0 && !dogs.some((o) => o !== d && o.follow === f)); d.follow = ws.length ? U.pick(ws) : null; if (d.follow) { d.x = d.follow.x; d.y = d.follow.y; } }
       if (d.follow) { const f = d.follow, tx = f.x - Math.cos(f.a) * 14 + Math.sin(f.a) * 6, ty = f.y - Math.sin(f.a) * 14 - Math.cos(f.a) * 6, dd = U.dist(d.x, d.y, tx, ty); if (dd > 2) { d.a = Math.atan2(ty - d.y, tx - d.x); const sp = Math.min(dd * 3, 70); d.x += Math.cos(d.a) * sp * dt; d.y += Math.sin(d.a) * sp * dt; d.moving = true; } else d.moving = false; d.wa = d.a; d.ph += dt * 10; }
     }
-    if (quipCool < 0 && Math.random() < dt * 0.02 && cows.length) { const c = U.pick(cows); E.say(c.x, c.y - 10, U.pick(['moo.', 'MOOO', 'grass again?', 'moo (philosophically)']), 2); quipCool = 7; }
+    if (quipCool < 0 && Math.random() < dt * 0.02 && cows.length) { const c = U.pick(cows); E.say(c.x, c.y - 10, U.pick(['grass again. what a surprise.', 'I am not staring. I am ruminating.', 'the knights eat beef. I have questions.', 'one day I will see the sea']), 2); quipCool = 7; }
     // chimney smoke, fires
     if (houses.chim) for (const ch of houses.chim) if (Math.random() < dt * 0.9) smoke.push({ x: ch.lx, y: ch.ly, t: 0, s: U.rand(3, 5) });
     for (const f of fires) { f.t -= dt; if (Math.random() < dt * 12) smoke.push({ x: f.x + U.rand(-8, 8), y: f.y, t: 0, s: U.rand(5, 9), dark: true }); }
@@ -391,7 +489,7 @@ Modes.village = function (E) {
     for (const c of clouds) { c.x += c.sp * dt; if (c.x > W + 300) { c.x = -300; c.y = Math.random() * H; } }
     birdT -= dt; if (!birds && birdT < 0) birds = { x: -60, y: U.rand(60, H - 60), a: U.rand(-0.3, 0.3) }; if (birds) { birds.x += Math.cos(birds.a) * 110 * dt; birds.y += Math.sin(birds.a) * 110 * dt; if (birds.x > W + 80) { birds = null; birdT = U.rand(15, 30); } }
     dragT -= dt; if (!dragon && dragT < 0 && houses.length) { const q = U.pick(houses); startDragon(q.x, q.y); }
-    if (dragon) { const d = dragon; d.t += dt; const p = d.t / d.dur; d.x = U.lerp(d.sx, d.ex, p); d.y = U.lerp(d.sy, d.ey, p) + Math.sin(p * Math.PI) * -40; if (!d.burnt && p > 0.45) { d.burnt = true; fires.push({ x: d.tx, y: d.ty, t: 14 }); for (const f of folk) if (f.kind === 'knight') { f.road = null; f.wait = 0; } if (quipCool < 0) { E.say(d.tx, d.ty - 20, U.pick(['DRAGON!', 'my roof!!', 'not again...', 'someone call a knight']), 2.6); quipCool = 5; } } if (p > 1) { dragon = null; dragT = U.rand(80, 140); } }
+    if (dragon) { const d = dragon; d.t += dt; const p = d.t / d.dur; d.x = U.lerp(d.sx, d.ex, p); d.y = U.lerp(d.sy, d.ey, p) + Math.sin(p * Math.PI) * -40; if (!d.burnt && p > 0.45) { d.burnt = true; fires.push({ x: d.tx, y: d.ty, t: 14 }); for (const f of folk) if (f.kind === 'knight') { f.road = null; f.wait = 0; } if (quipCool < 0) { E.say(d.tx, d.ty - 20, U.pick(['my roof was insured! ...right?', 'not AGAIN. we just rethatched!', 'where are the knights?! oh. lunch.', 'can we unsubscribe from dragons?']), 2.6); quipCool = 5; } } if (p > 1) { dragon = null; dragT = U.rand(80, 140); } }
   }
   function startDragon(tx, ty) { const W = E.w, H = E.h, a = Math.random() * TAU, R = Math.hypot(W, H) * 0.7; dragon = { tx, ty, sx: tx - Math.cos(a) * R, sy: ty - Math.sin(a) * R, ex: tx + Math.cos(a) * R, ey: ty + Math.sin(a) * R, a, t: 0, dur: 7, burnt: false }; }
 
@@ -414,6 +512,14 @@ Modes.village = function (E) {
     if (mill) { g.save(); g.translate(mill.x, mill.y); g.rotate(t * 0.8); for (let i = 0; i < 4; i++) { g.rotate(TAU / 4); g.fillStyle = 'rgba(30,40,20,.25)'; g.fillRect(4 + SH[0], -5 + SH[1], 40, 10); g.fillStyle = '#6a4428'; g.fillRect(2, -1.5, 44, 3); g.fillStyle = '#f2ead8'; g.fillRect(10, -6, 34, 7); g.strokeStyle = '#8a6a4a'; g.lineWidth = 0.8; for (let k = 12; k < 44; k += 6) { g.beginPath(); g.moveTo(k, -6); g.lineTo(k, 1); g.stroke(); } } g.fillStyle = '#4a3020'; U.circle(g, 0, 0, 4); g.fill(); g.restore(); }
     for (const c of castles) if (c.towers) for (const [x, y] of [...c.towers, c.keep]) { const w = Math.sin(t * 5 + x) * 3; g.fillStyle = c.flag; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8, y - 3 + w, x + 16, y - 1 + w * 0.6); g.lineTo(x + 15, y + 6 + w * 0.6); g.quadraticCurveTo(x + 8, y + 4 + w, x, y + 6); g.fill(); g.fillStyle = '#e8c547'; U.circle(g, x + 7, y + 3 + w * 0.5, 1.6); g.fill(); g.fillStyle = '#3a2a1a'; U.circle(g, x, y + 3, 1.4); g.fill(); }
     for (const fl of townFlags) { const w = Math.sin(t * 5 + fl.x) * 3, x = fl.x, y = fl.y; g.fillStyle = fl.c; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8, y - 3 + w, x + 16, y - 1 + w * 0.6); g.lineTo(x + 15, y + 6 + w * 0.6); g.quadraticCurveTo(x + 8, y + 4 + w, x, y + 6); g.fill(); g.fillStyle = '#3a2a1a'; U.circle(g, x, y + 3, 1.4); g.fill(); }
+    for (const fx of squareFx) {
+      if (fx.kind === 'fountain') { g.fillStyle = 'rgba(220,245,255,.85)'; for (let q = 0; q < 8; q++) { const a = q / 8 * TAU + t * 0.6, f = ((t * 1.4 + q / 8) % 1), d = 4 + f * (fx.R - 8); U.circle(g, fx.x + Math.cos(a) * d, fx.y + Math.sin(a) * d, 1.6 * (1 - f) + 0.6); g.fill(); } g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; for (let q = 0; q < 2; q++) { const f = (t * 0.5 + q * 0.5) % 1; U.circle(g, fx.x, fx.y, 8 + f * (fx.R - 12)); g.stroke(); } }
+      else { const R = fx.R, cols = ['#c0392b', '#2c6eb8', '#e0a020', '#3f8a3a', '#8a4a9a', '#e07a3a'];
+        for (let q = 0; q < 6; q++) { const a = t * 0.9 + q / 6 * TAU + fx.ph, dx = fx.x + Math.cos(a) * R, dy = fx.y + Math.sin(a) * R; g.strokeStyle = cols[q]; g.lineWidth = 1.4; g.beginPath(); g.moveTo(fx.x, fx.y); g.quadraticCurveTo(fx.x + Math.cos(a - 0.3) * R * 0.6, fx.y + Math.sin(a - 0.3) * R * 0.6, dx, dy); g.stroke();
+          g.save(); g.translate(dx, dy); g.rotate(a + Math.PI / 2); g.fillStyle = 'rgba(30,40,20,.3)'; U.circle(g, 2, 3, 3.6); g.fill(); g.fillStyle = cols[(q + 2) % 6]; U.ellipse(g, 0, 0, 3.4, 4.4); g.fill(); g.fillStyle = '#e8c09a'; U.circle(g, 0, 0, 2.3); g.fill(); g.fillStyle = q % 2 ? '#5a3a22' : '#e8c547'; U.circle(g, -0.4, 0, 1.8); g.fill(); g.restore(); }
+        g.fillStyle = 'rgba(30,40,20,.35)'; U.circle(g, fx.x + 5, fx.y + 7, 4); g.fill(); g.fillStyle = '#8a5a30'; U.circle(g, fx.x, fx.y, 3.6); g.fill(); g.fillStyle = '#e8c547'; U.circle(g, fx.x, fx.y, 1.8); g.fill(); g.fillStyle = '#7bd36b'; for (let q = 0; q < 5; q++) { const a = q / 5 * TAU; U.circle(g, fx.x + Math.cos(a) * 4.5, fx.y + Math.sin(a) * 4.5, 1.6); g.fill(); } }
+    }
+    for (const p of squareFolk) { const turn = Math.sin(t * 0.4 + p.ph) * 0.8; drawPerson(g, { kind: 'walker', x: p.x, y: p.y + Math.sin(t * 3 + p.ph) * 0.4, a: p.a + turn, ph: 0, c: p.c }); }
     for (const gl of glads) {
       const a = t * 0.9 + gl.ph, lunge = Math.max(0, Math.sin(t * 3.1 + gl.ph)) ** 6;
       for (const sd of [1, -1]) {
@@ -437,7 +543,7 @@ Modes.village = function (E) {
     if (dragon) { const d = dragon, fl = Math.sin(t * 7) * 0.35;
       for (const [ox, oy, col, sc] of [[60, 80, 'rgba(20,30,10,.3)', 1], [0, 0, '#7a1f24', 1.15]]) { g.save(); g.translate(d.x + ox, d.y + oy); g.rotate(d.a); g.scale(sc, sc); g.fillStyle = col; g.beginPath(); g.moveTo(40, 0); g.lineTo(26, -6); g.lineTo(-24, -5); g.quadraticCurveTo(-50, -2, -70, 6); g.quadraticCurveTo(-48, 4, -24, 5); g.lineTo(26, 6); g.closePath(); g.fill(); for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(10, sd * 4); g.lineTo(-6, sd * (56 + fl * 20 * sd)); g.lineTo(-14, sd * 40); g.lineTo(-22, sd * (50 + fl * 10 * sd)); g.lineTo(-20, sd * 5); g.closePath(); g.fill(); } if (sc > 1) { g.fillStyle = '#ffcf3a'; U.circle(g, 34, -3, 1.6); g.fill(); U.circle(g, 34, 3, 1.6); g.fill(); g.fillStyle = '#a8343a'; g.fillRect(-20, -1, 40, 2); } g.restore(); }
       if (Math.abs(d.t / d.dur - 0.45) < 0.08) { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 8; i++) { const f = i / 8; U.glow(g, U.lerp(d.x + Math.cos(d.a) * 44, d.tx, f), U.lerp(d.y + Math.sin(d.a) * 44, d.ty, f), 14 + f * 18, 'rgba(255,140,40,A)', 0.8); } g.restore(); } }
-    if (glads.length) { arenaCheer -= E.dt; if (arenaCheer < 0) { arenaCheer = U.rand(16, 34); const gl = U.pick(glads); if (quipCool < 0) { E.say(gl.x, gl.y - 40, U.pick(['ROAR!', 'thumbs UP!', 'again! again!', 'my money is on the blue one', 'mind the icons!']), 2.4); quipCool = 6; } } }
+    if (glads.length) { arenaCheer -= E.dt; if (arenaCheer < 0) { arenaCheer = U.rand(16, 34); const gl = U.pick(glads); if (quipCool < 0) { E.say(gl.x, gl.y - 40, U.pick(['my money is on the blue one', 'thumbs up! no, sideways. we are a democracy.', 'is this violence or interpretive dance?', 'five copper on the one with the helmet']), 2.4); quipCool = 6; } } }
     for (const c of clouds) { g.fillStyle = 'rgba(20,40,30,.09)'; for (const [dx, dy, r] of [[0, 0, 90], [70, 20, 70], [-70, 15, 65], [20, -35, 60]]) { U.circle(g, c.x + dx * c.s, c.y + dy * c.s, r * c.s); g.fill(); } }
     if (m.power > 0.05) { g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.fillStyle = 'rgba(30,40,20,.3)'; U.circle(g, 4, 6, 4); g.fill(); g.strokeStyle = '#5a3a22'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -36); g.stroke(); const w = Math.sin(t * 5) * 3; g.fillStyle = '#2c4a9a'; g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(12, -38 + w, 26, -34 + w); g.lineTo(26, -16 + w); g.quadraticCurveTo(12, -20 + w, 0, -18); g.fill(); g.fillStyle = '#e8c547'; U.circle(g, 0, -37, 2.5); g.fill(); g.restore(); }
   }

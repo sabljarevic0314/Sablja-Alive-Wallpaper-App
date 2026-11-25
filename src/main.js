@@ -244,7 +244,16 @@ function openSettings() {
   settingsWin.on('closed', () => { settingsWin = null; }); // destroyed on close -> frees its renderer process
 }
 
-ipcMain.handle('get-init', (e) => ({ settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(), modes: MODES }));
+// taskbar / docked-bar insets of the monitor a wallpaper window covers (DIP, same units as the page's CSS px)
+function insetsFor(sender) {
+  for (const e of wallpapers.values()) {
+    if (e.win.isDestroyed() || e.win.webContents !== sender) continue;
+    const d = screen.getAllDisplays().find((x) => x.id === e.display.id) || e.display, b = d.bounds, wa = d.workArea;
+    return { top: Math.max(0, wa.y - b.y), left: Math.max(0, wa.x - b.x), bottom: Math.max(0, b.y + b.height - wa.y - wa.height), right: Math.max(0, b.x + b.width - wa.x - wa.width) };
+  }
+  return null;
+}
+ipcMain.handle('get-init', (e) => ({ settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(), modes: MODES, insets: insetsFor(e.sender) }));
 ipcMain.on('set-mode', (_e, id) => setMode(id));
 ipcMain.on('update-settings', (_e, patch) => updateSettings(patch));
 ipcMain.on('open-kofi', openKofi); // fixed URL only: the page can't make the app open arbitrary links

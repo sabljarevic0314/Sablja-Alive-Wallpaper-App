@@ -1,39 +1,112 @@
-Sablja Alive Wallpaper - Proprietary License
-Copyright (c) 2026 Poznanovic. All rights reserved.
+Sablja Alive Wallpaper - End User License Agreement (EULA)
+Copyright (c) 2026 Poznanovic (Sablja). All rights reserved.
 
-THIS SOFTWARE IS NOT OPEN SOURCE.
+This is a commercial product. It is not open source and not free software.
+By installing, copying or using Sablja Alive Wallpaper (the "Software") you agree
+to this license. If you do not agree, do not install or use the Software.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy of this
-software and its source code, to install and use it for personal, non-commercial
-purposes only, subject to the conditions below.
 
-You may NOT:
-  1. sell, resell, rent, lease, sublicense or otherwise charge money for this
-     software or for access to it;
-  2. redistribute, publish, mirror, bundle or share this software (in original or
-     modified form) with anyone, whether on a website, app store, package
-     repository, download page or by any other means;
-  3. modify, translate, reverse engineer or create derivative works from this
-     software, or distribute any part of its source code;
-  4. remove or alter this notice, the author's name, or any copyright or
-     attribution displayed in the software or its About/credits.
+1. WHO MAY USE IT
 
-Any use outside the permission granted above requires the prior written consent of
-the copyright holder.
+   This license is granted to the person who bought the Software from an official
+   store page of the author (for example itch.io), or who received it directly from
+   the author as a gift, review copy or giveaway (the "Licensee").
 
-This software is provided "AS IS", without warranty of any kind, express or implied,
-including but not limited to the warranties of merchantability, fitness for a
-particular purpose and noninfringement. In no event shall the author or copyright
-holder be liable for any claim, damages or other liability, whether in an action of
-contract, tort or otherwise, arising from, out of or in connection with the software
-or the use or other dealings in the software.
 
-Food-composition data is not part of this licence. The app downloads it on the user's
-machine from each official publisher (USDA, Health Canada, ANSES, UK OHID, Finnish
-Institute for Health and Welfare, MEXT, Taiwan FDA, FAO/INFOODS and others), and every
-dataset stays under its publisher's own licence, which is shown in the app. The
-FAO/INFOODS tables may be used for private, non-commercial purposes only.
+2. WHAT YOU MAY DO
 
-The exercise illustrations are rendered from the MakeHuman / MPFB base human, which its
-authors release under CC0 (public domain); the illustrations themselves are part of this
-software and covered by this licence.
+   The author grants the Licensee a personal, worldwide, non-exclusive,
+   non-transferable license to:
+
+   a) install and use the Software on any number of computers that the Licensee
+      personally owns or uses, at home or at work;
+   b) keep backup copies of the installer for the Licensee's own reinstalls;
+   c) take screenshots and record or livestream video of the Software running
+      (including on monetised channels), as long as the Software is not offered
+      for download alongside it. A link to the official store page is welcome.
+
+   Updates the author releases for the Software are covered by this license unless
+   they come with a license of their own.
+
+
+3. WHAT YOU MAY NOT DO
+
+   Unless the author has agreed in writing, the Licensee may NOT:
+
+   a) share, upload, mirror, resell, rent, lend, sublicense or otherwise distribute
+      the Software, its installer or its files, for free or for money;
+   b) give the Software to anyone else or let other people install it from the
+      Licensee's copy (each person needs their own copy);
+   c) modify, decompile, unpack or reverse engineer the Software, except to the
+      extent applicable law expressly allows this despite this restriction;
+   d) extract, reuse or redistribute any part of the Software - including its
+      source code, worlds, artwork, creatures, characters, text and speech
+      lines - in any other product, wallpaper, theme, game or service;
+   e) remove or change copyright notices, the author's name or credits;
+   f) use the Software or any part of it to train or build AI models or datasets.
+
+   All rights not expressly granted in this license are reserved by the author.
+   The Software is licensed, not sold; the author keeps all ownership and
+   intellectual property rights in it.
+
+
+4. PRIVACY
+
+   The Software runs entirely on the Licensee's computer. It reads the positions
+   of desktop icons and the mouse only to animate the wallpaper, stores its
+   settings locally, and does not collect, send or sell any personal data. The
+   optional "support the author" link only opens a web page in the Licensee's
+   browser.
+
+
+5. REFUNDS AND CONSUMER RIGHTS
+
+   Purchases, payments and refunds are handled by the store the Software was
+   bought from and follow that store's terms. Nothing in this license limits any
+   statutory rights the Licensee has as a consumer under the law of the country
+   where the Licensee lives.
+
+
+6. NO WARRANTY
+
+   To the maximum extent permitted by applicable law, the Software is provided
+   "AS IS" and "AS AVAILABLE", without warranty of any kind, express or implied,
+   including the warranties of merchantability, fitness for a particular purpose
+   and non-infringement. The author does not promise that the Software will run
+   without errors or interruption, or on every computer, monitor setup or version
+   of Windows.
+
+
+7. LIMITATION OF LIABILITY
+
+   To the maximum extent permitted by applicable law, the author is not liable
+   for any indirect, incidental, special or consequential damages, or for any
+   loss of data, profit or use, arising from the use of or inability to use the
+   Software. The author's total liability for any claim relating to the Software
+   is limited to the amount the Licensee paid for it. These limits do not apply
+   where the law does not allow them, for example to liability for intent, gross
+   negligence or injury to life, body or health.
+
+
+8. TERMINATION
+
+   This license ends automatically if the Licensee breaks any of its terms. The
+   Licensee must then stop using the Software and delete all copies of it.
+
+
+9. THIRD-PARTY COMPONENTS
+
+   The Software is built with Electron and Chromium (MIT, BSD and related
+   licenses) and koffi (MIT license). Those components remain under their own
+   licenses, whose texts are included in the installation folder (LICENSE,
+   LICENSES.chromium.html and resources\app\node_modules\koffi\LICENSE.txt). This license covers everything else in the Software.
+
+
+10. GENERAL
+
+   If any part of this license is found unenforceable, the rest stays in effect.
+   This license is the complete agreement between the Licensee and the author
+   about the Software.
+
+   Questions and permission requests: contact the author through the Software's
+   official itch.io store page.

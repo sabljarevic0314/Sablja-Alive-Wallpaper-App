@@ -103,6 +103,18 @@ Modes.oasis = function (E) {
     for (let i = 0; i <= 48; i++) { const a = i / 48 * TAU, q = 1 + jit * Math.sin(3 * a + ph[0]) + jit * 0.6 * Math.sin(5 * a + ph[1]) + jit * 0.4 * Math.sin(8 * a + ph[2]); const x = o.cx + Math.cos(a) * o.rx * k * q, y = o.cy + Math.sin(a) * o.ry * k * q; i ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.closePath();
   }
+  // springs come in different shapes (all fit inside their rx/ry ellipse, which is what placement checks use):
+  // soft blob, kidney, peanut (two lobes), three-lobed, egg, near-round
+  const poolK = (p, a) => { const ph = p.ph || 0;
+    switch (p.shape) {
+      case 1: return 0.95 - 0.4 * Math.pow(Math.max(0, Math.cos(a - ph)), 3) + 0.03 * Math.sin(2 * a);
+      case 2: return 0.73 + 0.25 * Math.cos(2 * (a - ph));
+      case 3: return 0.8 + 0.17 * Math.cos(3 * (a - ph));
+      case 4: return 0.84 + 0.14 * Math.cos(a - ph) - 0.03 * Math.cos(2 * (a - ph));
+      case 5: return 0.96 + 0.03 * Math.sin(4 * a + ph);
+      default: return 0.9 + 0.06 * Math.sin(3 * a + ph) + 0.035 * Math.sin(5 * a + 2 * ph);
+    } };
+  function poolPath(g, p, ex = 0, ey = 0, k = 1) { g.beginPath(); for (let i = 0; i <= 72; i++) { const a = i / 72 * TAU, q = poolK(p, a); const x = p.x + Math.cos(a) * (p.rx * q * k + ex), y = p.y + Math.sin(a) * (p.ry * q * k + ey); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); }
   function build(g, icons, H) {
     const groups = U.ovalGroups(icons, 135, 30);
     oases = []; palms = []; camelsRest = []; pools = []; fires = [];
@@ -126,13 +138,16 @@ Modes.oasis = function (E) {
         for (const rad of [0.72, 0.6, 0.84]) for (let i = 0; i < 32 && !best; i++) { const a = (i / 32 + (o.seed % 7) / 7) * TAU, x = o.cx + Math.cos(a) * o.rx * rad * k, y = o.cy + Math.sin(a) * o.ry * rad * k; let ok = !U.onIcon(E.icons, x, y, 10); for (const ring of [0.35, 0.7, 1]) for (let j = 0; j < 16 && ok; j++) { const bb = j / 16 * TAU; if (U.onIcon(E.icons, x + Math.cos(bb) * (pr * 1.45 + 8) * ring, y + Math.sin(bb) * (pr * 0.95 + 8) * ring, 6)) ok = false; } if (ok) best = { x, y, rx: pr * 1.45, ry: pr * 0.95 }; }
         if (best) break; }
       // no room on the grass: a big pool right beside the oasis instead (grass is extended under it below)
-      for (let tries = 0; !best && tries < 12; tries++) { const a = 0.6 + (o.seed % 5) + tries * 0.52, pr = (tries < 6 ? 86 : 60) * k, cand = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95 }; let ok = true; for (const ring of [0, 0.5, 1]) for (let j = 0; j < 12 && ok; j++) { const bb = j / 12 * TAU; if (U.onIcon(E.icons, cand.x + Math.cos(bb) * cand.rx * ring, cand.y + Math.sin(bb) * cand.ry * ring, 6)) ok = false; } if (ok) { best = cand; g.fillStyle = '#5b9a36'; U.ellipse(g, best.x, best.y, best.rx + 22, best.ry + 18); g.fill(); } }
-      if (!best) { const a = 0.6 + (o.seed % 5), pr = 80 * k; best = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95 }; g.fillStyle = '#5b9a36'; U.ellipse(g, best.x, best.y, best.rx + 22, best.ry + 18); g.fill(); }
-      const p = best; pools.push(p);
-      g.fillStyle = '#6b5a32'; U.ellipse(g, p.x, p.y, p.rx + 6, p.ry + 5); g.fill(); g.fillStyle = '#8ab0a0'; U.ellipse(g, p.x, p.y, p.rx + 2, p.ry + 2); g.fill();
-      const wg = g.createRadialGradient(p.x - p.rx * 0.3, p.y - p.ry * 0.3, 2, p.x, p.y, p.rx); wg.addColorStop(0, '#5fe0e6'); wg.addColorStop(0.6, '#24a7c4'); wg.addColorStop(1, '#16759a'); g.fillStyle = wg; U.ellipse(g, p.x, p.y, p.rx, p.ry); g.fill();
-      for (let i = 0; i < 3; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * p.rx * 0.5, y = p.y + Math.sin(a) * p.ry * 0.5; g.fillStyle = '#3d8f3a'; g.beginPath(); g.arc(x, y, 6, 0.3, TAU - 0.2); g.lineTo(x, y); g.fill(); if (r() < 0.5) { g.fillStyle = '#ffb3d1'; U.circle(g, x + 2, y - 1, 2.4); g.fill(); } }
-      for (let i = 0; i < 9; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * (p.rx + 2), y = p.y + Math.sin(a) * (p.ry + 2); if (!free(x, y, 4)) continue; g.strokeStyle = '#4c7a2c'; g.lineWidth = 1.5; for (let q = 0; q < 6; q++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 14, y + (r() - 0.5) * 14); g.stroke(); } g.fillStyle = '#6b4a24'; U.ellipse(g, x + (r() - 0.5) * 6, y + (r() - 0.5) * 6, 1.6, 3.5, r() * 3); g.fill(); }
+      for (let tries = 0; !best && tries < 12; tries++) { const a = 0.6 + (o.seed % 5) + tries * 0.52, pr = (tries < 6 ? 86 : 60) * k, cand = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95 }; let ok = true; for (const ring of [0, 0.5, 1]) for (let j = 0; j < 12 && ok; j++) { const bb = j / 12 * TAU; if (U.onIcon(E.icons, cand.x + Math.cos(bb) * cand.rx * ring, cand.y + Math.sin(bb) * cand.ry * ring, 6)) ok = false; } if (ok) { best = cand; best.grass = true; } }
+      if (!best) { const a = 0.6 + (o.seed % 5), pr = 80 * k; best = { x: o.cx + Math.cos(a) * (o.rx * k + pr * 0.9), y: o.cy + Math.sin(a) * (o.ry * k + pr * 0.6), rx: pr * 1.45, ry: pr * 0.95, grass: true }; }
+      const p = best; pools.push(p); p.shape = (o.seed >>> 3) % 6; p.ph = r() * TAU;
+      if (p.grass) { g.fillStyle = '#5b9a36'; poolPath(g, p, 22, 18); g.fill(); }
+      g.fillStyle = '#6b5a32'; poolPath(g, p, 6, 5); g.fill(); g.fillStyle = '#c8b484'; poolPath(g, p, 2, 2); g.fill(); // muddy bank, sandy shallows
+      const wg = g.createRadialGradient(p.x - p.rx * 0.3, p.y - p.ry * 0.3, 2, p.x, p.y, p.rx); wg.addColorStop(0, '#5fe0e6'); wg.addColorStop(0.6, '#24a7c4'); wg.addColorStop(1, '#16759a'); g.fillStyle = wg; poolPath(g, p, -3, -3); g.fill();
+      g.fillStyle = 'rgba(10,60,100,.22)'; poolPath(g, p, 0, 0, 0.55); g.fill(); // deeper water in the middle
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; poolPath(g, p, -7, -6); g.stroke();
+      for (let i = 0; i < 3; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * p.rx * 0.5 * poolK(p, a), y = p.y + Math.sin(a) * p.ry * 0.5 * poolK(p, a); g.fillStyle = '#3d8f3a'; g.beginPath(); g.arc(x, y, 6, 0.3, TAU - 0.2); g.lineTo(x, y); g.fill(); if (r() < 0.5) { g.fillStyle = '#ffb3d1'; U.circle(g, x + 2, y - 1, 2.4); g.fill(); } }
+      for (let i = 0; i < 9; i++) { const a = r() * TAU, x = p.x + Math.cos(a) * (p.rx * poolK(p, a) + 2), y = p.y + Math.sin(a) * (p.ry * poolK(p, a) + 2); if (!free(x, y, 4)) continue; g.strokeStyle = '#4c7a2c'; g.lineWidth = 1.5; for (let q = 0; q < 6; q++) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 14, y + (r() - 0.5) * 14); g.stroke(); } g.fillStyle = '#6b4a24'; U.ellipse(g, x + (r() - 0.5) * 6, y + (r() - 0.5) * 6, 1.6, 3.5, r() * 3); g.fill(); }
       // tent + rug + pots + campfire on a free spot just outside the grass
       for (let i = 0; i < 16; i++) {
         const a = r() * TAU, x = o.cx + Math.cos(a) * (o.rx * k + 34), y = o.cy + Math.sin(a) * (o.ry * k + 30); if (!free(x, y, 40) || U.dist(x, y, p.x, p.y) < p.rx + 50 || x < 40 || y < 40 || x > E.w - 40 || y > E.h - 40) continue;
@@ -142,7 +157,9 @@ Modes.oasis = function (E) {
         g.fillStyle = '#a3302b'; g.fillRect(-18, 24, 36, 18); g.strokeStyle = '#e8c547'; g.lineWidth = 1.5; g.strokeRect(-15, 27, 30, 12); g.fillStyle = '#2c5a8a'; U.circle(g, 0, 33, 4); g.fill();
         g.restore();
         for (let q = 0; q < 3; q++) { const px = x + 34 + q * 9, py = y - 16 + (q % 2) * 7; g.fillStyle = 'rgba(90,50,10,.3)'; U.circle(g, px + 3, py + 4, 5); g.fill(); g.fillStyle = '#b8642e'; U.circle(g, px, py, 5); g.fill(); g.fillStyle = '#5a2e14'; U.circle(g, px, py, 2.2); g.fill(); }
-        const fx = x - 40, fy = y + 12; g.fillStyle = '#6e6458'; for (let q = 0; q < 8; q++) { U.circle(g, fx + Math.cos(q / 8 * TAU) * 9, fy + Math.sin(q / 8 * TAU) * 9, 3); g.fill(); } g.fillStyle = '#2a1a10'; U.circle(g, fx, fy, 6); g.fill(); fires.push({ x: fx, y: fy });
+        // a woven basket of dates (no campfire: nobody lights a fire in the midday desert)
+        const fx = x - 40, fy = y + 12; g.fillStyle = 'rgba(90,50,10,.3)'; U.circle(g, fx + 3, fy + 4, 10); g.fill(); g.fillStyle = '#b48a4e'; U.circle(g, fx, fy, 10); g.fill(); g.strokeStyle = '#7a5a2c'; g.lineWidth = 1.2; for (let q = 0; q < 3; q++) { U.circle(g, fx, fy, 4 + q * 2.6); g.stroke(); }
+        for (let q = 0; q < 7; q++) { g.fillStyle = q % 2 ? '#5a2410' : '#7a3414'; U.ellipse(g, fx + Math.cos(q * 0.9) * 4.5, fy + Math.sin(q * 0.9) * 4.5, 2.6, 1.7, q); g.fill(); }
         camelsRest.push({ x: x + U.rand(-50, 50), y: y + U.rand(40, 60), a: r() * TAU, ph: r() * 9 });
         break;
       }
@@ -196,7 +213,7 @@ Modes.oasis = function (E) {
     if (caravan.wait > 0) caravan.wait -= dt;
     else {
       const tg = caravan.target, d = U.dist(lead.x, lead.y, tg.x, tg.y);
-      if (d < 14) { caravan.target = caravanPath(); caravan.wait = (tg.x < 0 || tg.y < 0 || tg.x > W || tg.y > H) ? 0 : U.rand(6, 14); if (caravan.wait && quipCool < 0) { E.say(lead.x, lead.y - 10, U.pick(['water break!', 'are we there yet?', 'camel parking only', 'my hump is empty']), 2.4); quipCool = 8; } }
+      if (d < 14) { caravan.target = caravanPath(); caravan.wait = (tg.x < 0 || tg.y < 0 || tg.x > W || tg.y > H) ? 0 : U.rand(6, 14); if (caravan.wait && quipCool < 0) { E.say(lead.x, lead.y - 10, U.pick(['are we there yet? no. it is all sand.', 'my hump is running on fumes', 'water break! the camel insisted.']), 2.4); quipCool = 8; } }
       else { lead.a = U.turn(lead.a, Math.atan2(tg.y - lead.y, tg.x - lead.x), 1.4 * dt); lead.x += Math.cos(lead.a) * 30 * dt; lead.y += Math.sin(lead.a) * 30 * dt; lead.ph += dt * 6; if (Math.random() < dt * 4) trail.push({ x: lead.x, y: lead.y, t: 0 }); }
       // re-enter from the edge if it wandered off
       if (lead.x < -200 || lead.x > W + 200 || lead.y < -200 || lead.y > H + 200) { caravan.target = null; }
@@ -212,7 +229,7 @@ Modes.oasis = function (E) {
     for (const v of vultures) v.a += v.sp * dt;
     // lizard: darts between spots, loves the shade under your cloud
     const L = lizard; L.ph += dt; if (m.power > 0.3) { L.tx = m.x + SH[0] * 6; L.ty = m.y + SH[1] * 6; }
-    const ld = U.dist(L.x, L.y, L.tx, L.ty); if (ld > 6) { L.a = U.turn(L.a, Math.atan2(L.ty - L.y, L.tx - L.x), 8 * dt); const sp = ld > 30 ? 160 : 40; L.x += Math.cos(L.a) * sp * dt; L.y += Math.sin(L.a) * sp * dt; L.run = 1; } else { L.run = 0; L.wait -= dt; if (L.wait < 0) { L.wait = U.rand(1.5, 5); L.tx = U.clamp(L.x + U.rand(-220, 220), 20, W - 20); L.ty = U.clamp(L.y + U.rand(-160, 160), 20, H - 20); } if (m.power > 0.3 && quipCool < 0 && Math.random() < dt * 0.3) { E.say(L.x, L.y - 8, U.pick(['ahh, shade', 'best cloud ever', "don't move. ever."]), 2); quipCool = 7; } }
+    const ld = U.dist(L.x, L.y, L.tx, L.ty); if (ld > 6) { L.a = U.turn(L.a, Math.atan2(L.ty - L.y, L.tx - L.x), 8 * dt); const sp = ld > 30 ? 160 : 40; L.x += Math.cos(L.a) * sp * dt; L.y += Math.sin(L.a) * sp * dt; L.run = 1; } else { L.run = 0; L.wait -= dt; if (L.wait < 0) { L.wait = U.rand(1.5, 5); L.tx = U.clamp(L.x + U.rand(-220, 220), 20, W - 20); L.ty = U.clamp(L.y + U.rand(-160, 160), 20, H - 20); } if (m.power > 0.3 && quipCool < 0 && Math.random() < dt * 0.3) { E.say(L.x, L.y - 8, U.pick(['shade! do not move. ever.', 'best cloud I have ever met', 'this cloud is my emotional support']), 2); quipCool = 7; } }
     // dust devils
     for (let i = devils.length - 1; i >= 0; i--) { const d = devils[i]; d.t += dt; d.a += U.rand(-2, 2) * dt; d.x += Math.cos(d.a) * 60 * dt; d.y += Math.sin(d.a) * 60 * dt; for (let k = 0; k < 3; k++) dust.push({ x: d.x, y: d.y, a: Math.random() * TAU, r: U.rand(4, 30), t: 0, life: U.rand(0.6, 1.4), d }); if (d.t > d.life) devils.splice(i, 1); }
     for (let i = dust.length - 1; i >= 0; i--) { const p = dust[i]; p.t += dt; p.a += dt * 7; p.r += dt * 22; if (p.t > p.life) dust.splice(i, 1); } if (dust.length > 300) dust.splice(0, dust.length - 300);
@@ -220,14 +237,14 @@ Modes.oasis = function (E) {
     for (const f of fires) if (Math.random() < dt * 3) smoke.push({ x: f.x, y: f.y, t: 0, s: U.rand(4, 7) });
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += 14 * wind * dt; s.y += 6 * wind * dt; if (s.t > 3) smoke.splice(i, 1); }
     // sandstorm
-    stormT -= dt; if (stormT < 0 && storm <= 0) { storm = U.rand(12, 18); if (quipCool < 0) { E.say(W / 2, 80, 'SANDSTORM! (du du du du du)', 3); quipCool = 8; } }
+    stormT -= dt; if (stormT < 0 && storm <= 0) { storm = U.rand(12, 18); if (quipCool < 0) { E.say(W / 2, 80, U.pick(['sandstorm! hold your tea!', 'sand in places sand should not be']), 3); quipCool = 8; } }
     if (storm > 0) { storm -= dt; if (storm <= 0) stormT = U.rand(110, 180); for (const s of streaks) { s.x += s.v * dt; s.y += s.v * 0.2 * dt; if (s.x > W + 120) { s.x = -120; s.y = Math.random() * H; } } }
     // sand worm: a bulge races under the sand, then it bursts out
     wormT -= dt; if (!worm && wormT < 0) { const x = U.rand(W * 0.15, W * 0.85), y = U.rand(H * 0.15, H * 0.85), a = Math.random() * TAU; if (!U.onIcon(E.icons, x, y, 80)) worm = { x: x - Math.cos(a) * 380, y: y - Math.sin(a) * 380, tx: x, ty: y, a, t: 0, phase: 'run', path: [] }; wormT = U.rand(70, 130); }
-    if (worm) { worm.t += dt; if (worm.phase === 'run') { worm.x += Math.cos(worm.a) * 190 * dt; worm.y += Math.sin(worm.a) * 190 * dt; worm.path.push({ x: worm.x, y: worm.y, t: 0 }); if (U.dist(worm.x, worm.y, worm.tx, worm.ty) < 10) { worm.phase = 'burst'; worm.t = 0; for (let k = 0; k < 40; k++) { const a = Math.random() * TAU; dust.push({ x: worm.x, y: worm.y, a, r: U.rand(10, 40), t: 0, life: U.rand(0.8, 1.6), d: null }); } if (quipCool < 0) { E.say(worm.x, worm.y - 60, U.pick(['that is NOT a dune', 'the spice must flow (away from me)', 'RUN']), 2.6); quipCool = 6; } } } else if (worm.t > 3.2) worm = null; if (worm) for (const p of worm.path) p.t += dt; }
+    if (worm) { worm.t += dt; if (worm.phase === 'run') { worm.x += Math.cos(worm.a) * 190 * dt; worm.y += Math.sin(worm.a) * 190 * dt; worm.path.push({ x: worm.x, y: worm.y, t: 0 }); if (U.dist(worm.x, worm.y, worm.tx, worm.ty) < 10) { worm.phase = 'burst'; worm.t = 0; for (let k = 0; k < 40; k++) { const a = Math.random() * TAU; dust.push({ x: worm.x, y: worm.y, a, r: U.rand(10, 40), t: 0, life: U.rand(0.8, 1.6), d: null }); } if (quipCool < 0) { E.say(worm.x, worm.y - 60, U.pick(['that is NOT a dune', 'the dune has teeth. why does the dune have teeth', 'camels, gallop! yes, you can gallop!']), 2.6); quipCool = 6; } } } else if (worm.t > 3.2) worm = null; if (worm) for (const p of worm.path) p.t += dt; }
     // mirage
     mirT -= dt; if (!mirage && mirT < 0) { for (let i = 0; i < 20; i++) { const x = U.rand(100, W - 100), y = U.rand(100, H - 100); if (!U.onIcon(E.icons, x, y, 140) && !oases.some((o) => U.inOval(o, x, y, 1.6))) { mirage = { x, y, a: 0, fade: false }; break; } } mirT = U.rand(40, 80); }
-    if (mirage) { if (m.power > 0.3 && U.dist(m.x, m.y, mirage.x, mirage.y) < 180 && !mirage.fade) { mirage.fade = true; if (quipCool < 0) { E.say(mirage.x, mirage.y - 30, 'it was a mirage all along', 2.4); quipCool = 6; } } mirage.a = mirage.fade ? mirage.a - dt * 1.2 : Math.min(1, mirage.a + dt * 0.25); if (mirage.fade && mirage.a <= 0) mirage = null; else if (!mirage.fade && mirT < -30) mirage.fade = true; }
+    if (mirage) { if (m.power > 0.3 && U.dist(m.x, m.y, mirage.x, mirage.y) < 180 && !mirage.fade) { mirage.fade = true; if (quipCool < 0) { E.say(mirage.x, mirage.y - 30, U.pick(['it was a mirage all along', 'the lake was emotionally unavailable']), 2.4); quipCool = 6; } } mirage.a = mirage.fade ? mirage.a - dt * 1.2 : Math.min(1, mirage.a + dt * 0.25); if (mirage.fade && mirage.a <= 0) mirage = null; else if (!mirage.fade && mirT < -30) mirage.fade = true; }
   }
 
   function draw(g) {
@@ -241,7 +258,7 @@ Modes.oasis = function (E) {
     g.fillStyle = 'rgba(120,70,30,.3)'; for (const p of trail) { g.globalAlpha = 1 - p.t / 30; U.circle(g, p.x, p.y, 2.2); g.fill(); } g.globalAlpha = 1;
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
     // pool glints
-    g.fillStyle = 'rgba(255,255,255,.7)'; for (const p of pools) for (let i = 0; i < 4; i++) { const a = t * 0.3 + i * 1.7, b = 0.5 + 0.5 * Math.sin(t * 3 + i * 2); if (b < 0.6) continue; U.ellipse(g, p.x + Math.cos(a) * p.rx * 0.5, p.y + Math.sin(a * 1.3) * p.ry * 0.4, 4 * b, 1.2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,.7)'; for (const p of pools) for (let i = 0; i < 4; i++) { const a = t * 0.3 + i * 1.7, b = 0.5 + 0.5 * Math.sin(t * 3 + i * 2); if (b < 0.6) continue; const q = poolK(p, a); U.ellipse(g, p.x + Math.cos(a) * p.rx * 0.5 * q, p.y + Math.sin(a) * p.ry * 0.45 * q, 4 * b, 1.2); g.fill(); }
     // resting camels + fires + smoke
     for (const c of camelsRest) { g.save(); g.translate(c.x, c.y); g.rotate(c.a + Math.sin(t * 0.4 + c.ph) * 0.05); camelBody(g, 0, false, true); g.restore(); }
     for (const f of fires) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, f.x, f.y, 22, 'rgba(255,140,40,A)', 0.5 + Math.sin(t * 12 + f.x) * 0.15); g.restore(); g.fillStyle = '#ffcf3a'; U.circle(g, f.x, f.y, 3 + Math.sin(t * 15) * 0.8); g.fill(); }
@@ -267,6 +284,6 @@ Modes.oasis = function (E) {
     // sandstorm overlay
     if (storm > 0) { const a = Math.min(1, storm / 2, (18 - storm) / 2 + 0.2); g.fillStyle = `rgba(210,150,80,${0.3 * a})`; g.fillRect(0, 0, W, H); g.strokeStyle = `rgba(240,200,140,${0.5 * a})`; g.lineWidth = 1.5; g.beginPath(); for (const s of streaks) { g.moveTo(s.x, s.y); g.lineTo(s.x - s.l, s.y - s.l * 0.2); } g.stroke(); }
   }
-  function click(x, y) { devils.push({ x, y, a: Math.random() * TAU, t: 0, life: 7 }); E.say(x, y, U.pick(['dust devil!', 'whoosh', 'sand in EVERYTHING']), 1.8); }
+  function click(x, y) { devils.push({ x, y, a: Math.random() * TAU, t: 0, life: 7 }); E.say(x, y, U.pick(['sand in everything. EVERYTHING.', 'a tiny tornado with big dreams', 'the desert sneezed']), 1.8); }
   return { dbg: () => ({ pools }), update, draw, click, resize() { init(); terrain.tick(); } };
 };
