@@ -5,8 +5,8 @@
   if (/[?&]headless/.test(location.search)) return; // run-smoke.js drives Lab directly
   const $ = (id) => document.getElementById(id);
   const KEY = 'sablja-testlab';
-  const META = { islands: '🏝️ Sea Islands', aquarium: '🐠 Aquarium', dark: '👁️ Darkness', sky: '☁️ Sky Islands', space: '🪐 Space', pond: '🐸 Frog Pond', cats: '🐱 Cat Laser', winter: '⛄ Winter Night', lava: '🌋 Lava World', ants: '🐜 Ant Picnic', neon: '🌃 Neon City', zen: '🪷 Zen Garden', graveyard: '🪦 Graveyard', village: '🏘️ Village', dwarf: '⛏️ Dwarf Hold', mushroom: '🍄 Mushroom', oasis: '🐪 Oasis', autumn: '🍂 Autumn' };
-  const HOT = '1234567890-=qwertyu';
+  const META = { islands: '🏝️ Sea Islands', aquarium: '🐠 Aquarium', dark: '👁️ Darkness', sky: '☁️ Sky Islands', space: '🪐 Space', pond: '🐸 Frog Pond', cats: '🐱 Cat Laser', winter: '⛄ Winter Night', lava: '🌋 Lava World', ants: '🐜 Ant Picnic', neon: '🌃 Neon City', zen: '🪷 Zen Garden', graveyard: '🪦 Graveyard', village: '🏘️ Village', dwarf: '⛏️ Dwarf Hold', mushroom: '🍄 Mushroom', oasis: '🐪 Oasis', autumn: '🍂 Autumn', castle: '🏰 Castle', terrarium: '🪲 Terrarium' };
+  const HOT = '1234567890-=qwertyuio';
   let worlds = [], lastResults = null, stopFlag = false, running = false;
 
   const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();

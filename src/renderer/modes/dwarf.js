@@ -22,47 +22,41 @@ Modes.dwarf = function (E) {
       const sky = g.createLinearGradient(0, 0, 0, H * 0.2); sky.addColorStop(0, '#0a1024'); sky.addColorStop(1, '#22284a'); g.fillStyle = sky; g.fillRect(0, 0, W, H * 0.25);
       for (let i = 0; i < W / 6; i++) { g.fillStyle = `rgba(255,255,240,${0.3 + r() * 0.6})`; g.fillRect(r() * W, r() * H * 0.14, r() < 0.15 ? 2 : 1, r() < 0.15 ? 2 : 1); }
       g.fillStyle = '#2c3358'; U.range(g, W, H * 0.07, H * 0.05, 3, 120, H * 0.2); g.fill();
-      // rock body (everything below the surface line)
+      // the great cavern: everything below the surface is one vast hollow, lit amber from the forges far below
       g.save(); g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 10) g.lineTo(x, surf(x)); g.lineTo(W, H); g.closePath(); g.clip();
-      g.fillStyle = '#2a2328'; g.fillRect(0, 0, W, H);
-      // strata bands of packed boulders
-      let y = surf(0) - 30, band = 0;
-      while (y < H) {
-        const bh = 50 + r() * 110, pal = STRATA[band % STRATA.length], ph = r() * TAU, edge = (x, base) => base + Math.sin(x * 0.006 + ph) * 18 + Math.sin(x * 0.019 + ph * 2) * 6;
-        g.fillStyle = pal[2]; g.beginPath(); g.moveTo(0, edge(0, y)); for (let x = 0; x <= W; x += 16) g.lineTo(x, edge(x, y)); for (let x = W; x >= 0; x -= 16) g.lineTo(x, edge(x, y + bh) + 2); g.closePath(); g.fill();
-        g.save(); g.clip();
-        for (let bx = -10; bx < W + 20; bx += 14 + r() * 18) { for (let by = y - 20; by < y + bh + 20; by += 14 + r() * 16) { const rr = 7 + r() * 13, c = pal[(r() * 2) | 0]; g.fillStyle = 'rgba(0,0,0,.35)'; U.blob(g, bx + 1.5, by + 2, rr, (r() * 1e6) | 0, 0.25, 9); g.fill(); g.fillStyle = c; U.blob(g, bx, by, rr, (r() * 1e6) | 0, 0.25, 9); g.fill(); g.fillStyle = 'rgba(255,240,220,.05)'; U.blob(g, bx - rr * 0.25, by - rr * 0.3, rr * 0.55, (r() * 1e6) | 0, 0.25, 8); g.fill(); } }
-        g.restore();
-        g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 2; g.beginPath(); for (let x = 0; x <= W; x += 16) (x ? g.lineTo(x, edge(x, y)) : g.moveTo(x, edge(x, y))); g.stroke();
-        y += bh; band++;
-      }
-      // cracks
-      g.strokeStyle = 'rgba(10,6,8,.55)'; g.lineWidth = 1.4; for (let i = 0; i < W * H / 40000; i++) { let x = r() * W, yy = r() * H, a = r() * TAU; g.beginPath(); g.moveTo(x, yy); for (let k = 0; k < 8; k++) { a += (r() - 0.5) * 1.2; x += Math.cos(a) * 9; yy += Math.sin(a) * 9; g.lineTo(x, yy); } g.stroke(); }
-      // ore pockets: scattered flecks, a few glinting
-      for (let i = 0; i < W * H / 45000; i++) { const c = U.pick([['#e8c547', 'rgba(255,220,90,A)'], ['#b8503a', null], ['#6fd3ff', 'rgba(120,220,255,A)'], ['#b8b8c4', null]]), cx = r() * W, cy = surf(cx) + 40 + r() * (H - surf(cx)), R = 10 + r() * 16; for (let k = 0; k < 14; k++) { const a = r() * TAU, d = Math.sqrt(r()) * R, x = cx + Math.cos(a) * d * 1.4, yy = cy + Math.sin(a) * d * 0.8; g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + 0.6, yy + 0.8, 2.6, 2.2); g.fillStyle = c[0]; g.save(); g.translate(x, yy); g.rotate(r() * 3); g.fillRect(-1.2, -1, 1.5 + r() * 2.2, 1.5 + r() * 1.5); g.restore(); } if (c[1]) U.glow(g, cx, cy, R * 1.4, c[1], 0.18); }
-      // fossils + bones
-      for (let i = 0; i < 4; i++) { const x = r() * W, yy = H * (0.3 + r() * 0.6), s = 10 + r() * 12; g.strokeStyle = 'rgba(220,205,180,.4)'; g.lineWidth = 2; g.beginPath(); for (let k = 0; k < 40; k++) { const a = k * 0.35, rr = s * (1 - k / 44); g.lineTo(x + Math.cos(a) * rr, yy + Math.sin(a) * rr); } g.stroke(); for (let k = 0; k < 10; k++) { const a = k * 0.62; g.beginPath(); g.moveTo(x + Math.cos(a) * s * 0.4, yy + Math.sin(a) * s * 0.4); g.lineTo(x + Math.cos(a) * s, yy + Math.sin(a) * s); g.stroke(); } }
-      for (let i = 0; i < 2; i++) { const x = r() * W, yy = H * (0.4 + r() * 0.45); g.fillStyle = 'rgba(225,215,195,.45)'; U.ellipse(g, x, yy, 12, 9); g.fill(); g.fillStyle = 'rgba(20,10,10,.6)'; U.circle(g, x - 4, yy - 1, 2.6); g.fill(); U.circle(g, x + 4, yy - 1, 2.6); g.fill(); g.strokeStyle = 'rgba(225,215,195,.4)'; g.lineWidth = 3; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(x + 16 + k * 9, yy + 4); g.quadraticCurveTo(x + 20 + k * 9, yy + 16, x + 16 + k * 9, yy + 24); g.stroke(); } g.beginPath(); g.moveTo(x + 12, yy + 2); g.lineTo(x + 60, yy + 2); g.stroke(); }
-      // geodes
-      for (let i = 0; i < 3; i++) { const x = r() * W, yy = H * (0.25 + r() * 0.6), R = 16 + r() * 16, c = U.pick([['#b06bff', 'rgba(190,120,255,A)'], ['#4fe0d0', 'rgba(90,240,220,A)']]); g.fillStyle = '#1a1418'; U.blob(g, x, yy, R, (r() * 1e6) | 0, 0.2, 14); g.fill(); U.glow(g, x, yy, R * 2.2, c[1], 0.35); for (let k = 0; k < 9; k++) { const a = r() * TAU, d = r() * R * 0.7; g.fillStyle = c[0]; g.save(); g.translate(x + Math.cos(a) * d, yy + Math.sin(a) * d); g.rotate(a + Math.PI / 2); g.beginPath(); g.moveTo(0, -7 - r() * 5); g.lineTo(3, 0); g.lineTo(-3, 0); g.fill(); g.restore(); } }
-      // underground lake
-      { const x = W * (0.25 + r() * 0.5), yy = H * (0.72 + r() * 0.1), R = 90 + r() * 60; g.fillStyle = '#141016'; U.ellipse(g, x, yy, R + 10, 34); g.fill(); const lg = g.createLinearGradient(0, yy, 0, yy + 24); lg.addColorStop(0, '#2a6aa0'); lg.addColorStop(1, '#0e2a48'); g.fillStyle = lg; g.beginPath(); g.ellipse(x, yy, R, 26, 0, 0, Math.PI); g.fill(); g.fillStyle = 'rgba(160,220,255,.5)'; g.fillRect(x - R * 0.8, yy, R * 1.6, 1.5); for (let k = 0; k < 12; k++) { const sx = x - R + r() * R * 2, sl = 6 + r() * 18; g.fillStyle = '#3a3036'; g.beginPath(); g.moveTo(sx - 4, yy - 30); g.lineTo(sx + 4, yy - 30); g.lineTo(sx, yy - 30 + sl); g.fill(); } }
-      // magma river at the bottom
+      const cv = g.createLinearGradient(0, surf(0), 0, H); cv.addColorStop(0, '#120e16'); cv.addColorStop(0.45, '#1c1420'); cv.addColorStop(0.8, '#3a1a14'); cv.addColorStop(1, '#7a2a0e'); g.fillStyle = cv; g.fillRect(0, 0, W, H);
+      // far wall: tiers of a distant dwarf city, terraces with hundreds of tiny lit windows and doorways
+      for (let layer = 0; layer < 3; layer++) { const q = U.rng(40 + layer), base = H * (0.42 + layer * 0.16), col = ['#1a1520', '#211922', '#2a1c1e'][layer];
+        g.fillStyle = col; g.beginPath(); g.moveTo(0, H); let x = 0; g.lineTo(0, base); while (x < W) { const w = 40 + q() * 110, top = base - q() * H * 0.12; g.lineTo(x, top); g.lineTo(x + w, top); x += w; } g.lineTo(W, H); g.closePath(); g.fill();
+        for (let i = 0; i < W / (10 - layer * 2); i++) { const wx = q() * W, wy = base - q() * H * 0.1 + q() * H * 0.2; if (q() < 0.5) continue; g.fillStyle = `rgba(255,${150 + q() * 60},70,${0.25 + layer * 0.1 + q() * 0.3})`; if (q() < 0.2) { g.fillRect(wx, wy, 3 + layer, 5 + layer * 2); g.fillRect(wx, wy - 1, 3 + layer, 1); } else g.fillRect(wx, wy, 2 + layer * 0.5, 3 + layer); } }
+      // a colossal king carved into the far wall, hands resting on a great hammer
+      { const cx = W * (0.3 + r() * 0.4), cy = H * 0.46, S = Math.min(W, H) * 0.55; g.save(); g.globalAlpha = 0.5; g.fillStyle = '#2a2026';
+        g.beginPath(); g.moveTo(cx - S * 0.32, cy + S * 0.8); g.lineTo(cx - S * 0.3, cy - S * 0.05); g.lineTo(cx - S * 0.18, cy - S * 0.16); g.lineTo(cx - S * 0.12, cy - S * 0.42); g.lineTo(cx + S * 0.12, cy - S * 0.42); g.lineTo(cx + S * 0.18, cy - S * 0.16); g.lineTo(cx + S * 0.3, cy - S * 0.05); g.lineTo(cx + S * 0.32, cy + S * 0.8); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(cx - S * 0.13, cy - S * 0.42); g.lineTo(cx - S * 0.16, cy - S * 0.52); g.lineTo(cx, cy - S * 0.6); g.lineTo(cx + S * 0.16, cy - S * 0.52); g.lineTo(cx + S * 0.13, cy - S * 0.42); g.fill();
+        g.fillStyle = '#342830'; g.beginPath(); g.moveTo(cx - S * 0.12, cy - S * 0.3); g.lineTo(cx, cy + S * 0.12); g.lineTo(cx + S * 0.12, cy - S * 0.3); g.fill();
+        g.strokeStyle = '#3e3038'; g.lineWidth = 2; for (let k = -4; k <= 4; k++) { g.beginPath(); g.moveTo(cx + k * S * 0.025, cy - S * 0.28); g.lineTo(cx + k * S * 0.012, cy + S * 0.08); g.stroke(); }
+        g.fillStyle = '#1a1418'; g.fillRect(cx - S * 0.02, cy - S * 0.02, S * 0.04, S * 0.7); g.fillRect(cx - S * 0.1, cy + S * 0.62, S * 0.2, S * 0.12);
+        g.fillStyle = '#ffb04a'; g.globalAlpha = 0.6; g.fillRect(cx - S * 0.07, cy - S * 0.36, S * 0.03, S * 0.012); g.fillRect(cx + S * 0.04, cy - S * 0.36, S * 0.03, S * 0.012); g.restore(); }
+      // colossal far pillars, hanging chains with braziers
+      for (let i = 0; i < 5; i++) { const x = (i + 0.3 + r() * 0.4) / 5 * W, w = 34 + r() * 30; g.fillStyle = 'rgba(30,22,28,.85)'; g.fillRect(x - w / 2, surf(x), w, H); g.fillStyle = 'rgba(255,170,90,.06)'; g.fillRect(x - w / 2, surf(x), 4, H); for (let y = surf(x) + 60 + r() * 80; y < H; y += 140 + r() * 60) { g.fillStyle = 'rgba(200,150,60,.18)'; g.fillRect(x - w / 2 - 4, y, w + 8, 6); } }
+      for (let i = 0; i < 6; i++) { const x = r() * W, L = H * (0.12 + r() * 0.25); g.strokeStyle = 'rgba(70,60,60,.7)'; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(x, surf(x)); g.lineTo(x, surf(x) + L); g.stroke(); g.setLineDash([]); g.fillStyle = '#3a3036'; g.beginPath(); g.moveTo(x - 9, surf(x) + L); g.lineTo(x + 9, surf(x) + L); g.lineTo(x + 5, surf(x) + L + 9); g.lineTo(x - 5, surf(x) + L + 9); g.fill(); U.glow(g, x, surf(x) + L - 4, 40, 'rgba(255,140,50,A)', 0.4); g.fillStyle = '#ffcf6a'; U.ellipse(g, x, surf(x) + L - 3, 4, 5); g.fill(); }
+      // mist bands, then the abyss glowing from the molten river
+      for (let i = 0; i < 4; i++) { const y = H * (0.5 + i * 0.12); const mg = g.createLinearGradient(0, y - 40, 0, y + 40); mg.addColorStop(0, 'rgba(120,80,70,0)'); mg.addColorStop(0.5, 'rgba(120,80,70,.12)'); mg.addColorStop(1, 'rgba(120,80,70,0)'); g.fillStyle = mg; g.fillRect(0, y - 40, W, 80); }
       const mg = g.createLinearGradient(0, my, 0, H); mg.addColorStop(0, '#ffb43a'); mg.addColorStop(0.3, '#ff6a1a'); mg.addColorStop(1, '#8a1a08'); g.fillStyle = mg; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 20) g.lineTo(x, my + Math.sin(x * 0.03) * 3); g.lineTo(W, H); g.fill();
-      const heat = g.createLinearGradient(0, my - 160, 0, my); heat.addColorStop(0, 'rgba(255,90,20,0)'); heat.addColorStop(1, 'rgba(255,90,20,.35)'); g.fillStyle = heat; g.fillRect(0, my - 160, W, 160);
-      // depth shading
-      const sh = g.createLinearGradient(0, H * 0.1, 0, H); sh.addColorStop(0, 'rgba(0,0,0,.12)'); sh.addColorStop(0.55, 'rgba(0,0,0,.35)'); sh.addColorStop(0.85, 'rgba(0,0,0,.15)'); g.fillStyle = sh; g.fillRect(0, 0, W, H);
+      const heat = g.createLinearGradient(0, my - 220, 0, my); heat.addColorStop(0, 'rgba(255,90,20,0)'); heat.addColorStop(1, 'rgba(255,90,20,.4)'); g.fillStyle = heat; g.fillRect(0, my - 220, W, 220);
+      // the cavern roof: a band of rock under the surface with stalactites
+      g.fillStyle = '#2a2228'; g.beginPath(); g.moveTo(0, 0); for (let x = 0; x <= W; x += 10) g.lineTo(x, surf(x) + 34 + Math.sin(x * 0.05) * 6); g.lineTo(W, 0); g.fill();
+      for (let x = 6; x < W; x += 14 + r() * 26) { const y = surf(x) + 32, L = 10 + r() * 40; g.fillStyle = r() < 0.5 ? '#2a2228' : '#332a30'; g.beginPath(); g.moveTo(x - 5 - L * 0.1, y); g.lineTo(x + 5 + L * 0.1, y); g.lineTo(x, y + L); g.fill(); }
       g.restore();
       // surface: snowy crust, pines
       g.fillStyle = '#e8eef8'; g.beginPath(); g.moveTo(0, surf(0) - 3); for (let x = 0; x <= W; x += 10) g.lineTo(x, surf(x) - 3); for (let x = W; x >= 0; x -= 10) g.lineTo(x, surf(x) + 5 + Math.sin(x * 0.2) * 2); g.fill();
       for (let i = 0; i < W / 40; i++) { const x = r() * W, yy = surf(x) - 2, h = 18 + r() * 22; g.fillStyle = '#16203a'; g.beginPath(); g.moveTo(x, yy - h); g.lineTo(x + h * 0.32, yy); g.lineTo(x - h * 0.32, yy); g.fill(); g.fillStyle = 'rgba(230,240,255,.7)'; g.beginPath(); g.moveTo(x, yy - h); g.lineTo(x + h * 0.12, yy - h * 0.6); g.lineTo(x - h * 0.12, yy - h * 0.6); g.fill(); }
     });
-    // hidden gems (revealed by the lantern)
-    const r2 = U.rng(99); gems = Array.from({ length: Math.round(W * H / 22000) }, () => ({ x: r2() * W, y: surf(0) + 40 + r2() * (H - 120), c: U.pick(['#ff4d6d', '#4dd2ff', '#7cff4f', '#ffd23f', '#c77dff']), ph: r2() * TAU, s: 3 + r2() * 3 }));
+    gems = [];
   }
 
   // ------------------------------------------------------------ halls + tunnels (cached)
-  function hallArch(g, h, inset = 0) { const { x0, x1, ceil, floor, arch } = h; g.beginPath(); g.moveTo(x0 + inset, floor); g.lineTo(x0 + inset, ceil + arch); g.quadraticCurveTo(x0 + inset, ceil + inset, (x0 + x1) / 2, ceil + inset); g.quadraticCurveTo(x1 - inset, ceil + inset, x1 - inset, ceil + arch); g.lineTo(x1 - inset, floor); g.closePath(); }
+  function hallArch(g, h, inset = 0) { const { x0, x1, ceil, floor, arch } = h, c = arch * 0.9; g.beginPath(); g.moveTo(x0 + inset, floor); g.lineTo(x0 + inset, ceil + c); g.lineTo(x0 + c * 0.45 + inset, ceil + c * 0.45 + inset * 0.4); g.lineTo(x0 + c + inset * 0.6, ceil + inset); g.lineTo(x1 - c - inset * 0.6, ceil + inset); g.lineTo(x1 - c * 0.45 - inset, ceil + c * 0.45 + inset * 0.4); g.lineTo(x1 - inset, ceil + c); g.lineTo(x1 - inset, floor); g.closePath(); }
   // furniture sets for a hall's end alcove, drawn between xa and xb standing on the floor line fy
   function alcove(g, kind, xa, xb, fy, r, h) {
     const w = xb - xa, cx = (xa + xb) / 2; if (w < 40) return;
@@ -119,7 +113,7 @@ Modes.dwarf = function (E) {
       if (x1 - x0 < 190) { const d = (190 - (x1 - x0)) / 2; x0 -= d; x1 += d; } const ceil = c.y0 - 56, floor = c.y1 + 76;
       return { c, k, x0, x1, w: x1 - x0, ceil, floor, arch: Math.min(70, (x1 - x0) * 0.18), seed: c.seed, mid: (x0 + x1) / 2, extL, extR, big: c.n >= 3, throne: c.n >= 3 && c.n === biggestN };
     });
-    torches = []; dig = []; forges = []; tunnels = [];
+    torches = []; dig = []; forges = []; tunnels = []; runes = [];
     // MST of halls -> tunnels between floor-level doors
     const N = halls.length; if (N > 1) { const inT = [0]; while (inT.length < N) { let b = null; for (const i of inT) for (let j = 0; j < N; j++) if (!inT.includes(j)) { const d = U.dist(halls[i].mid, halls[i].floor, halls[j].mid, halls[j].floor); if (!b || d < b.d) b = { i, j, d }; } inT.push(b.j); const A = halls[b.i], B = halls[b.j], L = A.mid < B.mid ? A : B, R = L === A ? B : A;
       let ax = L.x1 - 4, bx = R.x0 + 4; const ay = L.floor - 4, by = R.floor - 4; if (bx - ax < 60) { ax = L.mid + L.w * 0.25; bx = R.mid - R.w * 0.25; }
@@ -137,6 +131,34 @@ Modes.dwarf = function (E) {
     // the hoard cavern: a pocket in the deep rock where something big sleeps on gold
     hoard = null;
     { let best = null, bs = -1; const my = magmaY(), hr = U.rng(77); for (let i = 0; i < 160; i++) { const x = 140 + hr() * (E.w - 280), y = E.h * 0.55 + hr() * Math.max(10, my - 90 - E.h * 0.55); let d = 1e9; for (const ic of E.icons) d = Math.min(d, Math.hypot((ic.cx - x) / 1.6, ic.cy + 20 - y) - 90); for (const h of halls) d = Math.min(d, Math.max(h.x0 - x, x - h.x1, h.ceil - y, y - h.floor) - 140); for (const t of tunnels.concat(galleries)) for (const [px, py] of t.pts) d = Math.min(d, Math.hypot((px - x) / 1.6, py - y) - 80); if (d > bs) { bs = d; best = { x, y }; } } if (best && bs > 10) hoard = { x: best.x, y: best.y, ph: 1.3 }; }
+    // ---- colossal stone pillars rise out of the abyss; every hall is carved into the top of one, rock spans carry
+    // the tunnels between them. Painted as one mass (lit rim, faceted stone, fluting, gold bands, fog at the foot).
+    const Hh = E.h, cols = halls.map((h) => { const q = U.rng(h.seed + 9), L = h.x0 - 74, R = h.x1 + 74, T = h.ceil - 64, fl = (Hh - h.floor) * 0.18;
+      const pts = [[L - fl, Hh + 10], [L - fl * 0.4 + (q() - 0.5) * 16, U.lerp(Hh, h.floor, 0.5)], [L + (q() - 0.5) * 10, h.floor + 40], [L, T + 30], [L + 26, T + 8], [L + 40, T], [R - 40, T], [R - 26, T + 8], [R, T + 30], [R + (q() - 0.5) * 10, h.floor + 40], [R + fl * 0.4 + (q() - 0.5) * 16, U.lerp(Hh, h.floor, 0.5)], [R + fl, Hh + 10]];
+      return { h, pts, L, R, T }; });
+    if (hoard) cols.push({ pts: [[hoard.x - 170, Hh + 10], [hoard.x - 150, hoard.y + 60], [hoard.x - 140, hoard.y - 40], [hoard.x - 60, hoard.y - 80], [hoard.x + 60, hoard.y - 80], [hoard.x + 140, hoard.y - 40], [hoard.x + 150, hoard.y + 60], [hoard.x + 170, Hh + 10]] });
+    const spans = tunnels.concat(galleries).map((t) => t.pts);
+    const massPath = (t, grow) => { t.beginPath(); for (const c of cols) { c.pts.forEach(([x, y], i) => (i ? t.lineTo(x, y) : t.moveTo(x, y))); t.closePath(); } t.fill(); t.lineCap = 'round'; t.lineJoin = 'round'; t.lineWidth = 112 + grow * 2; for (const P of spans) { t.beginPath(); P.forEach(([x, y], i) => (i ? t.lineTo(x, y - 30) : t.moveTo(x, y - 30))); t.stroke(); } if (grow) { t.lineWidth = grow * 2; for (const c of cols) { t.beginPath(); c.pts.forEach(([x, y], i) => (i ? t.lineTo(x, y) : t.moveTo(x, y))); t.closePath(); t.stroke(); } } };
+    H.layer(0.9, (t) => { t.fillStyle = t.strokeStyle = '#8a5a3a'; massPath(t, 3); }, 3);
+    H.layer(1, (t) => {
+      t.fillStyle = t.strokeStyle = '#3a3036'; massPath(t, 0);
+      t.globalCompositeOperation = 'source-atop'; const q = U.rng(321);
+      const sg = t.createLinearGradient(0, 0, 0, Hh); sg.addColorStop(0, '#4a3e42'); sg.addColorStop(0.6, '#2e262c'); sg.addColorStop(1, '#1a1418'); t.fillStyle = sg; t.fillRect(0, 0, E.w, Hh);
+      for (let i = 0; i < E.w * Hh / 2600; i++) { const x = q() * E.w, y = q() * Hh, s = 14 + q() * 40; t.fillStyle = q() < 0.45 ? 'rgba(255,225,200,.05)' : 'rgba(0,0,0,.2)'; t.beginPath(); t.moveTo(x, y); t.lineTo(x + s, y + s * (0.4 + q())); t.lineTo(x - s * 0.6, y + s * (0.6 + q())); t.fill(); }
+      for (const c of cols) { if (!c.h) continue; const h = c.h; t.strokeStyle = 'rgba(0,0,0,.35)'; t.lineWidth = 2; for (let x = h.x0 - 40; x < h.x1 + 40; x += 26) { t.beginPath(); t.moveTo(x, h.floor + 52); t.lineTo(x + (x - h.mid) * 0.12, Hh); t.stroke(); } t.fillStyle = 'rgba(210,160,70,.55)'; t.fillRect(c.L - 20, h.floor + 40, c.R - c.L + 40, 5); t.fillStyle = 'rgba(210,160,70,.3)'; t.fillRect(c.L - 30, h.floor + 120, c.R - c.L + 60, 3);
+        t.fillStyle = 'rgba(0,0,0,.25)'; for (let x = c.L + 44; x < c.R - 44; x += 16) t.fillRect(x, c.T - 2, 8, 6); }
+      for (const h of halls) U.glow(t, h.mid, (h.ceil + h.floor) / 2, Math.max(h.w, h.floor - h.ceil) * 1.1, 'rgba(255,150,70,A)', 0.22);
+      const fog = t.createLinearGradient(0, Hh * 0.62, 0, Hh); fog.addColorStop(0, 'rgba(26,18,22,0)'); fog.addColorStop(1, 'rgba(60,20,12,.85)'); t.fillStyle = fog; t.fillRect(0, Hh * 0.62, E.w, Hh * 0.38);
+    });
+    // braziers on the pillar tops, a great gear set into the side of the biggest pillars, a fall of molten gold
+    gears = []; braziers = [];
+    for (const c of cols) { if (!c.h) continue; for (const bx of [c.L + 52, c.R - 52]) { if (U.onIcon(E.icons, bx, c.T - 20, 20)) continue; g.fillStyle = '#2a2228'; g.fillRect(bx - 4, c.T - 18, 8, 18); g.fillStyle = '#4a3e3a'; g.beginPath(); g.moveTo(bx - 13, c.T - 26); g.lineTo(bx + 13, c.T - 26); g.lineTo(bx + 8, c.T - 16); g.lineTo(bx - 8, c.T - 16); g.fill(); g.fillStyle = '#c9a43a'; g.fillRect(bx - 13, c.T - 27, 26, 2); braziers.push({ x: bx, y: c.T - 30, ph: Math.random() * 6 }); }
+      if (c.h.big) { const side = c.h.seed % 2 ? 1 : -1, gx = side > 0 ? c.R - 6 : c.L + 6, gy = c.h.floor + 90; if (gy < Hh - 80 && !U.onIcon(E.icons, gx, gy, 50)) gears.push({ x: gx, y: gy, R: 34, dir: side, n: 10 }, { x: gx - side * 40, y: gy + 44, R: 20, dir: -side, n: 7 }); } }
+    { let best = E.w * 0.5, bs = -1; for (let x = 60; x < E.w - 60; x += 20) { let d = 1e9; for (const c of cols) d = Math.min(d, Math.max(c.pts[0][0] - x, x - c.pts[c.pts.length - 1][0], 0) + (x > c.L && x < c.R ? -200 : 0)); for (const ic of E.icons) d = Math.min(d, Math.abs(ic.cx - x) - 50); if (d > bs) { bs = d; best = x; } } goldFall = bs > 20 ? { x: best } : null; }
+    // hidden gems sit in the stone (the lantern finds them)
+    { const q = U.rng(99), inSpan = (x, y) => spans.some((P) => { for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1, f = U.clamp(((x - ax) * dx + (y - ay + 30) * dy) / l2, 0, 1); const d = Math.hypot(x - ax - dx * f, y - ay + 30 - dy * f); if (d < 54 && d > 32) return true; } return false; });
+      gems = []; for (let i = 0; i < 1400 && gems.length < E.w * Hh / 26000; i++) { const x = q() * E.w, y = surf(x) + 40 + q() * (Hh - 120); const inCol = cols.some((c) => { let k = false; const P = c.pts; for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > y) !== (P[b][1] > y) && x < (P[b][0] - P[a][0]) * (y - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) k = !k; return k; });
+        if (!(inCol || inSpan(x, y)) || halls.some((h) => x > h.x0 - 20 && x < h.x1 + 20 && y > h.ceil - 20 && y < h.floor + 30)) continue; gems.push({ x, y, c: U.pick(['#ff4d6d', '#4dd2ff', '#7cff4f', '#ffd23f', '#c77dff']), ph: q() * TAU, s: 3 + q() * 3 }); } }
     if (hoard) { const { x, y } = hoard, rr = U.rng(5150);
       g.fillStyle = '#6a5a52'; g.save(); g.translate(x, y); g.scale(1, 0.5); g.translate(-x, -y); U.blob(g, x, y, 128, 4242, 0.12, 40); g.fill(); g.fillStyle = '#160f12'; U.blob(g, x, y, 116, 4242, 0.12, 40); g.fill(); g.restore();
       for (let i = 0; i < 9; i++) { const sx = x - 100 + i * 25 + rr() * 10, L = 8 + rr() * 16; g.fillStyle = '#3a3036'; g.beginPath(); g.moveTo(sx - 5, y - 56 + Math.abs(sx - x) * 0.18); g.lineTo(sx + 5, y - 56 + Math.abs(sx - x) * 0.18); g.lineTo(sx, y - 56 + Math.abs(sx - x) * 0.18 + L); g.fill(); }
@@ -162,24 +184,36 @@ Modes.dwarf = function (E) {
     for (const h of halls) {
       const { x0, x1, w, ceil, floor, mid, k, c } = h, r = U.rng(h.seed);
       g.save(); g.globalAlpha = k;
-      // carved stone frame
-      g.fillStyle = '#7a6a60'; hallArch(g, { ...h, x0: x0 - 12, x1: x1 + 12, ceil: ceil - 12, floor: floor + 16 }); g.fill();
-      g.save(); hallArch(g, { ...h, x0: x0 - 12, x1: x1 + 12, ceil: ceil - 12, floor: floor + 16 }); g.clip(); g.strokeStyle = 'rgba(30,20,20,.5)'; g.lineWidth = 1.5; for (let a = 0; a < 60; a++) { const f = a / 60; const px = U.lerp(x0 - 12, x1 + 12, f); g.beginPath(); g.moveTo(px, ceil - 14); g.lineTo(px, ceil + 4); g.stroke(); } g.restore();
-      // back wall: warm brick, lit
+      // massive frame of dark stone with a gold inlay line
+      const outer = { ...h, x0: x0 - 16, x1: x1 + 16, ceil: ceil - 30, floor: floor + 18 };
+      g.fillStyle = '#241c22'; hallArch(g, outer); g.fill();
+      g.strokeStyle = '#c9a43a'; g.lineWidth = 2; hallArch(g, { ...h, x0: x0 - 8, x1: x1 + 8, ceil: ceil - 22, floor: floor + 18 }); g.stroke();
+      // rune band over the hall: dark lintel with gold chevrons and a diamond emblem in the middle
+      { const by = ceil - 30, bw = w - h.arch * 1.4; g.fillStyle = '#16121a'; g.fillRect(mid - bw / 2, by + 4, bw, 14); g.strokeStyle = '#c9a43a'; g.lineWidth = 1.4; g.beginPath(); for (let x = mid - bw / 2 + 4, k = 0; x < mid + bw / 2 - 4; x += 8, k++) g.lineTo(x, by + (k % 2 ? 7 : 15)); g.stroke();
+        g.fillStyle = '#16121a'; g.beginPath(); g.moveTo(mid, by - 6); g.lineTo(mid + 16, by + 11); g.lineTo(mid, by + 28); g.lineTo(mid - 16, by + 11); g.fill(); g.strokeStyle = '#e8c547'; g.lineWidth = 2; g.stroke(); g.fillStyle = '#e8c547'; g.fillRect(mid - 6, by + 6, 12, 4); g.fillRect(mid - 1.5, by + 9, 3, 10); runes.push({ x: mid, y: by + 11, r: 22, h }); }
+      // back wall: polished dark stone with a carved diamond lattice, lit warm from the floor
       hallArch(g, h); g.save(); g.clip();
-      const wg = g.createLinearGradient(0, ceil, 0, floor); wg.addColorStop(0, '#2e221e'); wg.addColorStop(1, '#3c2c24'); g.fillStyle = wg; g.fillRect(x0, ceil, w, floor - ceil);
-      for (let y = floor - 16, row = 0; y > ceil - 20; y -= 16, row++) for (let x = x0 - 30 + (row % 2) * 22; x < x1; x += 44) { g.fillStyle = `rgba(${90 + r() * 30},${62 + r() * 20},${50 + r() * 16},.55)`; g.fillRect(x + 1, y + 1, 42, 14); }
-      g.fillStyle = 'rgba(10,6,6,.35)'; for (const ic of c.icons) { g.beginPath(); g.roundRect(ic.cx - 46, ic.cy - 40, 92, 112, 10); g.fill(); }
-      const vg = g.createRadialGradient(mid, floor - 40, 20, mid, (ceil + floor) / 2, Math.max(w, floor - ceil) * 0.75); vg.addColorStop(0, 'rgba(255,170,90,.12)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(x0, ceil, w, floor - ceil);
+      const wg = g.createLinearGradient(0, ceil, 0, floor); wg.addColorStop(0, '#1c161c'); wg.addColorStop(1, '#36261e'); g.fillStyle = wg; g.fillRect(x0, ceil - 40, w, floor - ceil + 40);
+      g.strokeStyle = 'rgba(255,200,140,.07)'; g.lineWidth = 2; const D = 46; for (let k = -Math.ceil((floor - ceil) / D) - 2; k < w / D + 2; k++) { g.beginPath(); g.moveTo(x0 + k * D, floor); g.lineTo(x0 + k * D + (floor - ceil + 40), ceil - 40); g.stroke(); g.beginPath(); g.moveTo(x0 + k * D, ceil - 40); g.lineTo(x0 + k * D + (floor - ceil + 40), floor); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x0, ceil - 40, w, 22);
+      // glowing rune strips on the wall where no icon sits
+      for (let x = x0 + 46; x < x1 - 46; x += 70) { if (c.icons.some((ic) => Math.abs(ic.cx - x) < 50)) continue; const y0 = ceil + h.arch * 0.6, y1 = floor - 40; if (y1 - y0 < 40) continue; g.fillStyle = 'rgba(10,8,12,.6)'; g.fillRect(x - 5, y0, 10, y1 - y0); runes.push({ x, y0, y1, strip: true, h, ph: r() * TAU }); }
+      g.fillStyle = 'rgba(8,6,10,.35)'; for (const ic of c.icons) { g.beginPath(); g.roundRect(ic.cx - 46, ic.cy - 40, 92, 112, 10); g.fill(); }
+      const vg = g.createRadialGradient(mid, floor - 30, 20, mid, (ceil + floor) / 2, Math.max(w, floor - ceil) * 0.75); vg.addColorStop(0, 'rgba(255,170,90,.16)'); vg.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vg; g.fillRect(x0, ceil - 40, w, floor - ceil + 40);
       g.restore();
-      // pillars at both ends
-      for (const px of [x0 + 16, x1 - 16]) { g.fillStyle = '#8a7a6e'; g.fillRect(px - 11, ceil + h.arch * 0.5, 22, floor - ceil - h.arch * 0.5); g.fillStyle = '#a89888'; g.fillRect(px - 15, ceil + h.arch * 0.5, 30, 10); g.fillRect(px - 15, floor - 12, 30, 12); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(px + 3, ceil + h.arch * 0.5 + 10, 6, floor - ceil - h.arch * 0.5 - 22); g.strokeStyle = 'rgba(255,230,200,.25)'; g.lineWidth = 1; for (let y = ceil + h.arch * 0.5 + 20; y < floor - 16; y += 30) { g.beginPath(); g.moveTo(px - 10, y); g.lineTo(px + 10, y); g.stroke(); } }
-      // banners between icons
-      for (let i = 0, n = 0; i < 20 && n < Math.floor(w / 220) + 1; i++) { const bx = x0 + 50 + r() * (w - 100), by = ceil + h.arch * 0.3 + 6; if (U.onIcon(c.icons, bx, by + 30, 18) || U.onIcon(c.icons, bx, by + 70, 18)) continue; n++; const col = U.pick(['#8a1f24', '#1f4a8a', '#2a6a2e']); g.fillStyle = '#c9a43a'; g.fillRect(bx - 16, by - 2, 32, 4); g.fillStyle = col; g.beginPath(); g.moveTo(bx - 13, by); g.lineTo(bx + 13, by); g.lineTo(bx + 13, by + 66); g.lineTo(bx, by + 56); g.lineTo(bx - 13, by + 66); g.fill(); g.strokeStyle = '#c9a43a'; g.lineWidth = 1.5; g.strokeRect(bx - 10, by + 4, 20, 48); g.fillStyle = '#e0c050'; g.fillRect(bx - 1.5, by + 16, 3, 22); g.fillRect(bx - 7, by + 14, 14, 6); }
+      // square pillars with stepped capitals and gold bands
+      for (const px of [x0 + 16, x1 - 16]) { const pt = ceil + h.arch * 0.7; g.fillStyle = '#3e3438'; g.fillRect(px - 12, pt, 24, floor - pt); g.fillStyle = 'rgba(255,220,180,.08)'; g.fillRect(px - 12, pt, 6, floor - pt); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(px + 6, pt, 6, floor - pt);
+        g.fillStyle = '#4e4246'; g.fillRect(px - 16, pt - 6, 32, 8); g.fillRect(px - 20, pt - 12, 40, 6); g.fillRect(px - 16, floor - 10, 32, 10); g.fillStyle = '#c9a43a'; g.fillRect(px - 20, pt - 13, 40, 2); g.fillRect(px - 12, pt + 24, 24, 3); g.fillRect(px - 12, floor - 30, 24, 3); }
+      // chandeliers hanging from the ceiling (between the icons)
+      for (let i = 0, n = 0; i < 30 && n < Math.max(1, Math.floor(w / 300)); i++) { const cx = x0 + 60 + r() * (w - 120), cy = ceil + 30; if (U.onIcon(c.icons, cx, cy + 10, 30) || runes.some((q) => q.chand && Math.abs(q.x - cx) < 120)) continue; n++;
+        g.strokeStyle = '#5a5054'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, ceil - 8); g.lineTo(cx, cy); g.moveTo(cx, cy - 6); g.lineTo(cx - 16, cy); g.moveTo(cx, cy - 6); g.lineTo(cx + 16, cy); g.stroke(); g.fillStyle = '#6a5a3a'; U.ellipse(g, cx, cy, 18, 3); g.fill(); g.fillStyle = '#c9a43a'; U.ellipse(g, cx, cy - 1, 18, 1.2); g.fill();
+        for (const dx of [-15, -5, 5, 15]) { g.fillStyle = '#efe0c0'; g.fillRect(cx + dx - 1.5, cy - 8, 3, 7); torches.push({ x: cx + dx, y: cy - 10, h, ph: r() * TAU, small: true }); } runes.push({ x: cx, chand: true }); }
+      // banners between icons (angular, gold-trimmed)
+      for (let i = 0, n = 0; i < 20 && n < Math.floor(w / 220) + 1; i++) { const bx = x0 + 50 + r() * (w - 100), by = ceil + h.arch * 0.5 + 6; if (U.onIcon(c.icons, bx, by + 30, 18) || U.onIcon(c.icons, bx, by + 70, 18) || runes.some((q) => q.strip && Math.abs(q.x - bx) < 24)) continue; n++; const col = U.pick(['#8a1f24', '#1f4a8a', '#2a6a2e']); g.fillStyle = '#c9a43a'; g.fillRect(bx - 16, by - 2, 32, 4); g.fillStyle = col; g.beginPath(); g.moveTo(bx - 13, by); g.lineTo(bx + 13, by); g.lineTo(bx + 13, by + 60); g.lineTo(bx, by + 72); g.lineTo(bx - 13, by + 60); g.fill(); g.strokeStyle = '#c9a43a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(bx - 9, by + 4); g.lineTo(bx + 9, by + 4); g.lineTo(bx + 9, by + 56); g.lineTo(bx, by + 64); g.lineTo(bx - 9, by + 56); g.closePath(); g.stroke(); g.fillStyle = '#e0c050'; g.beginPath(); g.moveTo(bx, by + 16); g.lineTo(bx + 7, by + 28); g.lineTo(bx, by + 40); g.lineTo(bx - 7, by + 28); g.fill(); }
       // torches on the wall
       for (let i = 0, n = 0; i < 40 && n < 2 + Math.floor(w / 260); i++) { const tx = x0 + 34 + r() * (w - 68), ty = U.lerp(ceil + h.arch, floor - 40, 0.2 + r() * 0.5); if (U.onIcon(c.icons, tx, ty, 16) || torches.some((q) => U.dist(q.x, q.y, tx, ty) < 90)) continue; n++; g.fillStyle = '#3a2a1a'; g.fillRect(tx - 2, ty, 4, 16); g.fillStyle = '#6a6a72'; g.beginPath(); g.moveTo(tx - 6, ty); g.lineTo(tx + 6, ty); g.lineTo(tx + 3, ty + 5); g.lineTo(tx - 3, ty + 5); g.fill(); torches.push({ x: tx, y: ty - 4, h, ph: r() * TAU }); }
       // floor: thick flagstones
-      g.fillStyle = '#5e5048'; g.fillRect(x0 - 12, floor, w + 24, 16); g.strokeStyle = 'rgba(20,10,10,.5)'; g.lineWidth = 1; for (let x = x0 - 12; x < x1 + 12; x += 26) { g.beginPath(); g.moveTo(x, floor); g.lineTo(x, floor + 16); g.stroke(); } g.fillStyle = 'rgba(255,220,180,.15)'; g.fillRect(x0 - 12, floor, w + 24, 2);
+      { const fg = g.createLinearGradient(0, floor, 0, floor + 18); fg.addColorStop(0, '#4a3c3a'); fg.addColorStop(1, '#2a2226'); g.fillStyle = fg; g.fillRect(x0 - 16, floor, w + 32, 18); g.fillStyle = '#c9a43a'; g.fillRect(x0 - 16, floor, w + 32, 2); g.fillStyle = 'rgba(255,200,140,.12)'; for (let x = x0 - 16; x < x1 + 16; x += 30) { g.beginPath(); g.moveTo(x, floor + 3); g.lineTo(x + 15, floor + 10); g.lineTo(x, floor + 17); g.lineTo(x - 15, floor + 10); g.closePath(); g.fill(); } g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x0 - 16, floor + 14, w + 32, 4); }
       // furniture on free floor
       const freeX = (x, half) => !c.icons.some((ic) => Math.abs(ic.cx - x) < 46 + half && ic.cy + 70 > floor - 40);
       const items = r() < 0.5 || forges.length ? ['barrels', 'table', 'shelf', 'crates', 'anvil'] : ['forge', 'barrels', 'table', 'crates'];
@@ -206,7 +240,7 @@ Modes.dwarf = function (E) {
   // Hanging lanterns on the beams, barrels/crates/sacks/rope/pickaxes/ore piles on the tunnel floor, glowing cave
   // mushrooms, cobwebs and stalactites, plus wider niches: a bunk room (a snoring dwarf), a rune shrine, an ale
   // cellar and a mushroom farm. Bats hang from the tunnel roof and scatter from the lantern.
-  let lamps = [], shrooms = [], niches = [], bats = [], glints = [], galleries = [], hoard = null;
+  let lamps = [], shrooms = [], niches = [], bats = [], glints = [], galleries = [], hoard = null, gears = [], braziers = [], goldFall = null, runes = [];
   function furnishTunnels(g, icons) {
     lamps = []; niches = []; bats = [];
     const inHall = (x, y) => halls.some((h) => x > h.x0 - 24 && x < h.x1 + 24 && y > h.ceil - 20 && y < h.floor + 24);
@@ -260,7 +294,7 @@ Modes.dwarf = function (E) {
     const m = E.mouse;
     for (const b of bats) {
       b.ph += dt;
-      if (b.state === 'hang') { if (m.power > 0.3 && U.dist(m.x, m.y, b.hx, b.hy) < 90) { b.state = 'fly'; b.t = U.rand(5, 9); b.vx = U.rand(-60, 60); b.vy = U.rand(40, 80); if (quipCool < 0 && Math.random() < 0.3) { E.say(b.hx, b.hy + 20, U.pick(['*SCREEEE*', 'turn that off!', 'we were SLEEPING']), 1.8); quipCool = 6; } } }
+      if (b.state === 'hang') { if (m.power > 0.3 && U.dist(m.x, m.y, b.hx, b.hy) < 90) { b.state = 'fly'; b.t = U.rand(5, 9); b.vx = U.rand(-60, 60); b.vy = U.rand(40, 80); if (quipCool < 0 && Math.random() < 0.3) { E.say(b.hx, b.hy + 20, U.pick(['some of us work nights!', 'lights OFF, this is a bat dormitory', 'you woke the whole colony. happy?']), 1.8); quipCool = 6; } } }
       else { b.t -= dt; const tx = b.t > 1.5 ? b.hx + Math.cos(b.ph * 2.3) * 60 : b.hx, ty = b.t > 1.5 ? b.hy + 20 + Math.sin(b.ph * 3.1) * 16 : b.hy; b.vx += (tx - b.x) * 3 * dt; b.vy += (ty - b.y) * 3 * dt; b.vx *= 1 - dt * 1.5; b.vy *= 1 - dt * 1.5; b.x += b.vx * dt; b.y += b.vy * dt; if (b.t < 0 && U.dist(b.x, b.y, b.hx, b.hy) < 6) { b.state = 'hang'; b.x = b.hx; b.y = b.hy; } }
     }
   }
@@ -280,7 +314,7 @@ Modes.dwarf = function (E) {
     // smoke from the nostrils + snore
     const u = (t * 0.35) % 1; g.fillStyle = `rgba(150,140,140,${0.35 * Math.sin(u * Math.PI)})`; U.circle(g, x - 70 - u * 18, y + 12 - u * 26, 3 + u * 7); g.fill();
     if (!stir) { g.fillStyle = 'rgba(255,230,200,.8)'; g.font = '700 11px "Segoe UI", sans-serif'; g.textAlign = 'left'; for (let k = 0; k < 3; k++) { const v = ((t * 0.4 + k / 3) % 1); g.globalAlpha = Math.sin(v * Math.PI); g.fillText('Z', x - 40 + v * 20 + k * 3, y - 24 - v * 30); } g.globalAlpha = 1; }
-    else if (quipCool < 0) { E.say(x - 46, y - 30, U.pick(['...who goes there?', 'MINE. ALL MINE.', 'touch the gold. I dare you.']), 2.4); quipCool = 8; }
+    else if (quipCool < 0) { E.say(x - 46, y - 30, U.pick(['I can smell a burglar. and lantern oil.', 'every coin is counted. twice.', 'touch the gold and you become the gold', 'five more centuries, then I get up']), 2.4); quipCool = 8; }
   }
   function drawTunnelLife(g, t) {
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -315,7 +349,7 @@ Modes.dwarf = function (E) {
       if (Math.abs(dd) > 3) { d.dir = Math.sign(dd); d.x += d.dir * 34 * dt; }
       else { d.wait -= dt; if (d.wait < 0) { const opts = tunnels.filter((q) => q.a === h || q.b === h); if (opts.length && Math.random() < 0.6) { const q = U.pick(opts), fromA = q.a === h; const [ex] = routePoint(q, fromA ? 0 : 1); d.tx = ex; d.next = { t: q, dir: fromA ? 1 : -1 }; } else { d.tx = U.rand(h.x0 + 30, h.x1 - 30); d.next = null; } d.wait = U.rand(1.5, 5); } }
       if (d.next && Math.abs(d.tx - d.x) <= 3) { d.route = d.next; d.u = d.next.dir > 0 ? 0 : 1; d.next = null; d.hall = null; }
-      if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(d.x, d.y - 40, U.pick(['diggy diggy hole', 'I smell gold', 'who stole my ale?', 'beards before bards', 'rock and stone!', 'more halls, more icons']), 2.4); quipCool = 9; }
+      if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(d.x, d.y - 40, U.pick(['we dug too deep. again. worth it.', 'my beard has its own pension plan', 'who drank my ale? it was me. I forgive me.', 'an honest day of hitting rocks', 'elves would have put a fountain here', 'more halls, more icons']), 2.4); quipCool = 9; }
     }
     // minecarts shuttle on the rails
     if (carts.length < Math.min(3, tunnels.length) && Math.random() < dt * 0.3) { const q = U.pick(tunnels); carts.push({ t: q, u: 0, dir: 1, load: U.pick(['gold', 'gems', 'coal']) }); }
@@ -364,7 +398,19 @@ Modes.dwarf = function (E) {
     g.fillStyle = 'rgba(255,230,140,.6)'; for (let i = 0; i < 8; i++) { const x = ((i * 197 + t * 14) % W), y = my + 3; U.circle(g, x, y, 2 + Math.sin(t * 3 + i) * 1); g.fill(); }
     // hall glow spilling into the rock
     g.save(); g.globalCompositeOperation = 'lighter'; for (const h of halls) U.glow(g, h.mid, (h.ceil + h.floor) / 2, Math.max(h.w, h.floor - h.ceil) * 0.9, 'rgba(255,150,70,A)', 0.12 * h.k); g.restore();
+    if (goldFall) { const x = goldFall.x, y0 = surf(x) + 30; g.save(); g.globalCompositeOperation = 'lighter'; for (let y = y0; y < my; y += 70) U.glow(g, x, y, 46, 'rgba(255,170,50,A)', 0.22); U.glow(g, x, my, 90, 'rgba(255,190,80,A)', 0.6); g.restore();
+      g.fillStyle = '#e8902a'; g.fillRect(x - 9, y0, 18, my - y0); g.fillStyle = '#ffcf5a'; g.fillRect(x - 5, y0, 10, my - y0); g.save(); g.setLineDash([22, 36]); g.lineDashOffset = -t * 140; g.strokeStyle = 'rgba(255,245,190,.9)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 2, y0); g.lineTo(x - 2, my); g.stroke(); g.lineDashOffset = -t * 110 + 17; g.beginPath(); g.moveTo(x + 4, y0); g.lineTo(x + 4, my); g.stroke(); g.restore();
+      g.fillStyle = '#4a3e3a'; g.beginPath(); g.moveTo(x - 26, y0 - 6); g.lineTo(x + 26, y0 - 6); g.lineTo(x + 14, y0 + 8); g.lineTo(x - 14, y0 + 8); g.fill(); g.fillStyle = '#c9a43a'; g.fillRect(x - 26, y0 - 7, 52, 2);
+      g.fillStyle = '#ffd36b'; for (let k = 0; k < 5; k++) { const a = t * 4 + k * 1.3; U.ellipse(g, x + Math.sin(a) * 26, my + 2 - Math.abs(Math.cos(a)) * 6, 4, 2); g.fill(); } }
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
+    // great gears turning in the pillars
+    for (const gr of gears) { const a = t * 0.35 * gr.dir * (34 / gr.R); g.save(); g.translate(gr.x, gr.y); g.rotate(a); g.fillStyle = '#5a4a3a'; g.beginPath(); for (let k = 0; k < gr.n * 2; k++) { const aa = k / (gr.n * 2) * TAU, rr = k % 2 ? gr.R : gr.R + 7; g.lineTo(Math.cos(aa - 0.12) * rr, Math.sin(aa - 0.12) * rr); g.lineTo(Math.cos(aa + 0.12) * rr, Math.sin(aa + 0.12) * rr); } g.closePath(); g.fill(); g.strokeStyle = '#c9a43a'; g.lineWidth = 2; U.circle(g, 0, 0, gr.R - 5); g.stroke(); g.fillStyle = '#2a2228'; U.circle(g, 0, 0, gr.R * 0.4); g.fill(); g.strokeStyle = '#6a5a48'; g.lineWidth = 4; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(k * TAU / 4) * (gr.R - 6), Math.sin(k * TAU / 4) * (gr.R - 6)); g.stroke(); } g.fillStyle = '#c9a43a'; U.circle(g, 0, 0, 4); g.fill(); g.restore(); }
+    // glowing runes + brazier fires
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const q of runes) { if (q.chand) continue; if (q.strip) { const p = 0.45 + 0.35 * Math.sin(t * 1.3 + q.ph); g.fillStyle = `rgba(90,220,255,${0.55 * p * q.h.k})`; for (let y = q.y0 + 6; y < q.y1 - 6; y += 13) { g.fillRect(q.x - 3, y, 6, 2); g.fillRect(q.x - (y % 2 ? 3 : 0), y + 3, 3, 5); } U.glow(g, q.x, (q.y0 + q.y1) / 2, (q.y1 - q.y0) * 0.6, 'rgba(80,200,255,A)', 0.12 * p * q.h.k); } else U.glow(g, q.x, q.y, q.r * 1.6, 'rgba(255,200,80,A)', (0.3 + 0.15 * Math.sin(t * 2 + q.x)) * q.h.k); }
+    for (const b of braziers) { const f = 0.8 + Math.sin(t * 11 + b.ph) * 0.15; U.glow(g, b.x, b.y, 60 * f, 'rgba(255,140,50,A)', 0.5); U.glow(g, b.x, b.y, 14, 'rgba(255,230,140,A)', 0.9); }
+    g.restore();
+    g.fillStyle = '#ffcf5a'; for (const b of braziers) { const f = Math.sin(t * 13 + b.ph) * 2; g.beginPath(); g.moveTo(b.x - 9, b.y + 4); g.quadraticCurveTo(b.x - 6, b.y - 8, b.x + f, b.y - 16); g.quadraticCurveTo(b.x + 6, b.y - 6, b.x + 9, b.y + 4); g.fill(); }
     // torches
     g.save(); g.globalCompositeOperation = 'lighter';
     for (const q of torches) { const f = 0.75 + Math.sin(t * 11 + q.ph) * 0.12 + Math.sin(t * 23 + q.ph * 2) * 0.08; U.glow(g, q.x, q.y, 70 * f, 'rgba(255,150,60,A)', 0.4 * q.h.k); U.glow(g, q.x, q.y - 2, 12 * f, 'rgba(255,230,140,A)', 0.9 * q.h.k); }
@@ -398,7 +444,7 @@ Modes.dwarf = function (E) {
     for (let i = 0; i < 26; i++) rubble.push({ x: x + U.rand(-40, 40), y: y + U.rand(-30, 10), vx: U.rand(-60, 60), vy: U.rand(-80, 40), rot: 0, vr: U.rand(-6, 6), s: U.rand(3, 9), c: U.pick(['#6a5a52', '#544850', '#7a6a60']), seed: (Math.random() * 1e6) | 0, floor, rest: 0 });
     for (let i = 0; i < 6; i++) dust.push({ x: x + U.rand(-50, 50), y: y + U.rand(-20, 30), t: 0, r: U.rand(10, 24) });
     const gc = U.pick([['#ff4d6d', 'rgba(255,80,110,A)'], ['#4dd2ff', 'rgba(80,210,255,A)'], ['#ffd23f', 'rgba(255,210,60,A)']]); loot.push({ x, y, vy: -120, t: 0, c: gc[0], glow: gc[1], floor });
-    E.say(x, y - 10, U.pick(['CAVE-IN!', 'mind your heads!', 'ooh, shiny!', 'that was load-bearing']), 2);
+    E.say(x, y - 10, U.pick(['that one was load-bearing', 'roof inspection: failed', 'not my rock, not my problem', 'well, it is a skylight now']), 2);
   }
   return { dbg: () => ({ halls }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

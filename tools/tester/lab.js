@@ -33,6 +33,17 @@ window.Lab = (function () {
     edges:   { label: 'Corners + half off-screen', make: (W, H) => [ic(0, 0, 0), ic(1, W - IW, 0), ic(2, 0, H - IH), ic(3, W - IW, H - IH), ic(4, -30, H / 2), ic(5, W - 40, H / 3), ic(6, W / 2, -20), ic(7, W / 2, H - 20)] },
     stack:   { label: 'Overlapping duplicates', make: (W, H) => Array.from({ length: 6 }, (_, i) => ic(i, W / 2 + i * 3, H / 2 + i * 3, 'New folder')) },
     scatter: { label: 'Random scatter (25)', make: (W, H) => { const r = rng(7); return Array.from({ length: 25 }, (_, i) => ic(i, r() * (W - IW), r() * (H - IH - 40))); } },
+    // the real desktop (36 icons on a 2560x1440 monitor, Windows grid 75 x 99 px). Smaller screens: positions are scaled,
+    // then snapped back onto the icon grid (no overlapping icons, like Windows does when the resolution drops).
+    mine:    { label: 'Clustered groups (real desktop)', make: (W, H) => {
+      const REAL = [[0, 995], [1050, 500], [1950, 797], [975, 401], [75, 995], [1950, 302], [375, 302], [975, 599], [1200, 401], [1125, 302], [1650, 797], [1725, 797], [1200, 500], [1350, 500], [675, 302], [1125, 500], [1200, 599], [1125, 401], [1200, 302], [450, 599], [600, 302], [975, 500], [1950, 401], [1050, 599], [1050, 401], [1275, 302], [1125, 599], [1875, 797], [750, 698], [1050, 302], [1275, 401], [1800, 797], [150, 995], [1575, 302], [225, 401], [300, 401]];
+      const s = Math.min(1, W / 2560, H / 1440), cols = Math.floor((W - 4) / 75), rows = Math.floor((H - 48 - 60) / 99) + 1, used = new Set(), out = [];
+      REAL.forEach(([x, y], i) => {
+        let c = Math.min(cols - 1, Math.round(x * s / 75)), r = Math.min(rows - 1, Math.round(y * s / 99));
+        for (let d = 0; used.has(c + ',' + r) && d < 40; d++) { const opts = [[c + 1, r], [c, r + 1], [c - 1, r], [c, r - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < cols && b < rows && !used.has(a + ',' + b)); if (opts.length) { [c, r] = opts[0]; break; } c = Math.min(cols - 1, c + 1); }
+        used.add(c + ',' + r); out.push(ic(i, c * 75, r * 99 + (y % 99)));
+      });
+      return out; } },
     longnames: { label: 'Very long / odd names', make: () => ['A'.repeat(120), '', '🙂🙂🙂 emoji name', 'name with <b>html</b> & "quotes"', 'x'].map((n, i) => ic(i, 300 + i * 90, 300, n)) }
   };
 
@@ -123,6 +134,7 @@ window.Lab = (function () {
           if (!W.E || !W.Modes) throw new Error('renderer did not load (no E / Modes) - check the stage for script errors');
           L.W = W; L.E = W.E; L.U = W.U; L.loaded = true;
           instrument(W);
+          W.E.insetOverride = { top: 0, bottom: L.taskbar };
           L.E.applySettings(Object.assign({ fps: 60, scale: 0.75, mouse: true, humor: true }, opts.settings || {}, { mode: opts.world || 'islands' }));
           L.ctx.world = L.E.modeId;
           wireInput(W);
@@ -150,14 +162,17 @@ window.Lab = (function () {
     if (L.loaded) { L.E.resize(); L.W.dispatchEvent(new L.W.Event('resize')); }
   }
   L.setSize = (s) => { L.size = s; applySize(); emit('size', s); };
+  // simulated Windows taskbar (px, bottom edge). Real monitors report it through the main process; the Lab fakes it.
+  L.taskbar = 48;
+  L.setTaskbar = (px) => { L.taskbar = px; if (L.loaded) { L.E.insetOverride = { top: 0, bottom: px }; L.E.resize(); } };
   L.refit = applySize;
-  L.stageSize = () => (L.E ? [L.E.w, L.E.h] : [0, 0]);
+  L.stageSize = () => (L.E ? [L.E.w, L.E.fullH || L.E.h] : [0, 0]);
 
   // ------------------------------------------------------------------ icons
   L.sync = function () { if (!L.loaded) return; L.E.setIcons(L.icons.map((i) => ({ ...i }))); emit('icons', L.icons); };
   L.setLayout = function (id, explicit) {
     L.layoutId = id;
-    const [w, h] = L.loaded ? [L.E.w, L.E.h] : [1920, 1080];
+    const [w, h] = L.loaded ? L.stageSize() : [1920, 1080];
     L.icons = explicit ? explicit.map((i) => ({ ...i })) : (LAYOUTS[id] || LAYOUTS.blocks).make(w, h);
     L.sync();
   };
@@ -452,7 +467,8 @@ window.Lab = (function () {
   L.snapshot = async function (world, o = {}) {
     if (!L.loaded) await L.load(document.getElementById('stage') || document.body, { world });
     L.manual = true; L.E.paused = true;
-    L.setSize(o.size || '1920x1080');
+    L.setSize(o.size || '1920x1080'); L.setTaskbar(o.taskbar == null ? 48 : o.taskbar);
+    await tick(); await tick(); // let the iframe's async resize events land now, not after the last frame (they clear the canvas)
     L.E.applySettings({ fps: 60, scale: o.scale || 1, mouse: true, humor: true, mode: world });
     L.E.resetIcons(); L.freshWorld(world); L.setLayout(o.layout || 'blocks');
     if (o.summon) { L.E.frame(1 / 30); const d = L.E.mode.dbg && L.E.mode.dbg(); if (d && d.summon) for (const s of o.summon.split('+')) d.summon(s); } // force a rare event (mode-specific)
@@ -462,7 +478,15 @@ window.Lab = (function () {
       L.E.setInput({ x: p.x, y: p.y, inside: !!o.mouse, down: false, click: false });
       L.E.frame(1 / 30); if (f % 30 === 29) await tick();
     }
+    L.E.frame(1 / 30); // fresh frame right before capture
     L.manual = false;
+    if (o.icons) { // overlay icon placeholders (where the real desktop icons + labels would be)
+      const src = L.E.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+      const k = src.width / w; g.scale(k, k);
+      if (L.E.barBottom) { const fh = L.E.fullH; g.fillStyle = 'rgba(20,24,32,.82)'; g.fillRect(0, fh - L.E.barBottom, w, L.E.barBottom); g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '11px Segoe UI'; g.textAlign = 'left'; g.fillText('taskbar', 8, fh - L.E.barBottom / 2 + 4); }
+      for (const i of L.icons) { g.fillStyle = 'rgba(255,255,255,.55)'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.fillRect(i.x + 21, i.y + 2, 32, 32); g.strokeRect(i.x + 21, i.y + 2, 32, 32); g.fillStyle = '#fff'; g.font = '11px Segoe UI'; g.textAlign = 'center'; g.fillText(String(i.name).slice(0, 12), i.x + i.w / 2, i.y + 46); }
+      return c.toDataURL('image/png');
+    }
     return L.E.canvas.toDataURL('image/png');
   };
 

@@ -16,6 +16,7 @@ Modes.mushroom = function (E) {
   ];
   let bg = null, bgKey = '', floor = null, shrooms = [], flies = [], spores = [], fairies = [], snails = [], drops = [], splashes = [], rainLines = [];
   let crawlers = [], moths = [];
+  let goblins = [], leshen = null, leshT = 30;
   let fox = null, foxT = 25, frog = null, rainT = 70, raining = 0, quipCool = 6, sporeT = 0;
   const groundY = () => E.h - (E.safeBottom || 0) - 30;
 
@@ -171,7 +172,7 @@ Modes.mushroom = function (E) {
       if (f.x < -20) f.x = W + 20; if (f.x > W + 20) f.x = -20; if (f.y < H * 0.12) f.a = Math.abs(f.a); if (f.y > gy - 4) f.a = -Math.abs(f.a);
     }
     for (const fa of fairies) {
-      if (fa.sit > 0) { fa.sit -= dt; if (fa.sit <= 0 && quipCool < 0 && Math.random() < 0.3) { E.say(fa.x, fa.y - 10, U.pick(['*tinkle*', 'this cap is MINE', 'have you seen my wand?', 'spores! achoo!']), 2.2); quipCool = 8; } }
+      if (fa.sit > 0) { fa.sit -= dt; if (fa.sit <= 0 && quipCool < 0 && Math.random() < 0.3) { E.say(fa.x, fa.y - 10, U.pick(['I grant wishes. terms and conditions apply.', 'this cap has better wifi', 'have you seen my wand? it is long and sparkly', 'a goblin stole my glitter again']), 2.2); quipCool = 8; } }
       else {
         const d = U.dist(fa.x, fa.y, fa.tx, fa.ty);
         if (d < 12) { if (shrooms.length && Math.random() < 0.45) { const s = U.pick(shrooms), p = onCap(s, U.rand(0.25, 0.75)); fa.tx = p.x; fa.ty = p.y - 8; fa.landing = true; } else { fa.tx = U.rand(40, W - 40); fa.ty = U.rand(H * 0.1, gy - 30); fa.landing = false; } if (fa.landing && d < 12) fa.sit = U.rand(3, 8); }
@@ -185,11 +186,29 @@ Modes.mushroom = function (E) {
       sn.u += sn.dir * dt * (sn.bug ? 26 : sn.slug ? 9 : 7) / Math.max(80, s.w * 1.6); if (sn.u > 0.88 || sn.u < 0.12) { sn.dir *= -1; sn.u = U.clamp(sn.u, 0.12, 0.88); }
       const p = onCap(s, sn.u); sn.x = p.x; sn.y = p.y; sn.a = p.a; sn.s = s;
       const lt = sn.trail[sn.trail.length - 1], ld = lt ? U.dist(lt.x, lt.y, p.x, p.y) : 99; if (ld > 30) sn.trail.length = 0; if (ld > 4 && !sn.bug) sn.trail.push({ x: p.x, y: p.y + 1, t: 0 }); for (const q of sn.trail) q.t += dt; while (sn.trail.length && sn.trail[0].t > 40) sn.trail.shift();
-      if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(p.x, p.y - 12, sn.slug ? U.pick(['who needs a shell anyway', 'slimy and proud', 'this cap is delicious']) : sn.bug ? U.pick(['seven spots, zero worries', 'just passing!']) : U.pick(['slow and steady', 'nice hat, mushroom', 'I live here now', '0.03 km/h. personal best.']), 2.6); quipCool = 9; }
+      if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(p.x, p.y - 12, sn.slug ? U.pick(['shells are for people with commitment issues', 'slimy, and thriving', 'I am eating your favourite icon. slowly.']) : sn.bug ? U.pick(['seven spots, zero worries', 'technically I am a beetle. surprise.']) : U.pick(['0.03 km/h. new personal best.', 'I brought my house. you rent.', 'speed is a social construct', 'started this trip in spring']), 2.6); quipCool = 9; }
     }
+    // goblins skulk about the forest floor: wander, stop to rummage, flee the lantern, cower when the leshen walks
+    if (!goblins.length && W > 0) goblins = Array.from({ length: Math.max(3, Math.round(W / 420)) }, (_, i) => ({ x: Math.random() * W, dir: Math.random() < 0.5 ? -1 : 1, v: U.rand(22, 38), ph: Math.random() * 6, wait: U.rand(0, 3), walk: U.rand(2, 6), carry: ['sack', 'spear', 'lantern', 'shroom', 'none'][i % 5], skin: U.pick(['#6a9a3a', '#7aa84a', '#5a8a44', '#8a9a3a']), size: U.rand(1.35, 1.75), flee: 0, cower: 0 }));
+    for (const gb of goblins) {
+      gb.cower = leshen && Math.abs(leshen.x - gb.x) < 420 ? Math.min(1, gb.cower + dt * 3) : Math.max(0, gb.cower - dt * 2);
+      const lit = m.power > 0.3 && Math.abs(m.x - gb.x) < 130 && m.y > gy - 220;
+      if (lit && gb.flee <= 0) { gb.flee = 2.4; gb.dir = gb.x > m.x ? 1 : -1; if (quipCool < 0) { E.say(gb.x, gy - 70, U.pick(['the light! it SEES us!', 'scatter! hide the loot!', 'not the lantern, anything but the lantern', 'I was never here. you are dreaming.']), 2.2); quipCool = 6; } }
+      if (gb.cower > 0.5) { gb.ph += dt * 2; continue; }
+      if (gb.flee > 0) { gb.flee -= dt; gb.x += gb.dir * gb.v * 3.2 * dt; gb.ph += dt * 22; }
+      else if (gb.wait > 0) { gb.wait -= dt; gb.ph += dt * 2; if (gb.wait <= 0) { gb.walk = U.rand(2, 7); if (Math.random() < 0.4) gb.dir *= -1; } }
+      else { gb.walk -= dt; gb.x += gb.dir * gb.v * dt; gb.ph += dt * 11; if (gb.walk <= 0) { gb.wait = U.rand(1.5, 5); if (quipCool < 0 && Math.random() < 0.18) { E.say(gb.x, gy - 70, U.pick(['shiny! mine now', 'we are NOT lost. we are exploring.', 'boss said grab the red one. which red one?', 'is mushroom soup rude in here?', 'I licked a glowing one. I can hear colours.', 'fairies taste like glitter. do not ask.']), 2.6); quipCool = 8; } } }
+      if (gb.x < -40) { gb.x = -40; gb.dir = 1; } if (gb.x > W + 40) { gb.x = W + 40; gb.dir = -1; }
+    }
+    // the leshen: a tall antlered forest spirit stalks slowly through the mist behind the mushrooms
+    leshT -= dt; if (!leshen && leshT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; leshen = { x: dir > 0 ? -120 : W + 120, dir, ph: 0, stop: U.rand(0.3, 0.7), stopped: 0, said: false }; }
+    if (leshen) { const L = leshen, f = L.dir > 0 ? L.x / W : 1 - L.x / W;
+      if (!L.said && f > L.stop) { L.said = true; L.stopped = 5; if (quipCool < 0) { E.say(L.x, gy - 300, U.pick(['the forest remembers your browser history', 'tread softly. the moss is listening.', 'who planted a Recycle Bin in my woods?', 'I was here before the first icon', 'you may keep your shortcuts. for now.']), 3.4); quipCool = 9; } }
+      if (L.stopped > 0) L.stopped -= dt; else { L.x += L.dir * 26 * dt; L.ph += dt * 1.6; }
+      if (L.x < -160 || L.x > W + 160) { leshen = null; leshT = U.rand(55, 95); } }
     // fox wanders along the floor now and then
     foxT -= dt; if (!fox && foxT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; fox = { x: dir > 0 ? -60 : W + 60, dir, sitT: U.rand(0.3, 0.7), sat: false, sit: 0, ph: 0 }; }
-    if (fox) { if (fox.sit > 0) { fox.sit -= dt; } else { fox.x += fox.dir * 70 * dt; fox.ph += dt * 9; const f = fox.dir > 0 ? fox.x / W : 1 - fox.x / W; if (!fox.sat && f > fox.sitT) { fox.sat = true; fox.sit = U.rand(3, 6); if (quipCool < 0) { E.say(fox.x, gy - 50, U.pick(['*sniff sniff*', 'smells like... desktop', 'what does the fox say? nothing. shh.']), 2.4); quipCool = 7; } } } if (fox.x < -90 || fox.x > W + 90) { fox = null; foxT = U.rand(35, 70); } }
+    if (fox) { if (fox.sit > 0) { fox.sit -= dt; } else { fox.x += fox.dir * 70 * dt; fox.ph += dt * 9; const f = fox.dir > 0 ? fox.x / W : 1 - fox.x / W; if (!fox.sat && f > fox.sitT) { fox.sat = true; fox.sit = U.rand(3, 6); if (quipCool < 0) { E.say(fox.x, gy - 50, U.pick(['smells like goblin. and feet.', 'I am not cunning. I am well read.', 'shh. hunting. (it is a beetle)']), 2.4); quipCool = 7; } } } if (fox.x < -90 || fox.x > W + 90) { fox = null; foxT = U.rand(35, 70); } }
     // frog: croak, hop along the floor
     frog.t += dt; frog.croak = Math.max(0, frog.croak - dt); frog.y = gy + 2;
     if (frog.state === 'sit') { frog.wait -= dt; if (Math.random() < dt * 0.25) frog.croak = 0.7; if (frog.wait < 0) { frog.state = 'hop'; frog.t = 0; frog.fx = frog.x; frog.tx = U.clamp(frog.x + U.rand(-160, 160), 40, W - 40); frog.dir = frog.tx > frog.x ? 1 : -1; } }
@@ -199,7 +218,7 @@ Modes.mushroom = function (E) {
     for (let i = spores.length - 1; i >= 0; i--) { const p = spores[i]; p.t += dt; p.x += (p.vx + Math.sin(t + i) * 6) * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 0.5; p.vy = U.lerp(p.vy, -6, dt * 0.4); if (p.t > p.life) spores.splice(i, 1); }
     if (spores.length > 260) spores.splice(0, spores.length - 260);
     // rain showers
-    rainT -= dt; if (rainT < 0 && !raining) { raining = U.rand(16, 26); rainLines = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: U.rand(520, 760) })); if (quipCool < 0 && shrooms.length) { const s = U.pick(shrooms); E.say(s.mid, s.Yt, 'rain! everyone under a mushroom', 3); quipCool = 6; } }
+    rainT -= dt; if (rainT < 0 && !raining) { raining = U.rand(16, 26); rainLines = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: U.rand(520, 760) })); if (quipCool < 0 && shrooms.length) { const s = U.pick(shrooms); E.say(s.mid, s.Yt, U.pick(['rain! everyone under a mushroom', 'free shower. goblins, take the hint.']), 3); quipCool = 6; } }
     if (raining > 0) { raining -= dt; if (raining <= 0) { raining = 0; rainT = U.rand(80, 140); }
       for (const p of rainLines) { p.y += p.v * dt; p.x += p.v * 0.05 * dt; if (p.y > gy) { if (Math.random() < 0.3) splashes.push({ x: p.x, y: gy, t: 0 }); p.y = -20; p.x = Math.random() * W; } }
       if (shrooms.length && Math.random() < dt * 14) { const s = U.pick(shrooms), side = Math.random(); const x = side < 0.35 ? s.L - s.rim + 4 : side < 0.7 ? s.R + s.rim - 4 : U.rand(s.L, s.R), y = side < 0.7 ? s.Yb : s.Yb + 14; drops.push({ x: s.mid + (x - s.mid) * s.k, y: s.gy + (y - s.gy) * s.k, vy: 0, hang: 0.4 }); } }
@@ -207,6 +226,47 @@ Modes.mushroom = function (E) {
     for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t += dt; if (splashes[i].t > 0.3) splashes.splice(i, 1); } if (splashes.length > 120) splashes.splice(0, splashes.length - 120);
   }
 
+  function drawGoblin(g, gb, gy, t) {
+    const s = gb.size, moving = gb.wait <= 0 || gb.flee > 0, step = moving ? Math.sin(gb.ph) : 0, crouch = gb.cower * 8, look = gb.wait > 0 && !gb.flee ? Math.sin(t * 1.3 + gb.ph) : 0;
+    g.save(); g.translate(gb.x, gy + 2); g.scale(gb.dir * s, s);
+    g.fillStyle = 'rgba(0,0,0,.3)'; U.ellipse(g, 0, 0, 12, 3); g.fill();
+    g.strokeStyle = gb.skin; g.lineWidth = 3.2; g.lineCap = 'round'; for (const p of [0, Math.PI]) { const k = Math.sin(gb.ph + p) * (moving ? 5 : 0); g.beginPath(); g.moveTo(p ? -3 : 3, -12 + crouch * 0.5); g.lineTo((p ? -3 : 3) + k, -1); g.stroke(); }
+    g.fillStyle = '#5a3a22'; g.beginPath(); g.moveTo(-8, -10 + crouch); g.lineTo(-6, -26 + crouch); g.lineTo(7, -26 + crouch); g.lineTo(9, -10 + crouch); g.lineTo(4, -12 + crouch); g.lineTo(0, -9 + crouch); g.lineTo(-4, -12 + crouch); g.closePath(); g.fill();
+    g.fillStyle = '#3a2414'; g.fillRect(-7, -18 + crouch, 15, 2.5);
+    const hy = -33 + crouch + Math.abs(step) * -1.5; g.save(); g.translate(2, hy); g.rotate(look * 0.25 + (gb.cower > 0.5 ? 0.3 : 0));
+    g.fillStyle = gb.skin; g.beginPath(); g.moveTo(-6, -2); g.lineTo(-19, -9); g.lineTo(-7, 3); g.fill(); g.beginPath(); g.moveTo(6, -2); g.lineTo(17, -11); g.lineTo(8, 3); g.fill();
+    U.ellipse(g, 0, 0, 8.5, 7.5); g.fill(); U.ellipse(g, 7, 2, 4.5, 3); g.fill();
+    g.fillStyle = '#ffe24a'; U.ellipse(g, 2, -1.5, 2.2, 2.4); g.fill(); U.ellipse(g, 7, -1.5, 2, 2.2); g.fill(); g.fillStyle = '#1a0a04'; U.circle(g, 2.8, -1.2, 1); g.fill(); U.circle(g, 7.6, -1.2, 1); g.fill();
+    g.strokeStyle = '#2a1a0a'; g.lineWidth = 1; g.beginPath(); g.moveTo(3, 4.5); g.lineTo(10, 4); g.stroke(); g.fillStyle = '#fff'; g.fillRect(5, 4, 1.4, 2); g.fillRect(8, 4, 1.4, 1.6);
+    g.restore();
+    g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, 4, hy - 1, 9, 'rgba(255,230,80,A)', 0.4); g.restore();
+    g.strokeStyle = gb.skin; g.lineWidth = 2.6; g.beginPath(); g.moveTo(4, -22 + crouch); g.lineTo(12, -16 + crouch + step * 2); g.stroke();
+    if (gb.carry === 'sack') { g.fillStyle = '#a0804a'; U.ellipse(g, -10, -24 + crouch, 8, 9); g.fill(); g.strokeStyle = '#6a5030'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-6, -32 + crouch); g.lineTo(2, -24 + crouch); g.stroke(); g.fillStyle = '#ffd23f'; U.circle(g, -8, -31 + crouch, 1.6); g.fill(); }
+    else if (gb.carry === 'spear') { g.strokeStyle = '#7a5030'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, -4 + crouch); g.lineTo(16, -50 + crouch); g.stroke(); g.fillStyle = '#b8b8c0'; g.beginPath(); g.moveTo(14, -50 + crouch); g.lineTo(16.6, -60 + crouch); g.lineTo(18, -49 + crouch); g.fill(); }
+    else if (gb.carry === 'lantern') { g.strokeStyle = '#3a2a1a'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(12, -16 + crouch); g.lineTo(14, -10 + crouch); g.stroke(); g.fillStyle = '#3a2a1a'; g.fillRect(11, -10 + crouch, 7, 9); g.fillStyle = '#9dff6a'; g.fillRect(12.4, -8.6 + crouch, 4.2, 6); g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, 14.5, -5.5 + crouch, 30, 'rgba(150,255,100,A)', 0.55 + Math.sin(t * 9) * 0.1); g.restore(); }
+    else if (gb.carry === 'shroom') { g.fillStyle = '#efdcc0'; g.fillRect(12, -22 + crouch, 3, 12); g.fillStyle = '#e0484f'; g.beginPath(); g.ellipse(13.5, -22 + crouch, 8, 6, 0, Math.PI, 0); g.fill(); g.fillStyle = '#fff'; U.circle(g, 11, -25 + crouch, 1.2); g.fill(); U.circle(g, 16, -24 + crouch, 1); g.fill(); }
+    g.restore();
+  }
+  function drawLeshen(g, gy, t) {
+    const L = leshen, walk = L.stopped > 0 ? 0 : Math.sin(L.ph), head = L.stopped > 0 ? Math.sin(t * 0.7) * 0.15 : 0;
+    g.save(); g.translate(L.x, gy); g.scale(L.dir * 1.2, 1.2); g.globalAlpha = 0.92;
+    g.fillStyle = 'rgba(0,0,0,.35)'; U.ellipse(g, 0, 2, 60, 8); g.fill();
+    g.strokeStyle = '#1c1420'; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const p of [0, Math.PI]) { const k = Math.sin(L.ph + p) * (L.stopped > 0 ? 0 : 14); g.lineWidth = 11; g.beginPath(); g.moveTo(p ? -14 : 14, -120); g.quadraticCurveTo((p ? -18 : 18) + k * 0.5, -60, (p ? -10 : 10) + k, 0); g.stroke(); g.lineWidth = 3; g.beginPath(); g.moveTo((p ? -10 : 10) + k, -2); g.lineTo((p ? -22 : 0) + k, 2); g.moveTo((p ? -10 : 10) + k, -2); g.lineTo((p ? 0 : 22) + k, 2); g.stroke(); }
+    g.fillStyle = '#211826'; g.beginPath(); g.moveTo(-26, -110); g.quadraticCurveTo(-36, -190, -10, -230); g.lineTo(12, -232); g.quadraticCurveTo(34, -190, 26, -110); g.quadraticCurveTo(0, -96, -26, -110); g.fill(); g.strokeStyle = 'rgba(150,200,140,.35)'; g.lineWidth = 2; g.stroke();
+    g.strokeStyle = 'rgba(120,140,90,.5)'; g.lineWidth = 1.4; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(-18 + k * 6, -222 + (k % 2) * 6); g.lineTo(-20 + k * 6 + Math.sin(t + k) * 2, -150 - (k % 3) * 10); g.stroke(); }
+    g.fillStyle = 'rgba(90,120,70,.6)'; for (let k = 0; k < 9; k++) { U.ellipse(g, -20 + (k * 13) % 44, -200 + ((k * 29) % 80), 5, 2.6, k); g.fill(); }
+    g.strokeStyle = '#1c1420'; for (const sd of [-1, 1]) { const sw = sd * walk * 0.18; g.lineWidth = 7; g.beginPath(); g.moveTo(sd * 22, -214); g.quadraticCurveTo(sd * 40, -160 + sw * 40, sd * 34 + sw * 30, -96); g.stroke(); g.lineWidth = 2.4; for (let f = -1; f <= 1; f++) { g.beginPath(); g.moveTo(sd * 34 + sw * 30, -96); g.lineTo(sd * (36 + f * 6) + sw * 30, -78 + Math.abs(f) * 4); g.stroke(); } }
+    g.save(); g.translate(2, -236); g.rotate(head);
+    g.strokeStyle = '#d8ccb8'; g.lineWidth = 3.6; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * 8, -14); g.quadraticCurveTo(sd * 30, -34, sd * 40, -70); g.moveTo(sd * 22, -30); g.lineTo(sd * 40, -38); g.moveTo(sd * 30, -46); g.lineTo(sd * 22, -64); g.moveTo(sd * 36, -58); g.lineTo(sd * 54, -66); g.stroke(); }
+    g.fillStyle = '#e8dcc6'; g.beginPath(); g.moveTo(-12, -18); g.quadraticCurveTo(-14, 2, -6, 14); g.lineTo(-3, 26); g.lineTo(3, 26); g.lineTo(6, 14); g.quadraticCurveTo(14, 2, 12, -18); g.quadraticCurveTo(0, -24, -12, -18); g.fill();
+    g.fillStyle = '#120a10'; U.ellipse(g, -5, -4, 4, 5); g.fill(); U.ellipse(g, 5, -4, 4, 5); g.fill(); g.fillRect(-2, 12, 1.4, 6); g.fillRect(1, 12, 1.4, 6);
+    g.save(); g.globalCompositeOperation = 'lighter'; for (const sd of [-5, 5]) U.glow(g, sd, -4, 10, 'rgba(255,90,60,A)', 0.75); g.restore();
+    g.fillStyle = '#ff6a4a'; U.circle(g, -5, -4, 1.4); g.fill(); U.circle(g, 5, -4, 1.4); g.fill();
+    g.restore();
+    g.restore();
+    for (let k = 0; k < 3; k++) { const a = t * 1.2 + k * 2.1, cx = L.x + Math.cos(a) * 70, cy = gy - 300 + Math.sin(a * 1.3) * 26, fl = Math.sin(t * 10 + k) * 4; g.strokeStyle = '#120a10'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 7, cy - fl); g.lineTo(cx, cy); g.lineTo(cx + 7, cy - fl); g.stroke(); }
+  }
   function drawFox(g) {
     const gy = groundY(), x = fox.x, sit = fox.sit > 0, step = Math.sin(fox.ph), t = E.time;
     g.save(); g.translate(x, gy); g.scale(fox.dir, 1);
@@ -297,6 +357,7 @@ Modes.mushroom = function (E) {
     g.save(); g.globalCompositeOperation = 'lighter';
     for (const s of shrooms) if (s.st.glow && s.k > 0.2) U.glow(g, s.mid, (s.Yt + s.Yb) / 2, Math.max(s.w, s.Yb - s.Yt) * 0.95, s.st.glow, (0.1 + Math.sin(t * 0.8 + s.seed) * 0.04) * s.k);
     g.restore();
+    if (leshen) drawLeshen(g, gy, t);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
     // pulsing glow spots
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -308,6 +369,7 @@ Modes.mushroom = function (E) {
     g.drawImage(floor, 0, gy - 40, W, floor.height);
     drawBugs(g, gy);
     if (fox) drawFox(g);
+    for (const gb of goblins) drawGoblin(g, gb, gy, t);
     drawFrog(g);
     // spores
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -335,7 +397,7 @@ Modes.mushroom = function (E) {
   function click(x, y) {
     for (let i = 0; i < 46; i++) { const a = Math.random() * TAU, v = U.rand(30, 160); spores.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: U.rand(2, 4.5), c: U.pick(['rgba(200,150,255,A)', 'rgba(90,255,230,A)', 'rgba(255,220,120,A)']) }); }
     for (const f of flies) if (U.dist(f.x, f.y, x, y) < 200) f.a = Math.atan2(f.y - y, f.x - x);
-    E.say(x, y, U.pick(['poof!', 'achoo!', 'spore cloud!', "don't breathe this"]), 1.8);
+    E.say(x, y, U.pick(['do not inhale. or do. I am a mushroom.', 'spores, the original cloud storage', 'bless you', 'you will see colours for an hour']), 1.8);
   }
-  return { update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ goblins, leshen, summon(k) { if (k === 'leshen') leshT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

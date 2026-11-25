@@ -1,0 +1,635 @@
+'use strict';
+// TERRARIUM - side view into a big glass tank. A cork-and-foam back wall, a lamp in the lid, glass reflections and a
+// layered substrate cutaway (topsoil, sand, clay) with rat tunnels, roots and pebbles. Every icon group sits in its
+// own cushion of moss growing on the cork wall (one rounded panel per icon, all hanging down to a fat mossy ledge under
+// the bottom row, with dripping moss, creeping fig and glowing mushrooms). Driftwood branches rise from the soil and
+// prop up the ledges, so creatures can climb from the ground up to the icons' ledges. Creatures only ever move along
+// surfaces that lie below the icon labels (substrate, ledges, branches, plant stems, tunnels, webs and threads).
+// Life: shiny beetles, stick insects, a mantis, pill bugs that roll up, a glowing isopod, dart frogs that hop, croak,
+// soak in the dish and snap flies with their tongues, a snail crawling up the glass, springtails, rats in the tunnels,
+// spiders that spin webs and drop on threads, flies, spore bursts. Cursor = a magnifying glass, click = a food pellet.
+Modes.terrarium = function (E) {
+  const TAU = U.TAU;
+  let bg = null, bgKey = '', surf = [], decors = [], lines = [], tunnels = [], openings = [], plants = [], dish = null, webs = [], drops = [], branches = [], junctions = [], glows = [];
+  let cork = null, bugs = [], rats = [], spiders = [], flies = [], crickets = [], pellets = [], crumbs = [], shells = [], hand = null, mist = null, fog = null, fogG = null, quipCool = 5, tinyT = 4, bigT = 45, version = -1, flyT = 6;
+  let frogs = [], snail = null, springs = [], spores = [], sporeT = 0;
+  const FROG = [{ body: '#2f6fe0', light: '#7ab8ff', spot: '#0b1a3a', leg: '#1f4fb0', belly: '#9ac8ff', band: false }, { body: '#f2c418', light: '#fff07a', spot: '#121212', leg: '#1a1a1a', belly: '#fff2a0', band: true }, { body: '#e0402a', light: '#ff8a6a', spot: '#5a0c08', leg: '#2a4ad0', belly: '#ff9a80', band: false }];
+  const SHELL = [['#1fae75', '#7dffcf'], ['#2e5fa8', '#8ac8ff'], ['#8e44ad', '#e0a0ff'], ['#c9a43a', '#fff0a0'], ['#c0392b', '#ff9a8a']];
+  const sy = (x) => { const i = U.clamp(x / 8, 0, surf.length - 1.001), a = Math.floor(i); return surf.length ? U.lerp(surf[a], surf[a + 1] != null ? surf[a + 1] : surf[a], i - a) : E.h - 60; };
+  const iconBoxHit = (x0, y0, x1, y1, pad = 0, skip) => E.icons.some((ic) => ic.grow > 0.05 && (!skip || !skip.includes(ic)) && x1 > ic.cx - 42 - pad && x0 < ic.cx + 42 + pad && y1 > ic.cy - 34 - pad && y0 < ic.cy + 66 + pad);
+  // the moss cushion of an icon group = a union of rounded panels; inPatch = a box touches any of them
+  const boxCirc = (x0, y0, x1, y1, c, pad) => Math.hypot(U.clamp(c[0], x0, x1) - c[0], U.clamp(c[1], y0, y1) - c[1]) < c[2] + pad;
+  const inPatch = (x0, y0, x1, y1, pad = 0, skip) => decors.some((d) => d !== skip && x1 > d.px0 - pad && x0 < d.px1 + pad && y1 > d.py0 - pad && y0 < d.py1 + pad && (d.circles.some((c) => boxCirc(x0, y0, x1, y1, c, pad)) || (x1 > d.x0d - pad && x0 < d.x1d + pad && y1 > d.lip - 8 - pad && y0 < d.lip + 16 + pad)));
+  const nearBranch = (x, y, R) => branches.some((b) => b.c.some((q) => Math.hypot(q[0] - x, q[1] - y) < R));
+  // arc length on an x-monotone line at screen x (null when x is off the line)
+  const sAtX = (l, x) => { const P = l.pts; if (x < P[0][0] || x > P[P.length - 1][0]) return null; let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const u = (x - P[i - 1][0]) / ((P[i][0] - P[i - 1][0]) || 1); return l.cum[i - 1] + U.clamp(u, 0, 1) * (l.cum[i] - l.cum[i - 1]); };
+
+  // ------------------------------------------------------------ backdrop (cached per size)
+  function makeBg() {
+    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(41);
+    bg = U.cache(W, H, (g) => {
+      const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#3a2a1c'); wall.addColorStop(0.55, '#4a3422'); wall.addColorStop(1, '#2e2014'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+      // cork bark: long vertical ridges with light edges
+      for (let x = -10; x < W + 10; x += 9 + r() * 14) { const w = 6 + r() * 12, c = 50 + r() * 30; g.fillStyle = `rgb(${c + 30},${c + 8},${c - 14})`; g.beginPath(); g.moveTo(x, 0); let xx = x; for (let y = 0; y <= H; y += 40) { xx += (r() - 0.5) * 6; g.lineTo(xx, y); } for (let y = H; y >= 0; y -= 40) g.lineTo(xx + w + (r() - 0.5) * 4, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,220,170,.06)'; g.fillRect(x, 0, 2, H); }
+      for (let i = 0; i < W * H / 3000; i++) { const x = r() * W, y = r() * H; g.fillStyle = `rgba(20,12,6,${0.2 + r() * 0.3})`; U.ellipse(g, x, y, 1 + r() * 3, 3 + r() * 10); g.fill(); }
+      // lamp light from the lid + soft light shafts
+      const lamp = g.createRadialGradient(W * 0.5, -H * 0.05, 10, W * 0.5, -H * 0.05, Math.max(W, H) * 0.85); lamp.addColorStop(0, 'rgba(255,236,180,.34)'); lamp.addColorStop(0.5, 'rgba(255,220,150,.1)'); lamp.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = lamp; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,240,190,.05)'; for (const x0 of [W * 0.3, W * 0.45, W * 0.62]) { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 70, 0); g.lineTo(x0 + 220, H); g.lineTo(x0 + 80, H); g.closePath(); g.fill(); }
+      const vig = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.45, Math.max(W, H) * 0.75); vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(10,6,2,.45)'); g.fillStyle = vig; g.fillRect(0, 0, W, H);
+    });
+  }
+
+  // ------------------------------------------------------------ layout: decor per group, substrate, tunnels, plants
+  const box = (ic) => [ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 66];
+  function groupsOf(live) {
+    let gs = U.clusters(live, 130).map((c) => c.icons);
+    const rectOf = (gp) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const ic of gp) { const b = box(ic); x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); } return { x0, y0, x1, y1 }; };
+    for (let pass = 0; pass < 60; pass++) { // a group whose decor would touch someone else's icon merges with that group
+      let merged = false;
+      outer: for (let i = 0; i < gs.length; i++) { const b = rectOf(gs[i]), d = [b.x0 - 22, b.y1, b.x1 + 22, b.y1 + 86];
+        for (let j = 0; j < gs.length; j++) { if (i === j) continue; if (gs[j].some((ic) => { const q = box(ic); return d[2] > q[0] - 6 && d[0] < q[2] + 6 && d[3] > q[1] - 6 && d[1] < q[3] + 6; })) { gs[i] = gs[i].concat(gs[j]); gs.splice(j, 1); merged = true; break outer; } } }
+      if (!merged) break;
+    }
+    return gs.map((gp) => ({ icons: gp, ...rectOf(gp), n: gp.length, seed: gp.slice().sort((a, b) => (a.id < b.id ? -1 : 1))[0].seed }));
+  }
+  function layout(icons) {
+    const W = E.w, H = E.h, live = icons.filter((i) => i.grow > 0.05);
+    // substrate surface: gentle hills, pushed down below any low icon
+    const base = H - Math.max(90, Math.min(210, H * 0.2));
+    surf = []; for (let x = 0; x <= W + 8; x += 8) surf.push(base + Math.sin(x * 0.004 + 1) * 14 + Math.sin(x * 0.013 + 2) * 6);
+    for (const ic of live) { const lim = ic.cy + 66 + 34; for (let i = 0; i < surf.length; i++) { const x = i * 8, d = Math.abs(x - ic.cx); if (d < 90) surf[i] = Math.max(surf[i], U.lerp(lim, surf[i], U.smooth(Math.max(0, d - 40) / 50))); } }
+    for (let i = 0; i < surf.length; i++) surf[i] = Math.min(surf[i], H - 8);
+    for (let k = 0; k < 3; k++) for (let i = 1; i < surf.length - 1; i++) surf[i] = Math.max(surf[i], (surf[i - 1] + surf[i] + surf[i + 1]) / 3);
+    // a moss cushion behind each group: a rounded panel per icon hanging down to a shared ledge under the bottom row
+    decors = groupsOf(live).map((gp) => {
+      const lip = gp.y1 + 24, R = U.rng(((gp.seed * 1e6) | 0) + 7), x0d = Math.max(6, gp.x0 - 18), x1d = Math.min(W - 6, gp.x1 + 18);
+      // a cloud of overlapping discs: a big one round each icon, smaller ones running down to the ledge and along it,
+      // plus a few random bumps so no two cushions share an outline
+      const circles = [];
+      for (const ic of gp.icons) { circles.push([ic.cx + (R() - 0.5) * 8, ic.cy + 16 + (R() - 0.5) * 6, 72 + R() * 10]); if (lip - ic.cy > 120) circles.push([ic.cx + (R() - 0.5) * 16, lip - 26, 42 + R() * 10]); }
+      for (let x = x0d + 26; x < x1d - 20; x += 40 + R() * 20) circles.push([x, lip - 18 - R() * 10, 30 + R() * 14]);
+      for (let k = 0; k < 2 + gp.n / 2; k++) { const ic = gp.icons[(R() * gp.n) | 0], a = R() * U.TAU; circles.push([ic.cx + Math.cos(a) * 66, ic.cy + 16 + Math.sin(a) * 58, 24 + R() * 16]); }
+      for (const c of circles) { c[1] = Math.min(c[1], lip + 12 - c[2]); while (c[2] > 12 && E.icons.some((ic) => ic.grow > 0.05 && !gp.icons.includes(ic) && boxCirc(ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 66, c, 10))) c[2] *= 0.85; }
+      for (let i = circles.length - 1; i >= 0; i--) if (circles[i][2] <= 12) circles.splice(i, 1);
+      const d = { ...gp, kind: 'moss', lip, top: lip, bottom: lip + 16, x0d, x1d, circles, px0: Math.min(x0d, ...circles.map((c) => c[0] - c[2])), py0: Math.min(...circles.map((c) => c[1] - c[2])), px1: Math.max(x1d, ...circles.map((c) => c[0] + c[2])), py1: lip + 16 };
+      d.ground = d.bottom >= sy((x0d + x1d) / 2) - 12;
+      return d;
+    });
+    // walk lines: ledge tops + the substrate surface
+    lines = [];
+    const mk = (pts, kind, extra) => { const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); const l = { pts, cum, len: cum[cum.length - 1], kind, ...extra }; lines.push(l); return l; };
+    const walkable = (x) => !iconBoxHit(x - 18, sy(x) - 26, x + 18, sy(x), 0);
+    let seg = []; const flush = () => { if (seg.length >= 8) mk(seg, 'surface'); seg = []; };
+    for (let x = 6; x <= W - 6; x += 8) { if (walkable(x)) seg.push([x, sy(x)]); else flush(); } flush();
+    for (const d of decors) {
+      const a = d.x0d + 10, b = d.x1d - 10, pts = [];
+      for (let k = 0; k <= 12; k++) { const u = k / 12; pts.push([U.lerp(a, b, u), d.lip + Math.pow(Math.abs(u - 0.5) * 2, 2.4) * 8]); }
+      d.line = mk(pts, 'decor', { decor: d });
+    }
+    // driftwood: branches rooted in the soil that prop up raised ledges (and one or two free-standing pieces).
+    // The walk line runs along the branch's upper side, ordered left to right; junctions join it to the soil and ledge.
+    branches = []; junctions = []; const br = U.rng(23), maxB = Math.max(2, Math.round(W / 800));
+    const surfAt = (x) => lines.find((l) => l.kind === 'surface' && sAtX(l, x) != null);
+    const curve = (xb, yb, cx, cy, xa, ya) => { const c = []; for (let i = 0; i <= 18; i++) { const u = i / 18, iu = 1 - u; c.push([iu * iu * xb + 2 * iu * u * cx + u * u * xa, iu * iu * yb + 2 * iu * u * cy + u * u * ya]); } return c; };
+    const branchFree = (c, own, freeTop) => c.every(([x, y], i) => (i >= c.length - 3 && !freeTop) || (x > 14 && x < W - 14 && !iconBoxHit(x - 20, y - 46, x + 20, y + 16, 6) && !inPatch(x - 16, y - 16, x + 16, y + 22, 4, own) && !nearBranch(x, y, 56)));
+    const addBranch = (c, d) => {
+      const n = c.length, th = (i) => U.lerp(34, 16, i / (n - 1));
+      const pts = c.map(([x, y], i) => { const a = c[Math.max(0, i - 1)], b = c[Math.min(n - 1, i + 1)]; let dx = b[0] - a[0], dy = b[1] - a[1]; if (dx < 0) { dx = -dx; dy = -dy; } const L = Math.hypot(dx, dy) || 1; return [x + dy / L * th(i) / 2, y - dx / L * th(i) / 2]; });
+      const flip = pts[n - 1][0] < pts[0][0]; if (flip) pts.reverse();
+      const l = mk(pts, 'branch'), footS = flip ? l.len : 0, topS = flip ? 0 : l.len;
+      branches.push({ c, line: l, d, foot: c[0], top: c[n - 1], seed: (br() * 1e6) | 0 });
+      const sl = surfAt(c[0][0]); if (sl) junctions.push({ a: sl, sa: sAtX(sl, c[0][0]), b: l, sb: footS });
+      if (d) { const s = sAtX(d.line, c[n - 1][0]); if (s != null) junctions.push({ a: d.line, sa: s, b: l, sb: topS }); }
+    };
+    for (const d of decors.filter((q) => !q.ground).sort((a, b) => b.n - a.n)) { if (branches.length >= maxB) break;
+      for (let k = 0; k < 50; k++) { const xa = U.lerp(d.x0d + 30, d.x1d - 30, br()), ya = d.lip + 4, lean = (br() < 0.5 ? -1 : 1) * (40 + br() * 210), xb = U.clamp(xa + lean, 30, W - 30), yb = sy(xb) + 6;
+        if (yb - ya < 70 || Math.abs(xb - xa) < 30 || !walkable(xb) || !surfAt(xb)) continue;
+        const c = curve(xb, yb, U.lerp(xb, xa, 0.25 + br() * 0.3), U.lerp(yb, ya, 0.45 + br() * 0.3), xa, ya);
+        if (branchFree(c, d, false)) { addBranch(c, d); break; } } }
+    for (let k = 0; k < 80 && branches.length < Math.min(maxB, 2); k++) { const xb = 60 + br() * (W - 120), yb = sy(xb) + 6, lean = (br() < 0.5 ? -1 : 1) * (60 + br() * 120), xa = xb + lean, ya = yb - 150 - br() * 170;
+      if (xa < 30 || xa > W - 30 || ya < 60 || !walkable(xb) || !surfAt(xb)) continue;
+      const c = curve(xb, yb, U.lerp(xb, xa, 0.35), U.lerp(yb, ya, 0.6), xa, ya); if (branchFree(c, null, true)) addBranch(c, null); }
+    // tunnels in the dirt (rats): a long gallery with shafts up to openings on the surface
+    tunnels = []; openings = [];
+    const depthOK = (x) => H - sy(x) >= 64;
+    let run = null; const runs = [];
+    for (let x = 20; x <= W - 20; x += 8) { if (depthOK(x)) { if (!run) run = [x, x]; run[1] = x; } else if (run) { runs.push(run); run = null; } } if (run) runs.push(run);
+    for (const [a, b] of runs) { if (b - a < 260) continue;
+      const tr = U.rng(a | 0), ty = (x) => sy(x) + (H - sy(x)) * 0.55 + Math.sin(x * 0.01 + a) * 6, pts = [];
+      let oa = a + 40 + tr() * 40, ob = b - 40 - tr() * 40; const okO = (x) => walkable(x) && !branches.some((b) => Math.abs(b.foot[0] - x) < 40); while (oa < ob && !okO(oa)) oa += 8; while (ob > oa && !okO(ob)) ob -= 8; if (ob - oa < 160) continue;
+      pts.push([oa, sy(oa) + 1]); pts.push([oa + 18, ty(oa + 18)]); for (let x = oa + 40; x < ob - 40; x += 24) pts.push([x, ty(x)]); pts.push([ob - 18, ty(ob - 18)]); pts.push([ob, sy(ob) + 1]);
+      const t = mk(pts, 'tunnel'); t.chamber = { x: (oa + ob) / 2, y: ty((oa + ob) / 2) }; tunnels.push(t); openings.push({ x: oa, y: sy(oa) }, { x: ob, y: sy(ob) }); }
+    // water dish on a flat free stretch of the surface
+    dish = null;
+    for (let x = W * 0.55; x < W - 90; x += 12) { const y = sy(x); if (Math.abs(sy(x - 50) - y) > 8 || Math.abs(sy(x + 50) - y) > 8) continue; if (iconBoxHit(x - 62, y - 50, x + 62, y + 6, 6) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 40) || openings.some((o) => Math.abs(o.x - x) < 80) || nearBranch(x, y - 20, 75)) continue; dish = { x, y, w: 110 }; break; }
+    if (!dish) for (let x = W * 0.45; x > 90; x -= 12) { const y = sy(x); if (iconBoxHit(x - 62, y - 50, x + 62, y + 6, 6) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 40) || openings.some((o) => Math.abs(o.x - x) < 80) || nearBranch(x, y - 20, 75)) continue; dish = { x, y, w: 110 }; break; }
+    // tall plants rooted in the substrate, in gaps clear of icons and decor (stems are walk lines too)
+    plants = []; const pr = U.rng(77), KINDS = ['monstera', 'grass', 'brom', 'fern', 'nest', 'calathea'], HW = { monstera: 0.72, grass: 0.5, brom: 0.6, fern: 0.85, nest: 0.55, calathea: 0.55 };
+    for (let k = 0; k < 400 && plants.length < Math.max(5, Math.round(W / 230)); k++) {
+      const x = 40 + pr() * (W - 80), y = sy(x), kind = KINDS[(plants.length + (pr() < 0.3 ? 1 : 0)) % KINDS.length]; let placed = null;
+      for (const f of [1, 0.8, 0.64, 0.5]) { const h = (190 + pr() * 150) * f, w = h * HW[kind];
+        if (iconBoxHit(x - w, y - h - 20, x + w, y, 8) || !walkable(x) || decors.some((d) => d.x1d > x - w - 6 && d.x0d < x + w + 6 && d.bottom > y - h - 10 && d.top - 50 < y) || (dish && Math.abs(dish.x - x) < w + 70) || openings.some((o) => Math.abs(o.x - x) < 40) || plants.some((p) => Math.abs(p.x - x) < (p.w + w) * 0.55) || branches.some((b) => b.c.some(([bx, by]) => Math.abs(bx - x) < w * 0.45 + 14 && by > y - h * 0.9))) continue;
+        placed = { h, w }; break; }
+      if (!placed) continue; const { h, w } = placed, sh = h * (kind === 'brom' || kind === 'grass' ? 0.95 : 0.8);
+      const stem = mk([[x, y], [x + (pr() - 0.5) * 6, y - sh * 0.5], [x + (pr() - 0.5) * 10, y - sh]], 'stem');
+      plants.push({ x, y, h, w, kind, stem, seed: (pr() * 1e6) | 0 });
+    }
+    // spider webs: triangles between anchors that enclose no icon, decor or plant
+    webs = []; const anchors = [];
+    for (const d of decors) if (!d.ground) { anchors.push([d.x0d + 4, d.lip + 18], [d.x1d - 4, d.lip + 18]); }
+    for (const b of branches) { const q = b.c[Math.floor(b.c.length * 0.55)]; anchors.push([q[0], q[1] + 5]); }
+    for (const p of plants) anchors.push([p.stem.pts[2][0], p.stem.pts[2][1] + 6]);
+    anchors.push([14, 14], [W - 14, 14]);
+    const clearTri = (A, B, C) => { const area = Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])) / 2; if (area < 2500 || area > 26000) return false; for (let i = 1; i < 10; i++) for (let j = 1; j < 10 - i; j++) { const u = i / 10, v = j / 10, x = A[0] + (B[0] - A[0]) * u + (C[0] - A[0]) * v, y = A[1] + (B[1] - A[1]) * u + (C[1] - A[1]) * v; if (iconBoxHit(x - 4, y - 4, x + 4, y + 4, 8) || inPatch(x - 2, y - 2, x + 2, y + 2, 2) || nearBranch(x, y, 9) || y > sy(x) - 6) return false; } return true; };
+    const wr = U.rng(5);
+    for (let k = 0; k < 400 && webs.length < 2 && anchors.length >= 2; k++) {
+      const A = anchors[(wr() * anchors.length) | 0], B = anchors[(wr() * anchors.length) | 0]; if (A === B || Math.hypot(A[0] - B[0], A[1] - B[1]) < 90 || Math.hypot(A[0] - B[0], A[1] - B[1]) > 260) continue;
+      const mx = (A[0] + B[0]) / 2, my = (A[1] + B[1]) / 2, nx = -(B[1] - A[1]), ny = B[0] - A[0], nl = Math.hypot(nx, ny), C = [mx + nx / nl * 70 * (wr() < 0.5 ? 1 : -1), my + ny / nl * 70 * (wr() < 0.5 ? 1 : -1)];
+      if (C[0] < 10 || C[0] > W - 10 || C[1] < 10) continue;
+      if (!clearTri(A, B, C) || webs.some((w) => Math.hypot(w.cx - mx, w.cy - my) < 160)) continue;
+      webs.push({ pts: [A, B, C], cx: (A[0] + B[0] + C[0]) / 3, cy: (A[1] + B[1] + C[1]) / 3, prog: 0, stuck: [] });
+    }
+    // columns a spider can drop down from the lid without passing an icon or decor
+    drops = []; for (let k = 0; k < 40 && drops.length < 4; k++) { const x = 30 + wr() * (W - 60), L = 90 + wr() * 160; if (iconBoxHit(x - 10, 0, x + 10, L + 14, 10) || inPatch(x - 10, 0, x + 10, L + 14, 12) || branches.some((b) => b.c.some(([bx, by]) => Math.abs(bx - x) < 16 && by < L + 20)) || plants.some((p) => Math.abs(p.x - x) < p.w + 10 && p.y - p.h < L + 20) || drops.some((q) => Math.abs(q.x - x) < 150)) continue; drops.push({ x, L }); }
+  }
+
+  // ------------------------------------------------------------ static art (rebuilt with the layout)
+  function build(g, icons) {
+    const W = E.w, H = E.h; layout(icons); const r = U.rng(9);
+    glows = [];
+    drawJungle(g, r);
+    // hanging vines from the lid, only down columns that stay clear of icons and decor
+    for (let x = 30; x < W - 20; x += 70 + r() * 120) { let L = 60 + r() * 200; for (let y = 0; y < L; y += 10) if (iconBoxHit(x - 16, y, x + 16, y + 10, 6) || inPatch(x - 16, y, x + 16, y + 10, 12)) { L = y - 10; break; } if (L < 50) continue;
+      g.strokeStyle = '#3f6a30'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= L; y += 8) g.lineTo(x + Math.sin(y * 0.05 + x) * 5, y); g.stroke();
+      for (let y = 14; y < L; y += 15) { const lx = x + Math.sin(y * 0.05 + x) * 5, sd = Math.round(y / 15) % 2 ? 1 : -1; if (iconBoxHit(lx - 26, y - 10, lx + 26, y + 30, 6)) continue; putLeaf(g, 'heart', Math.round(y / 15) % 3 ? 'mid' : 'front', lx, y, sd * 2.3, 0.17 + ((y * 7) % 5) * 0.015); } }
+    // little epiphytes (air plants, orchid) on the wall, away from icons
+    for (let k = 0; k < W / 110; k++) { const x = 30 + r() * (W - 60), y = 40 + r() * (sy(x) - 160); if (iconBoxHit(x - 22, y - 26, x + 22, y + 10, 10) || inPatch(x - 22, y - 26, x + 22, y + 10, 14) || nearBranch(x, y, 34)) continue;
+      if (r() < 0.5) { for (let q = 0; q < 9; q++) { const a = -Math.PI / 2 + (q - 4) * 0.32, L = 12 + r() * 10; g.strokeStyle = q % 2 ? '#9ac8a0' : '#b8e0b0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.4, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } g.fillStyle = '#ff6ab0'; U.ellipse(g, x, y - 14, 2.5, 6); g.fill(); }
+      else { g.fillStyle = '#3f8a3e'; U.ellipse(g, x - 6, y, 9, 4, 0.4); g.fill(); U.ellipse(g, x + 6, y, 9, 4, -0.4); g.fill(); g.strokeStyle = '#4a7a30'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 14, x + 12, y - 18); g.stroke(); for (const [fx, fy] of [[x + 6, y - 14], [x + 12, y - 19]]) { g.fillStyle = '#f0f0ff'; for (let q = 0; q < 5; q++) { U.ellipse(g, fx + Math.cos(q * 1.26) * 3.5, fy + Math.sin(q * 1.26) * 3.5, 2.6, 1.6, q * 1.26); g.fill(); } g.fillStyle = '#d84a8a'; U.circle(g, fx, fy, 1.6); g.fill(); } } }
+    // substrate cutaway: layers, pebbles, roots, tunnels
+    const layer = (off, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, sy(x) + off(x)); g.lineTo(W + 8, H + 2); g.closePath(); g.fill(); };
+    layer(() => 0, '#3e2616'); layer((x) => (H - sy(x)) * 0.12, '#5a3a22'); layer((x) => (H - sy(x)) * 0.42 + Math.sin(x * 0.02) * 4, '#a8844a'); layer((x) => (H - sy(x)) * 0.5 + Math.sin(x * 0.02) * 4, '#c8a462'); layer((x) => (H - sy(x)) * 0.74 + Math.sin(x * 0.015 + 1) * 4, '#7a6a62'); layer((x) => (H - sy(x)) * 0.86 + Math.sin(x * 0.03) * 3, '#5a5056');
+    g.save(); g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, sy(x)); g.lineTo(W + 8, H + 2); g.closePath(); g.clip();
+    for (let i = 0; i < W / 5; i++) { const x = r() * W, y = sy(x) + 6 + r() * (H - sy(x)); g.fillStyle = ['#9a8a7a', '#7a6a5a', '#b0a090', '#5a4a3a'][(r() * 4) | 0]; U.ellipse(g, x, y, 2 + r() * 4, 1.5 + r() * 2.5, r() * 3); g.fill(); }
+    for (let i = 0; i < W / 90; i++) { const x = r() * W; g.strokeStyle = 'rgba(200,170,120,.5)'; g.lineWidth = 1.2; g.beginPath(); let xx = x, yy = sy(x); g.moveTo(xx, yy); for (let k = 0; k < 6; k++) { xx += (r() - 0.5) * 12; yy += 6 + r() * 8; g.lineTo(xx, yy); } g.stroke(); }
+    for (const t of tunnels) { g.strokeStyle = 'rgba(255,220,170,.18)'; g.lineWidth = 30; g.lineCap = 'round'; g.lineJoin = 'round'; U.poly(g, t.pts, false); g.stroke(); g.strokeStyle = '#1e140c'; g.lineWidth = 26; g.lineCap = 'round'; g.lineJoin = 'round'; U.poly(g, t.pts, false); g.stroke(); g.strokeStyle = 'rgba(255,200,140,.06)'; g.lineWidth = 8; U.poly(g, t.pts.map(([x, y]) => [x, y - 4]), false); g.stroke(); g.fillStyle = '#1e140c'; U.ellipse(g, t.chamber.x, t.chamber.y - 6, 54, 22); g.fill(); g.fillStyle = 'rgba(230,200,120,.5)'; g.fillRect(t.chamber.x - 40, t.chamber.y + 6, 80, 3); g.fillStyle = 'rgba(230,200,120,.8)'; for (let k = 0; k < 14; k++) { U.ellipse(g, t.chamber.x - 24 + r() * 48, t.chamber.y + 6 - r() * 4, 2, 1.2, r()); g.fill(); } }
+    g.restore();
+    // surface: moss clumps, bark chips, leaf litter
+    for (let x = 4; x < W; x += 6 + r() * 10) { const y = sy(x); if (iconBoxHit(x - 6, y - 14, x + 6, y, 4)) continue; const k = r(); if (k < 0.45) { g.fillStyle = r() < 0.5 ? '#4f8a3a' : '#6aae4a'; U.blob(g, x, y - 2, 4 + r() * 6, (r() * 1e6) | 0, 0.3, 10); g.fill(); } else if (k < 0.6) { g.fillStyle = '#6a4428'; g.save(); g.translate(x, y - 2); g.rotate((r() - 0.5) * 0.6); g.fillRect(-8, -2, 16, 4); g.restore(); } else if (k < 0.72) { g.fillStyle = ['#c87a2a', '#a85a22', '#d8a040'][(r() * 3) | 0]; U.ellipse(g, x, y - 1, 5, 2, r() * 3); g.fill(); } else if (k < 0.82) { g.fillStyle = ['#b0a090', '#8a8a92', '#d0c8b8'][(r() * 3) | 0]; U.ellipse(g, x, y - 2, 3 + r() * 4, 2 + r() * 2); g.fill(); } }
+    for (let k = 0; k < W / 160; k++) { const x = 20 + r() * (W - 40), y = sy(x); if (iconBoxHit(x - 14, y - 24, x + 14, y, 6) || (dish && Math.abs(dish.x - x) < 70) || plants.some((p) => Math.abs(p.x - x) < 30)) continue; for (let q = 0; q < 3 + (r() * 3 | 0); q++) { const mx = x + (q - 1.5) * 7, h = 8 + r() * 12, cr = 4 + r() * 4, c = ['#e8572a', '#f6c445', '#e8e0d0', '#c0392b'][(r() * 4) | 0]; g.fillStyle = '#f0e6d2'; g.fillRect(mx - 1.2, y - h, 2.4, h); g.fillStyle = c; g.beginPath(); g.arc(mx, y - h, cr, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; U.circle(g, mx - cr * 0.3, y - h - cr * 0.5, 0.9); g.fill(); } }
+    { let tx = null; for (let x = W * 0.12; x < W * 0.9; x += 30) { const y = sy(x); if (Math.abs(sy(x - 50) - y) > 10 || Math.abs(sy(x + 50) - y) > 10 || iconBoxHit(x - 60, y - 44, x + 60, y, 8) || (dish && Math.abs(dish.x - x) < 130) || openings.some((o) => Math.abs(o.x - x) < 80) || plants.some((p) => Math.abs(p.x - x) < 70) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 50) || branches.some((b) => Math.abs(b.foot[0] - x) < 90)) continue; tx = x; break; }
+      if (tx != null) { const y = sy(tx) + 4, R = 20; g.fillStyle = '#5a3a22'; g.beginPath(); g.roundRect(tx - 52, y - R * 2, 104, R * 2, R); g.fill(); g.strokeStyle = 'rgba(30,18,8,.5)'; g.lineWidth = 1.2; for (let x = tx - 40; x < tx + 40; x += 10) { g.beginPath(); g.moveTo(x, y - R * 2 + 3); g.quadraticCurveTo(x + 3, y - R, x - 1, y - 3); g.stroke(); } g.fillStyle = '#1a100a'; U.ellipse(g, tx + 48, y - R, R * 0.55, R * 0.9); g.fill(); g.fillStyle = '#6aae4a'; for (let x = tx - 44; x < tx + 40; x += 5) { U.circle(g, x, y - R * 2 + 1, 2 + r() * 2); g.fill(); } cork = { x: tx, y }; } }
+    for (const o of openings) { g.fillStyle = '#1e140c'; U.ellipse(g, o.x, o.y + 2, 12, 5); g.fill(); g.fillStyle = '#e8c87a'; for (let k = 0; k < 8; k++) { U.ellipse(g, o.x + 18 + r() * 16, o.y - 1 - r() * 3, 2, 1.2, r()); g.fill(); } }
+    // water dish
+    if (dish) { const { x, y, w } = dish; g.fillStyle = 'rgba(0,0,0,.25)'; U.ellipse(g, x, y + 2, w / 2 + 4, 6); g.fill(); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(x - w / 2, y - 18); g.lineTo(x + w / 2, y - 18); g.lineTo(x + w / 2 - 10, y); g.lineTo(x - w / 2 + 10, y); g.closePath(); g.fill(); g.fillStyle = '#8aaaba'; g.fillRect(x - w / 2 - 2, y - 20, w + 4, 4); g.fillStyle = '#3a9ad0'; g.fillRect(x - w / 2 + 4, y - 16, w - 8, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - w / 2 + 12, y - 16, 20, 1.5); }
+    // driftwood, then the moss cushions (a ledge hides the top of the branch that props it up)
+    for (const b of branches) drawBranch(g, b);
+    for (const d of decors) drawPatch(g, d);
+    // plants
+    for (const p of plants) drawPlant(g, p, r);
+    drawGrass(g, r);
+    // glass: lid rim + mesh, edges, soft diagonal reflections
+    g.fillStyle = 'rgba(20,20,24,.85)'; g.fillRect(0, 0, W, 5); g.strokeStyle = 'rgba(200,200,210,.08)'; g.lineWidth = 1; for (let x = 0; x < W; x += 6) { g.beginPath(); g.moveTo(x, 5); g.lineTo(x, 12); g.stroke(); }
+    g.fillStyle = 'rgba(20,20,24,.7)'; g.fillRect(0, 0, 4, H); g.fillRect(W - 4, 0, 4, H);
+    g.fillStyle = 'rgba(255,255,255,.035)'; for (const [x0, w] of [[W * 0.12, 60], [W * 0.18, 18], [W * 0.66, 90], [W * 0.74, 24]]) { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w, 0); g.lineTo(x0 + w - H * 0.35, H); g.lineTo(x0 - H * 0.35, H); g.closePath(); g.fill(); }
+    initLife();
+  }
+  const terrain = U.terrain(E, (g, icons) => build(g, icons));
+
+  // ------------------------------------------------------------ foliage art: leaf sprites (pointing up, base at the bottom) in three depths
+  const SHADE = { front: ['#46a443', '#2a7230', 'rgba(215,250,180,.6)', 'rgba(255,255,220,.2)'], mid: ['#327e3a', '#1f5628', 'rgba(170,225,150,.42)', 'rgba(255,255,220,.1)'], back: ['#25502e', '#163820', 'rgba(120,175,115,.3)', 'rgba(255,255,220,.05)'] };
+  const heartPath = (g, w, h) => { g.beginPath(); g.moveTo(0, h * 0.42); g.bezierCurveTo(-w * 0.22, h * 0.52, -w * 0.64, h * 0.3, -w * 0.55, -h * 0.05); g.bezierCurveTo(-w * 0.46, -h * 0.36, -w * 0.14, -h * 0.5, 0, -h * 0.5); g.bezierCurveTo(w * 0.14, -h * 0.5, w * 0.46, -h * 0.36, w * 0.55, -h * 0.05); g.bezierCurveTo(w * 0.64, h * 0.3, w * 0.22, h * 0.52, 0, h * 0.42); g.closePath(); };
+  function leafSpr(kind, shade) {
+    const [ca, cb, vein, hi] = SHADE[shade]; let baseY = 80;
+    const s = U.sprite(220, (g) => {
+      if (kind === 'monstera') { const w = 176, h = 186; heartPath(g, w, h); const gr = g.createLinearGradient(-w / 2, -h / 2, w / 2, h / 2); gr.addColorStop(0, ca); gr.addColorStop(1, cb); g.fillStyle = gr; g.fill();
+        g.strokeStyle = vein; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h * 0.42); g.lineTo(0, -h * 0.46); g.stroke(); g.lineWidth = 1.4;
+        for (let i = 0; i < 6; i++) for (const sd of [-1, 1]) { const y = h * 0.3 - i * h * 0.13; g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(sd * w * 0.25, y - 8, sd * w * 0.5, y - 22 + i * 2); g.stroke(); }
+        g.fillStyle = hi; g.beginPath(); g.ellipse(-w * 0.2, -h * 0.18, w * 0.18, h * 0.2, -0.4, 0, U.TAU); g.fill();
+        g.globalCompositeOperation = 'destination-out'; // the famous splits and holes
+        for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) { const y = h * 0.24 - i * h * 0.14; g.beginPath(); g.moveTo(sd * w * 0.22, y - 1); g.lineTo(sd * w * 0.8, y - 20); g.lineTo(sd * w * 0.8, y - 9); g.lineTo(sd * w * 0.22, y + 2); g.closePath(); g.fill(); if (i % 2) { g.beginPath(); g.ellipse(sd * w * 0.12, y - 6, 3.5, 5, 0, 0, U.TAU); g.fill(); } }
+        g.globalCompositeOperation = 'source-over'; baseY = h * 0.42; return; }
+      if (kind === 'heart') { const w = 112, h = 176; heartPath(g, w, h); const gr = g.createLinearGradient(-w / 2, 0, w / 2, 0); gr.addColorStop(0, cb); gr.addColorStop(0.5, ca); gr.addColorStop(1, cb); g.fillStyle = gr; g.fill();
+        g.strokeStyle = vein; g.lineWidth = 2; g.beginPath(); g.moveTo(0, h * 0.42); g.quadraticCurveTo(3, 0, 0, -h * 0.48); g.stroke(); g.lineWidth = 1; for (let i = 0; i < 5; i++) for (const sd of [-1, 1]) { const y = h * 0.28 - i * h * 0.15; g.beginPath(); g.moveTo(0, y); g.quadraticCurveTo(sd * w * 0.2, y - 10, sd * w * 0.36, y - 30); g.stroke(); }
+        g.fillStyle = hi; g.beginPath(); g.ellipse(-w * 0.16, -h * 0.12, w * 0.12, h * 0.22, -0.2, 0, U.TAU); g.fill(); baseY = h * 0.42; return; }
+      // calathea: long pointed leaf with feathered light marks and a rosy rim
+      const w = 84, h = 196, outline = () => { g.beginPath(); g.moveTo(0, h * 0.48); g.bezierCurveTo(-w * 0.7, h * 0.2, -w * 0.6, -h * 0.3, 0, -h * 0.5); g.bezierCurveTo(w * 0.6, -h * 0.3, w * 0.7, h * 0.2, 0, h * 0.48); g.closePath(); };
+      outline(); g.fillStyle = shade === 'front' ? '#2f6a40' : cb; g.fill(); g.save(); outline(); g.clip();
+      g.fillStyle = shade === 'front' ? 'rgba(170,230,150,.75)' : 'rgba(140,200,130,.35)'; for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const y = h * 0.36 - i * h * 0.095; g.beginPath(); g.ellipse(sd * w * 0.17, y - 4, w * 0.16, 3.2, sd * -0.5, 0, U.TAU); g.fill(); }
+      g.restore(); g.strokeStyle = shade === 'front' ? '#c45a8a' : 'rgba(150,70,110,.5)'; g.lineWidth = 2; outline(); g.stroke();
+      g.strokeStyle = vein; g.lineWidth = 1.6; g.beginPath(); g.moveTo(0, h * 0.48); g.lineTo(0, -h * 0.46); g.stroke(); baseY = h * 0.48;
+    });
+    s.baseY = baseY; return s;
+  }
+  const LEAF = {}; for (const k of ['monstera', 'heart', 'calathea']) for (const sh of ['front', 'mid', 'back']) LEAF[k + sh] = leafSpr(k, sh);
+  // a leaf sprite with its base at (x, y), tilted by a (0 = straight up), scaled by sc; leafFits = it would not touch an icon
+  function leafFits(kind, x, y, a, sc, pad = 6) { const L = 186 * sc * 0.5, cx = x + Math.sin(a) * L, cy = y - Math.cos(a) * L, R = 100 * sc; return !iconBoxHit(cx - R, cy - R, cx + R, cy + R, pad); }
+  function putLeaf(g, kind, shade, x, y, a, sc) { const s = LEAF[kind + shade]; g.save(); g.translate(x, y); g.rotate(a); g.scale(sc, sc); g.drawImage(s, -110, -110 - s.baseY, 220, 220); g.restore(); }
+  const curveFree = (x0, y0, cx, cy, x1, y1, pad) => { for (let k = 0; k <= 10; k++) { const u = k / 10, iu = 1 - u, x = iu * iu * x0 + 2 * iu * u * cx + u * u * x1, y = iu * iu * y0 + 2 * iu * u * cy + u * u * y1; if (iconBoxHit(x - 3, y - 3, x + 3, y + 3, pad)) return false; } return true; };
+  // strap / blade leaf along a bending centreline (grass, bromeliad, bird's-nest fern, fern rachis)
+  function strap(g, x, y, a, L, w0, bend, col, rib, wavy = 0) {
+    const n = 14, P = []; let px = x, py = y, ang = a; for (let i = 0; i <= n; i++) { P.push([px, py, ang]); ang += bend / n; px += Math.sin(ang) * L / n; py -= Math.cos(ang) * L / n; }
+    const wid = (t, s) => w0 * Math.pow(1 - t, 0.7) * (0.6 + 0.4 * Math.sin(Math.min(1, t * 6) * Math.PI / 2)) + (wavy ? Math.sin(t * 22 + s) * wavy * (1 - t) : 0);
+    g.beginPath(); P.forEach(([px2, py2, an], i) => { const w = wid(i / n, 0); i ? g.lineTo(px2 - Math.cos(an) * w, py2 - Math.sin(an) * w) : g.moveTo(px2 - Math.cos(an) * w, py2 - Math.sin(an) * w); });
+    for (let i = n; i >= 0; i--) { const [px2, py2, an] = P[i], w = wid(i / n, 1.3); g.lineTo(px2 + Math.cos(an) * w, py2 + Math.sin(an) * w); }
+    g.closePath(); g.fillStyle = col; g.fill(); if (rib) { g.strokeStyle = rib; g.lineWidth = 1; g.beginPath(); P.forEach(([px2, py2], i) => (i ? g.lineTo(px2, py2) : g.moveTo(px2, py2))); g.stroke(); }
+    return P;
+  }
+  const strapFree = (x, y, a, L, bend, pad) => { let px = x, py = y, ang = a; for (let i = 0; i <= 10; i++) { if (iconBoxHit(px - 4, py - 4, px + 4, py + 4, pad) || (i > 1 && py > sy(px) - 4)) return false; ang += bend / 10; px += Math.sin(ang) * L / 10; py -= Math.cos(ang) * L / 10; } return true; };
+  // the back-wall jungle: dark foliage growing up the cork from the substrate, plus climbing pothos (static, behind everything)
+  function drawJungle(g, r) {
+    const W = E.w, H = E.h;
+    for (const [shade, maxUp, step, nLeaf] of [['back', 0.78, 58, 5], ['mid', 0.4, 90, 3]]) {
+      for (let x = 10 + r() * 30; x < W - 10; x += step * (0.7 + r() * 0.6)) { const by = sy(x) + 6;
+        for (let k = 0; k < nLeaf; k++) { const kind = r() < 0.45 ? 'monstera' : r() < 0.6 ? 'heart' : 'calathea', up = U.lerp(40, H * maxUp, Math.pow(r(), 1.3)), lx = x + (r() - 0.5) * 90, ly = by - up, a = (lx - x) / 160 + (r() - 0.5) * 0.7;
+          let sc = (shade === 'back' ? 0.7 : 0.6) + r() * 0.55; while (sc > 0.35 && !leafFits(kind, lx, ly, a, sc, 10)) sc *= 0.8; if (sc <= 0.35) continue;
+          const cx = (x + lx) / 2 + (r() - 0.5) * 30, cy = ly + up * 0.3; if (!curveFree(x, by, cx, cy, lx, ly, 6)) continue;
+          g.strokeStyle = shade === 'back' ? '#1c3a22' : '#28552f'; g.lineWidth = shade === 'back' ? 3 : 4; g.beginPath(); g.moveTo(x, by); g.quadraticCurveTo(cx, cy, lx, ly); g.stroke();
+          putLeaf(g, kind, shade, lx, ly, a, sc); } }
+      if (shade === 'back') { const hz = g.createLinearGradient(0, H * 0.3, 0, H); hz.addColorStop(0, 'rgba(30,20,10,0)'); hz.addColorStop(1, 'rgba(30,20,10,.25)'); g.fillStyle = hz; g.fillRect(0, H * 0.3, W, H * 0.7); }
+    }
+    // pothos climbing the cork: a wandering vine with alternating heart leaves; stops before any icon
+    for (let i = 0; i < Math.max(2, W / 500); i++) { let x = 40 + r() * (W - 80), y = sy(x) + 2; const pts = [[x, y]]; for (let k = 0; k < 40; k++) { const nx = x + Math.sin(k * 0.6 + i) * 14, ny = y - 18; if (iconBoxHit(nx - 22, ny - 22, nx + 22, ny + 22, 8) || ny < 30) break; x = nx; y = ny; pts.push([x, y]); }
+      if (pts.length < 6) continue; g.strokeStyle = '#3a6a2c'; g.lineWidth = 2.5; U.poly(g, pts, false); g.stroke();
+      pts.forEach(([px, py], k) => { if (k < 2 || k % 2) return; const sd = (k / 2) % 2 ? 1 : -1; putLeaf(g, 'heart', 'mid', px, py, sd * 1.1, 0.2 + r() * 0.08); }); }
+  }
+  // big plants rooted in the substrate (front layer). Every plant has a central stalk = the walk line for stick insects
+  function drawPlant(g, p) {
+    const { x, y, h, kind } = p, R = U.rng(p.seed), tip = p.stem.pts[2];
+    g.strokeStyle = '#4a7432'; g.lineWidth = 3.5; g.lineCap = 'round'; U.poly(g, p.stem.pts, false); g.stroke();
+    if (kind === 'monstera') {
+      const n = 5 + (R() * 3 | 0); for (let i = 0; i < n; i++) { const a = U.lerp(-1.05, 1.05, i / (n - 1)) + (R() - 0.5) * 0.2, L = h * (0.5 + R() * 0.4), lx = x + Math.sin(a) * L * 0.75, ly = y - Math.cos(a * 0.8) * L, sc = h / 330 * (0.75 + R() * 0.3);
+        if (!leafFits('monstera', lx, ly, a * 1.25, sc, 6) || !curveFree(x, y, x + Math.sin(a) * L * 0.2, y - L * 0.75, lx, ly, 4)) continue;
+        g.strokeStyle = '#3f6a2e'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.sin(a) * L * 0.2, y - L * 0.75, lx, ly); g.stroke(); putLeaf(g, 'monstera', 'front', lx, ly, a * 1.25, sc); }
+    } else if (kind === 'calathea') {
+      const n = 6 + (R() * 3 | 0); for (let i = 0; i < n; i++) { const a = U.lerp(-0.9, 0.9, i / (n - 1)) + (R() - 0.5) * 0.25, L = h * (0.35 + R() * 0.35), lx = x + Math.sin(a) * L * 0.5, ly = y - Math.cos(a * 0.6) * L, sc = h / 300 * (0.7 + R() * 0.3);
+        if (!leafFits('calathea', lx, ly, a * 1.1, sc, 6)) continue; g.strokeStyle = '#5a7a3a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x, y); g.lineTo(lx, ly); g.stroke(); putLeaf(g, 'calathea', 'front', lx, ly, a * 1.1, sc); }
+    } else if (kind === 'fern') {
+      const n = 9 + (R() * 4 | 0); for (let i = 0; i < n; i++) { const a = U.lerp(-1.25, 1.25, i / (n - 1)) + (R() - 0.5) * 0.15, L = h * (0.65 + R() * 0.35), bend = Math.sign(a || 1) * (0.7 + R() * 0.6);
+        if (!strapFree(x, y, a, L, bend, 6)) continue; const P = strap(g, x, y, a, L, 1.6, bend, '#3f7a30', null);
+        for (let k = 2; k < P.length - 1; k++) { const [px, py, an] = P[k], t = k / (P.length - 1), pl = L * 0.15 * Math.sin(t * Math.PI) + 3; for (const sd of [-1, 1]) { g.fillStyle = (k + (sd > 0 ? 1 : 0)) % 2 ? '#5cae46' : '#4a9a3c'; g.save(); g.translate(px, py); g.rotate(an + sd * 1.15); g.beginPath(); g.ellipse(0, -pl / 2, 2.8, pl / 2, 0, 0, U.TAU); g.fill(); g.restore(); } } }
+      g.strokeStyle = '#6aae4a'; g.lineWidth = 2; g.beginPath(); g.arc(tip[0] + 5, tip[1] + 4, 6, Math.PI * 0.9, Math.PI * 2.6); g.stroke(); // an unfurling crozier on the stalk
+    } else if (kind === 'brom') {
+      const n = 12; for (let i = 0; i < n; i++) { const a = U.lerp(-1.35, 1.35, i / (n - 1)) + (R() - 0.5) * 0.1, L = h * (0.38 + (1 - Math.abs(i / (n - 1) - 0.5) * 2) * 0.22) * (0.85 + R() * 0.3), bend = Math.sign(a || 1) * 0.9;
+        if (!strapFree(x, y, a, L, bend, 6)) continue; strap(g, x, y, a, L, 9, bend, i % 3 === 0 ? '#b8304a' : i % 2 ? '#2f8a54' : '#3f9a5a', 'rgba(255,255,255,.18)'); }
+      g.fillStyle = '#d8304a'; for (let k = 0; k < 7; k++) { g.save(); g.translate(x, y - h * 0.12); g.rotate((k - 3) * 0.35); g.beginPath(); g.ellipse(0, -10, 5, 14, 0, 0, U.TAU); g.fill(); g.restore(); }
+      g.fillStyle = '#ff5a8a'; for (let k = 0; k < 8; k++) { U.ellipse(g, tip[0] + (k % 2 ? 4 : -4), tip[1] + 6 + k * 5, 4, 3); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, tip[0], tip[1], 3); g.fill();
+    } else if (kind === 'nest') {
+      const n = 10; for (let i = 0; i < n; i++) { const a = U.lerp(-1.0, 1.0, i / (n - 1)) + (R() - 0.5) * 0.15, L = h * (0.55 + R() * 0.4), bend = Math.sign(a || 1) * 0.5;
+        if (!strapFree(x, y, a, L, bend, 6)) continue; strap(g, x, y, a, L, 13, bend, i % 2 ? '#7cc456' : '#6ab84a', '#2f5a24', 2.2); }
+    } else { // tall grass clump with seed heads
+      const n = 34 + (R() * 12 | 0); for (let i = 0; i < n; i++) { const a = (R() - 0.5) * 1.3, L = h * (0.35 + R() * 0.65), bend = a * (0.6 + R()), c = ['#5aa23e', '#73b84a', '#8fc85a', '#4a8a34', '#a8c860'][(R() * 5) | 0], bx = x + (R() - 0.5) * 16;
+        if (!strapFree(bx, y, a, L, bend, 4)) continue; strap(g, bx, y + 2, a, L, 2.6, bend, c, null); }
+      for (let k = 0; k < 3; k++) { g.fillStyle = '#d8c88a'; U.ellipse(g, tip[0] + (k - 1) * 10, tip[1] + k * 14, 4, 12, (k - 1) * 0.2); g.fill(); }
+    }
+  }
+  // foreground grass along the substrate edge: dense blades, taller wherever there is room under the icons
+  function drawGrass(g, r) {
+    for (let x = 2; x < E.w; x += 2 + r() * 4) { const y = sy(x) + 3; let h = 10 + r() * 22; if (r() < 0.12) h += 30 + r() * 40; while (h > 8 && iconBoxHit(x - 6, y - h, x + 6, y, 2)) h *= 0.7; if (h <= 8) continue;
+      if (dish && Math.abs(dish.x - x) < dish.w / 2 + 6) continue;
+      const a = (r() - 0.5) * 0.7; strap(g, x, y, a, h, 1.4 + r() * 1.4, a * 0.8 + (r() - 0.5) * 0.4, ['#4f8a36', '#6aae46', '#8acb5a', '#3e7a2e', '#a0c860'][(r() * 5) | 0], null); }
+  }
+  // a cushion of moss growing on the cork behind an icon group, with a fat ledge along the bottom
+  function drawPatch(g, d) {
+    const R = U.rng(((d.seed * 1e6) | 0) + 31), { x0d, x1d, lip } = d, path = new Path2D();
+    for (const [x, y, r] of d.circles) { path.moveTo(x + r, y); path.arc(x, y, r, 0, U.TAU); }
+    path.roundRect(x0d, lip - 8, x1d - x0d, 24, 12);
+    const inside = (x, y, m) => d.circles.some((c) => Math.hypot(x - c[0], y - c[1]) < c[2] - m) || (x > x0d + m && x < x1d - m && y > lip - 8 + m && y < lip + 16 - m);
+    const sagAt = (x) => Math.pow(Math.abs(U.clamp((x - x0d) / (x1d - x0d), 0, 1) - 0.5) * 2, 2.4) * 8;
+    // contact shadow on the cork, then the dark moss base with a fine cushion texture
+    g.save(); g.translate(6, 9); g.fillStyle = 'rgba(14,8,2,.42)'; g.fill(path); g.restore();
+    const base = g.createLinearGradient(0, d.py0, 0, d.py1); base.addColorStop(0, '#3a622c'); base.addColorStop(1, '#22391b'); g.fillStyle = base; g.fill(path);
+    g.save(); g.clip(path);
+    const W2 = d.px1 - d.px0, H2 = d.py1 - d.py0;
+    for (let k = 0; k < W2 * H2 / 45; k++) { const x = d.px0 + R() * W2, y = d.py0 + R() * H2; g.fillStyle = ['rgba(74,124,52,.5)', 'rgba(36,62,28,.55)', 'rgba(96,146,62,.35)', 'rgba(28,46,22,.5)'][(R() * 4) | 0]; U.circle(g, x, y, 1.5 + R() * 4.5); g.fill(); }
+    g.fillStyle = 'rgba(170,220,130,.32)'; for (let k = 0; k < W2 * H2 / 380; k++) { const x = d.px0 + R() * W2, y = d.py0 + R() * H2; for (let q = 0; q < 5; q++) g.fillRect(x + Math.cos(q * 1.26) * 2.2, y + Math.sin(q * 1.26) * 2.2, 1.3, 1.3); }
+    // each disc is a dome: lit from the lamp above, shaded underneath
+    for (const [x, y, r] of d.circles) { const lt = g.createRadialGradient(x - r * 0.2, y - r * 0.45, r * 0.1, x, y, r * 1.05); lt.addColorStop(0, 'rgba(190,240,140,.16)'); lt.addColorStop(0.7, 'rgba(190,240,140,0)'); lt.addColorStop(1, 'rgba(10,20,6,.18)'); g.fillStyle = lt; U.circle(g, x, y, r); g.fill(); }
+    g.restore();
+    // lumpy rim: little moss balls all round the outline, brightest on top
+    for (const [cx, cy, r] of d.circles) for (let a = 0; a < U.TAU; a += 5 / r) { const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, top = Math.sin(a) < -0.35;
+      if (inside(x, y, 2) || iconBoxHit(x - 2, y - 2, x + 2, y + 2, 0)) continue;
+      g.fillStyle = top ? ['#5fa244', '#6ab84a', '#7cc456'][(R() * 3) | 0] : ['#3f7a30', '#4f8a3a', '#5a9a40'][(R() * 3) | 0]; U.circle(g, x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, 2.5 + R() * 3.8); g.fill();
+      if (top && R() < 0.5) { g.fillStyle = 'rgba(200,240,150,.5)'; U.circle(g, x - 1, y - 2, 1.4); g.fill(); } }
+    // creeping fig wandering off the cushion onto the cork
+    const ccx = (d.px0 + d.px1) / 2, ccy = (d.py0 + d.py1) / 2;
+    for (let k = 0; k < Math.min(8, 3 + d.n / 3); k++) { const q = d.circles[(R() * d.circles.length) | 0], a0 = R() * U.TAU, st = [q[0] + Math.cos(a0) * q[2], q[1] + Math.sin(a0) * q[2]]; if (inside(st[0], st[1], 2)) continue;
+      let x = st[0], y = st[1], ang = a0 + (R() - 0.5) * 0.8; const pts = [[x, y]];
+      for (let s = 0, n = 6 + R() * 12; s < n; s++) { ang += (R() - 0.5) * 0.9; const nx = x + Math.cos(ang) * 8, ny = y + Math.sin(ang) * 8; if (iconBoxHit(nx - 6, ny - 6, nx + 6, ny + 6, 4) || inPatch(nx - 1, ny - 1, nx + 1, ny + 1, 0) || ny > sy(nx) - 8 || ny < 14 || nx < 6 || nx > E.w - 6) break; x = nx; y = ny; pts.push([x, y]); }
+      if (pts.length < 3) continue; g.strokeStyle = '#46682c'; g.lineWidth = 1.3; U.poly(g, pts, false); g.stroke();
+      pts.forEach(([px, py], i) => { if (!i) return; const a = Math.atan2(py - pts[i - 1][1], px - pts[i - 1][0]) + (i % 2 ? 1.2 : -1.2), lx = px + Math.cos(a) * 4, ly = py + Math.sin(a) * 4; g.fillStyle = i % 3 ? '#4f8f3a' : '#64a848'; U.ellipse(g, lx, ly, 3.6, 2.9, a); g.fill(); g.fillStyle = 'rgba(210,250,170,.35)'; U.circle(g, lx - 0.8, ly - 0.8, 0.9); g.fill(); }); }
+    // the ledge: a fat roll of cushion moss, lit on top
+    for (let x = x0d + 2; x <= x1d - 2; x += 4) { g.fillStyle = ['#3f7a30', '#4a8a36', '#356a2a'][(R() * 3) | 0]; U.circle(g, x, lip + 8 + sagAt(x) + R() * 3, 7 + R() * 4); g.fill(); }
+    for (let x = x0d + 4; x <= x1d - 4; x += 3) { g.fillStyle = ['#6ab84a', '#7cc456', '#8fd060', '#5fa244'][(R() * 4) | 0]; U.circle(g, x, lip + 2.5 + sagAt(x) + R() * 2 + Math.sin(x * 0.07) * 1.2, 2.5 + R() * 2.5); g.fill(); }
+    g.fillStyle = 'rgba(10,20,6,.35)'; for (let x = x0d + 6; x <= x1d - 6; x += 5) { U.circle(g, x, lip + 15 + sagAt(x) + R() * 2, 3 + R() * 2); g.fill(); }
+    // spore capsules on hair-thin stalks
+    for (let x = x0d + 12; x < x1d - 12; x += 6 + R() * 12) { if (R() < 0.4) continue; const y = lip + sagAt(x), h = 6 + R() * 7; g.strokeStyle = '#b8743a'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x, y + 1); g.quadraticCurveTo(x + 1.5, y - h * 0.6, x + 1, y - h); g.stroke(); g.fillStyle = R() < 0.5 ? '#8a4a2a' : '#c88a48'; U.ellipse(g, x + 1.5, y - h - 1.5, 1.3, 2.3, 0.3); g.fill(); }
+    // moss dripping off the underside
+    for (let x = x0d + 8; x < x1d - 8; x += 4 + R() * 8) { const y0 = lip + 15 + sagAt(x); let L = 6 + R() * R() * 50; while (L > 6 && (iconBoxHit(x - 4, y0, x + 4, y0 + L, 4) || inPatch(x - 2, y0 + 6, x + 2, y0 + L, 0, d) || y0 + L > sy(x) - 4)) L *= 0.7; if (L <= 6) continue;
+      g.strokeStyle = R() < 0.5 ? 'rgba(160,190,118,.9)' : 'rgba(112,152,82,.9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y0); for (let y = 4; y <= L; y += 4) g.lineTo(x + Math.sin(y * 0.35 + x) * 1.6, y0 + y); g.stroke();
+      if (L > 18) { g.lineWidth = 0.8; for (let y = 8; y < L; y += 7) { const sx = x + Math.sin(y * 0.35 + x) * 1.6; g.beginPath(); g.moveTo(sx, y0 + y); g.lineTo(sx + (y % 14 ? 3 : -3), y0 + y + 4); g.stroke(); } } }
+    // selaginella sprigs fanning out of both ends
+    for (const [ex, sd] of [[x0d + 4, -1], [x1d - 4, 1]]) for (let q = 0; q < 4; q++) { const a = sd * (0.55 + q * 0.32), L = 16 + R() * 16, bend = sd * 0.5, y = lip + 6; if (!strapFree(ex, y, a, L, bend, 4)) continue;
+      const P = strap(g, ex, y, a, L, 1.1, bend, '#4a8a36', null); for (let k = 1; k < P.length - 1; k++) { const [px, py, an] = P[k]; for (const s2 of [-1, 1]) { g.fillStyle = (k + s2) % 2 ? '#6ab84a' : '#58a040'; g.save(); g.translate(px, py); g.rotate(an + s2 * 1.2); U.ellipse(g, 0, -2.4, 1.4, 2.6); g.fill(); g.restore(); } } }
+    // a little cluster of glowing mushrooms on the ledge face
+    for (let k = 0, n = 1 + ((R() * Math.min(3, 1 + d.n / 3)) | 0); k < n; k++) { const x = U.lerp(x0d + 16, x1d - 16, R()), y = lip + 13 + sagAt(x);
+      for (let q = 0; q < 2 + ((R() * 3) | 0); q++) { const mx = x + q * 5 - 4, h = 4 + R() * 6, cr = 2.4 + R() * 2; g.fillStyle = '#e8f0d8'; g.fillRect(mx - 0.6, y - h, 1.2, h); g.fillStyle = '#c8f8e0'; g.beginPath(); g.arc(mx, y - h, cr, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(60,160,120,.6)'; g.fillRect(mx - cr * 0.7, y - h - 0.4, cr * 1.4, 0.8); glows.push([mx, y - h - 1]); } }
+  }
+  // a piece of driftwood: tapering silvery wood, grain, knots, moss, a side twig with an air plant, roots in the soil
+  function drawBranch(g, b) {
+    const R = U.rng(b.seed), c = b.c, n = c.length, th = (i) => U.lerp(34, 16, i / (n - 1)) * (1 + Math.sin(i * 1.3 + b.seed) * 0.1) + (i < 2 ? (2 - i) * 6 : 0);
+    const side = (sg) => c.map(([x, y], i) => { const a = c[Math.max(0, i - 1)], q = c[Math.min(n - 1, i + 1)], dx = q[0] - a[0], dy = q[1] - a[1], L = Math.hypot(dx, dy) || 1; return [x - dy / L * th(i) / 2 * sg, y + dx / L * th(i) / 2 * sg]; });
+    const A = side(1), B = side(-1), upper = A.reduce((s, p) => s + p[1], 0) < B.reduce((s, p) => s + p[1], 0) ? A : B, lower = upper === A ? B : A;
+    const shape = () => { g.beginPath(); A.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); for (let i = n - 1; i >= 0; i--) g.lineTo(B[i][0], B[i][1]); g.closePath(); };
+    const along = (P, k, i0, i1) => { g.beginPath(); for (let i = i0; i <= i1; i++) { const x = U.lerp(c[i][0], P[i][0], k), y = U.lerp(c[i][1], P[i][1], k); i === i0 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); };
+    // roots spreading over the soil
+    g.lineCap = 'round'; for (let k = 0; k < 5; k++) { const sd = k % 2 ? 1 : -1, L = 22 + R() * 26, [fx, fy] = c[0]; g.strokeStyle = k % 2 ? '#6a5848' : '#7d6a58'; g.lineWidth = 9 - k * 1.4; g.beginPath(); g.moveTo(fx, fy - 4); g.quadraticCurveTo(fx + sd * L * 0.5, fy - 3, fx + sd * L, fy + 2 + R() * 4); g.stroke(); }
+    // a forked prong that also reaches up under the ledge
+    if (b.d) { const i = n - 6, [x, y] = c[i], sd = c[n - 1][0] > c[0][0] ? 1 : -1, ex = U.clamp(c[n - 1][0] + sd * (40 + R() * 40), b.d.x0d + 16, b.d.x1d - 16), ey = b.d.lip + 4; let ok = Math.abs(ex - c[n - 1][0]) > 24;
+      for (let k = 0; k <= 8 && ok; k++) { const px = U.lerp(x, ex, k / 8), py = U.lerp(y, ey, k / 8); if (iconBoxHit(px - 8, py - 8, px + 8, py + 8, 4)) ok = false; }
+      if (ok) { const mx = (x + ex) / 2 + sd * 10, my = (y + ey) / 2 + 6; g.strokeStyle = 'rgba(14,8,2,.28)'; g.lineWidth = 14; g.beginPath(); g.moveTo(x + 6, y + 7); g.quadraticCurveTo(mx + 6, my + 7, ex + 6, ey + 7); g.stroke(); g.strokeStyle = '#74624f'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); g.stroke(); g.strokeStyle = 'rgba(235,220,195,.4)'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 4); g.quadraticCurveTo(mx, my - 5, ex, ey - 5); g.stroke(); } }
+    g.save(); g.translate(6, 7); g.fillStyle = 'rgba(14,8,2,.28)'; shape(); g.fill(); g.restore();
+    g.fillStyle = '#7d6a58'; shape(); g.fill();
+    g.lineWidth = 7; g.strokeStyle = 'rgba(40,28,18,.4)'; along(lower, 0.62, 0, n - 1);
+    g.lineWidth = 4; g.strokeStyle = 'rgba(235,220,195,.42)'; along(upper, 0.5, 0, n - 1); g.lineWidth = 1.5; g.strokeStyle = 'rgba(255,245,225,.5)'; along(upper, 0.75, 1, n - 2);
+    g.lineWidth = 1.1; g.strokeStyle = 'rgba(50,36,24,.45)'; for (let k = 0; k < 9; k++) { const i0 = (R() * (n - 6)) | 0; along(R() < 0.5 ? upper : lower, R() * 0.4, i0, Math.min(n - 1, i0 + 4 + ((R() * 6) | 0))); }
+    for (let k = 0; k < 2; k++) { const i = 4 + ((R() * (n - 9)) | 0), x = U.lerp(c[i][0], lower[i][0], 0.3), y = U.lerp(c[i][1], lower[i][1], 0.3), t = th(i), an = Math.atan2(c[i + 1][1] - c[i - 1][1], c[i + 1][0] - c[i - 1][0]);
+      g.fillStyle = 'rgba(46,32,20,.75)'; U.ellipse(g, x, y, t * 0.3, t * 0.09, an); g.fill(); g.strokeStyle = 'rgba(46,32,20,.4)'; g.lineWidth = 1; U.ellipse(g, x, y, t * 0.46, t * 0.17, an); g.stroke(); U.ellipse(g, x, y, t * 0.62, t * 0.25, an); g.stroke(); }
+    // bracket fungi shelving out of the underside
+    for (let k = 0; k < 1 + ((R() * 2) | 0); k++) { const i = 3 + ((R() * (n - 8)) | 0), [x, y] = lower[i]; if (y > sy(x) - 10) continue; for (let q = 0; q < 3; q++) { g.fillStyle = ['#f0a040', '#f6c860', '#e8803a'][q]; g.beginPath(); g.ellipse(x + (q - 1) * 5, y + q * 4, 10 - q * 2, 4.2, 0, 0, Math.PI); g.fill(); } g.fillStyle = 'rgba(255,250,220,.45)'; g.fillRect(x - 10, y - 0.5, 18, 1.3); }
+    // moss tufts on the upper side
+    for (let k = 0; k < 6; k++) { const i = 1 + ((R() * (n - 4)) | 0), [x, y] = upper[i]; for (let q = 0; q < 7; q++) { g.fillStyle = ['#4f8a3a', '#6ab84a', '#5aa040'][(R() * 3) | 0]; U.circle(g, x + (q - 2) * 2.6 + (R() - 0.5) * 2, y + R() * 2, 1.8 + R() * 2); g.fill(); } }
+    // a side twig with an air plant on its tip
+    { const i = Math.floor(n * (0.4 + R() * 0.25)), [x, y] = c[i], q = c[i + 1], ta = Math.atan2(q[1] - y, q[0] - x), cand = [ta - 0.75, ta + 0.75].sort((a, b2) => Math.sin(a) - Math.sin(b2)), L = 26 + R() * 18;
+      for (const a of cand) { const ex = x + Math.cos(a) * L, ey = y + Math.sin(a) * L; let ok = ey < sy(ex) - 14 && ex > 10 && ex < E.w - 10; for (let k = 0; k <= 6 && ok; k++) { const px = U.lerp(x, ex, k / 6), py = U.lerp(y, ey, k / 6); if (iconBoxHit(px - 16, py - 26, px + 16, py + 10, 6) || inPatch(px - 4, py - 4, px + 4, py + 4, 2)) ok = false; } if (!ok) continue;
+        g.strokeStyle = '#6e5c4a'; g.lineWidth = 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + ex) / 2, (y + ey) / 2 - 4, ex, ey); g.stroke(); g.fillStyle = '#c8b498'; U.circle(g, ex, ey, 1.8); g.fill();
+        for (let k = 0; k < 9; k++) { const aa = -Math.PI / 2 + (k - 4) * 0.32, LL = 10 + R() * 9; g.strokeStyle = k % 2 ? '#9ac8a0' : '#b8e0b0'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(ex, ey - 1); g.quadraticCurveTo(ex + Math.cos(aa) * LL * 0.5, ey - 1 + Math.sin(aa) * LL * 0.4, ex + Math.cos(aa) * LL, ey - 1 + Math.sin(aa) * LL); g.stroke(); }
+        g.fillStyle = '#ff5aa8'; U.ellipse(g, ex, ey - 13, 2.4, 5.5); g.fill(); break; } }
+    // the free end of a standing piece: a weathered stub
+    if (!b.d) { const [x, y] = c[n - 1]; g.fillStyle = '#c8b498'; U.ellipse(g, x, y, 3.4, 2.4, Math.atan2(c[n - 1][1] - c[n - 2][1], c[n - 1][0] - c[n - 2][0]) + Math.PI / 2); g.fill(); }
+    // glowing mushrooms where the damp wood meets the soil
+    if (R() < 0.8) { const [fx, fy] = c[1]; for (let q = 0; q < 3; q++) { const mx = fx + (q - 1) * 6 + 8, my = fy - 2 - q * 2, h = 4 + R() * 4, cr = 2.6 + R() * 1.6; if (iconBoxHit(mx - 4, my - h - 4, mx + 4, my, 4)) continue; g.fillStyle = '#e8f0d8'; g.fillRect(mx - 0.6, my - h, 1.2, h); g.fillStyle = '#c8f8e0'; g.beginPath(); g.arc(mx, my - h, cr, Math.PI, 0); g.fill(); glows.push([mx, my - h - 1]); } }
+  }
+
+  // ------------------------------------------------------------ creatures
+  const at = (l, s) => { s = U.clamp(s, 0, l.len); let i = 1; while (i < l.cum.length - 1 && l.cum[i] < s) i++; const a = l.pts[i - 1], b = l.pts[i], seg = l.cum[i] - l.cum[i - 1] || 1, u = (s - l.cum[i - 1]) / seg; return { x: U.lerp(a[0], b[0], u), y: U.lerp(a[1], b[1], u), a: Math.atan2(b[1] - a[1], b[0] - a[0]) }; };
+  const walkLines = () => lines.filter((l) => l.kind === 'surface' || l.kind === 'decor' || l.kind === 'branch');
+  // a walker passing a junction may switch to the joined line (soil <-> driftwood <-> ledge)
+  function cross(b, s0) {
+    if ((b.jc || 0) > 0) return false;
+    for (const j of junctions) { let me, ol, os; if (j.a === b.line) { me = j.sa; ol = j.b; os = j.sb; } else if (j.b === b.line) { me = j.sb; ol = j.a; os = j.sa; } else continue;
+      const atEnd = me < 1 || me > b.line.len - 1; if (!((s0 - me) * (b.s - me) <= 0 || (atEnd && Math.abs(b.s - me) < 3.5))) continue;
+      b.jc = 1.5; if (Math.random() > (atEnd ? 0.85 : 0.4)) return false;
+      b.line = ol; b.s = os < 1 ? 2 : os > ol.len - 1 ? ol.len - 2 : os; b.dir = os < 1 ? 1 : os > ol.len - 1 ? -1 : (Math.random() < 0.5 ? 1 : -1); b.wait = 0.25; return true; }
+    return false;
+  }
+  // a column of glass the snail can crawl up without passing an icon (stable for a given screen)
+  function snailPath() { const R = U.rng(E.w * 7 + E.h); for (let k = 0; k < 80; k++) { const x = 40 + R() * (E.w - 80), yb = E.h - 26, yt = Math.max(60, yb - 260 - R() * 320); if (iconBoxHit(x - 24, yt - 40, x + 24, yb + 10, 16)) continue; return { x, yb, yt }; } return null; }
+  function mkBug(kind, i) { const ls = walkLines().filter((l) => l.len > 40); if (!ls.length) return null; const l = kind === 'stick' || kind === 'mantis' ? (lines.filter((q) => q.kind === 'stem')[i % Math.max(1, lines.filter((q) => q.kind === 'stem').length)] || U.pick(ls)) : U.pick(ls); const c = SHELL[i % SHELL.length]; return { kind, line: l, s: U.rand(10, Math.max(11, l.len - 10)), dir: Math.random() < 0.5 ? -1 : 1, sp: { beetle: 26, pill: 14, iso: 9, stick: 4, mantis: 0 }[kind], state: 'walk', t: 0, wait: 0, c, ph: Math.random() * 6, roll: 0, said: 0, glow: kind === 'iso' }; }
+  function initLife() {
+    if (version >= 0 && bugs.length) { // keep creatures, re-seat them on the new lines
+      const wl = walkLines(); if (!wl.length) bugs = []; for (const b of bugs) { const pool = b.kind === 'stick' || b.kind === 'mantis' ? lines.filter((l) => l.kind === 'stem') : wl.filter((l) => l.kind !== 'branch'); b.line = pool.length ? U.pick(pool) : wl[0]; b.s = U.rand(5, Math.max(6, b.line.len - 5)); b.state = 'walk'; b.fall = null; }
+      for (const r of rats) { r.t = tunnels.length ? U.pick(tunnels) : null; r.s = r.t ? U.rand(0, r.t.len) : 0; }
+    } else {
+      bugs = []; ['beetle', 'beetle', 'beetle', 'beetle', 'pill', 'pill', 'pill', 'iso', 'stick', 'mantis'].forEach((k, i) => { if ((k === 'mantis' || k === 'stick') && !lines.some((l) => l.kind === 'stem')) k = 'beetle'; const nb = mkBug(k, i); if (nb) bugs.push(nb); });
+      rats = tunnels.length ? Array.from({ length: Math.min(4, tunnels.length * 2) }, (_, i) => ({ t: tunnels[i % tunnels.length], s: U.rand(0, tunnels[i % tunnels.length].len), dir: i % 2 ? 1 : -1, sp: U.rand(55, 80), state: 'run', wait: 0, col: ['#8a8a92', '#c8b8a8', '#5a4a3a', '#e8e0d8'][i % 4], said: 0 })) : [];
+    }
+    // the stick insect prefers driftwood when there is some
+    const stk = bugs.find((b) => b.kind === 'stick'); if (stk && branches.length) { stk.line = U.pick(branches).line; stk.s = U.rand(5, stk.line.len - 5); }
+    // frogs, springtails and the glass snail are re-seated whenever the layout changes
+    const fl = walkLines().filter((l) => l.kind !== 'branch' && l.len > 60);
+    if (!fl.length) frogs = [];
+    else { const nF = E.w > 1700 ? 3 : 2; if (frogs.length !== nF) frogs = Array.from({ length: nF }, (_, i) => ({ col: FROG[i % FROG.length], dir: i % 2 ? -1 : 1, said: 0, croak: 0, ph: Math.random() * 6, soakCd: 15 + i * 25 }));
+      for (const f of frogs) { f.line = U.pick(fl); f.s = U.rand(10, f.line.len - 10); f.state = 'sit'; f.hop = null; f.tg = null; f.wantDish = null; f.t = U.rand(1, 4); } }
+    const sl = walkLines(); springs = sl.length ? Array.from({ length: Math.round(E.w / 40) }, () => { const l = U.pick(sl); return { line: l, s: Math.random() * l.len, t: Math.random() * 3, hop: null }; }) : [];
+    const sp = snailPath(); snail = sp ? { ...sp, y: snail && snail.x === sp.x ? U.clamp(snail.y, sp.yt, sp.yb) : U.lerp(sp.yb, sp.yt, 0.2 + Math.random() * 0.5), dir: snail ? snail.dir : -1, state: 'crawl', t: 0, trail: snail && snail.x === sp.x ? snail.trail : [], ext: 1, said: 0, wob: 0 } : null;
+    spiders = []; webs.forEach((w, i) => spiders.push({ web: w, x: w.cx, y: w.cy, state: 'spin', t: 0, drop: null }));
+    if (!spiders.length && drops.length) spiders.push({ web: null, x: drops[0].x, y: 8, state: 'idle', t: 2, drop: null });
+    shells = shells.filter(() => false); crumbs = []; pellets = []; version = terrain.version;
+  }
+
+  // ------------------------------------------------------------ events
+  function say(x, y, lines2, d = 3) { if (quipCool > 0) return; E.say(x, y, U.pick(lines2), d); quipCool = 4.5; }
+  function fire(k) {
+    if (k === 'crumb') { const bs = bugs.filter((b) => b.kind === 'beetle' && b.state === 'walk'); for (const b of bs) { const mate = bs.find((q) => q !== b && q.line === b.line); if (!mate) continue; const s = (b.s + mate.s) / 2; crumbs.push({ line: b.line, s, t: 0, bugs: [b, mate] }); for (const q of [b, mate]) { q.state = 'crumb'; q.target = s; q.t = 0; } const p = at(b.line, s); say(p.x, p.y - 20, ['That crumb has my name on it!', 'Finders keepers, shiny-pants.', 'I saw it first. I have six witnesses. They are my legs.']); return; } fire('roll'); }
+    if (k === 'roll') { const p = U.pick(bugs.filter((b) => b.kind === 'pill' && b.state === 'walk')); if (!p) return; p.state = 'roll'; p.t = 0; const q = at(p.line, p.s); if (p.line.kind === 'decor') { p.dir = p.s < p.line.len / 2 ? -1 : 1; } else if (p.line.kind === 'branch') { p.dir = at(p.line, 0).y > at(p.line, p.line.len).y ? -1 : 1; } else { p.dir = sy(q.x + 20) > sy(q.x - 20) ? 1 : -1; } say(q.x, q.y - 16, ['Wheee! I meant to do that.', 'Gravity, my old nemesis.', 'Tuck and roll! Mostly roll.']); }
+    if (k === 'fly' && webs.length) { const ready = webs.filter((q) => q.prog >= 1), w = U.pick(ready.length ? ready : webs); const side = Math.random() < 0.5 ? -40 : E.w + 40; flies.push({ x: side, y: U.rand(40, E.h * 0.5), web: w, state: 'buzz', t: 0, ph: 0 }); }
+    if (k === 'groom' && rats.length >= 2) { const t = U.pick(tunnels); const rs = rats.filter((q) => q.t === t).slice(0, 2); if (rs.length < 2) { rs.length = 0; rs.push(...rats.slice(0, 2)); for (const q of rs) q.t = t; } const cs = t.cum[Math.floor(t.cum.length / 2)]; rs.forEach((q, i) => { q.state = 'groom'; q.goal = cs + (i ? 14 : -14); q.wait = 7; }); say(t.chamber.x, t.chamber.y - 26, ['You missed a spot behind your ear.', 'Best friends groom together. It is the law.', 'Hold still, you have cheese in your whiskers.']); }
+    if (k === 'moult') { const b = bugs.find((q) => q.kind === 'beetle' && q.state === 'walk') || bugs.find((q) => q.state === 'walk'); if (!b) return; b.state = 'moult'; b.t = 0; const p = at(b.line, b.s); say(p.x, p.y - 22, ['New me. Same appetite.', 'Excuse me, I am changing.', 'This shell was so last season.'], 3.2); }
+    if (k === 'feed') { let x = E.w * U.rand(0.3, 0.7); for (let q = 0; q < 12 && iconBoxHit(x - 60, 0, x + 60, 150, 10); q++) x = E.w * U.rand(0.1, 0.9); hand = { x, t: 0, dur: 5.5 }; for (const b of bugs) b.hype = 12; for (const r of rats) { r.state = 'run'; r.hype = 12; } say(x, 170, ['Dinner time! Everybody act natural!', 'The Giant Hand provides!', 'Crickets! CRICKETS! This is not a drill!'], 3); }
+    if (k === 'croak' && frogs.length) { const f = U.pick(frogs.filter((q) => !q.hop && !q.tg)); if (!f) return; f.croak = 1.3; f.t = Math.max(f.t, 1.8); const p = at(f.line, f.s); say(p.x, p.y - 32, ['I am tiny, toxic and frankly fabulous.', 'Ribbit is a cliché. I prefer a refined chirp.', 'Do not lick me. Read the label. There is a label.']); const o = frogs.find((q) => q !== f); if (o) o.answer = 2.4; }
+    if (k === 'snail' && snail) say(snail.x, snail.y - 56, ['Top speed: one icon per hour. Please do not tailgate.', 'I have been on this pane since Tuesday. Worth it.', 'Yes, you can see my foot. No, you may not comment.']);
+    if (k === 'spores' && glows.length) { sporeT = 11; say(E.w / 2, 80, ['The mushrooms are doing the sparkly thing again!', 'Spore season! Nobody sneeze.', 'Is it a rave? It is a rave. A tiny fungal rave.'], 3.2); }
+    if (k === 'mist') { mist = { t: 0, dur: 9 }; if (!fog) { fog = document.createElement('canvas'); fog.width = Math.ceil(E.w / 8); fog.height = Math.ceil(E.h / 8); fogG = fog.getContext('2d'); fogG.clearRect(0, 0, fog.width, fog.height); fog.a = 0; } say(E.w / 2, 60, ['Is it raining? Indoors? Again?', 'Ah, the weekly spa treatment.', 'Somebody fogged up my view of the human.'], 3); }
+  }
+
+  // ------------------------------------------------------------ update
+  function update(dt) {
+    if (bgKey !== E.w + 'x' + E.h) makeBg();
+    terrain.tick(); if (terrain.version !== version && lines.length) initLife();
+    const t = E.time, m = E.mouse; quipCool -= dt;
+    const lens = m.power > 0.3 ? { x: m.x, y: m.y } : null;
+    tinyT -= dt; if (tinyT < 0) { tinyT = U.rand(5, 9); fire(U.pick(['crumb', 'roll', 'fly', 'groom', 'crumb', 'croak', 'snail', 'croak'])); }
+    bigT -= dt; if (bigT < 0 && !hand && !mist) { bigT = U.rand(50, 90); fire(U.pick(['moult', 'feed', 'mist', 'spores'])); }
+    // bugs
+    for (const b of bugs) {
+      b.said -= dt; b.jc = (b.jc || 0) - dt; if (b.lastDir != null && b.lastDir !== b.dir && b.state === 'walk') b.wait = Math.max(b.wait || 0, 0.35); b.lastDir = b.dir; /* stop, turn round, then go */ b.hype = Math.max(0, (b.hype || 0) - dt); const p = at(b.line, b.s); b.x = p.x; b.y = p.y; b.a = p.a;
+      const near = lens && Math.hypot(lens.x - p.x, lens.y - p.y) < 110;
+      if (b.fall) { b.fall.vy += 600 * dt; b.fall.x += b.fall.vx * dt; const ny = b.fall.y + b.fall.vy * dt, hitL = landOn(b.fall.x, b.fall.y, ny); b.fall.y = ny; b.x = b.fall.x; b.y = b.fall.y; if (hitL) { b.line = hitL.l; b.s = hitL.s; b.fall = null; b.state = b.kind === 'pill' ? 'roll' : 'walk'; b.t = 1.6; b.wait = 0.8; } else if (ny > E.h + 30) { const ls = walkLines(); b.line = U.pick(ls); b.s = U.rand(4, Math.max(5, b.line.len - 4)); b.fall = null; b.state = 'walk'; } continue; }
+      if (b.state === 'moult') { b.t += dt; if (b.t > 7) { shells.push({ x: p.x, y: p.y, a: p.a, dir: b.dir, c: b.c, t: 0 }); b.state = 'walk'; b.fresh = 1; } continue; }
+      b.fresh = Math.max(0, (b.fresh || 0) - dt / 10);
+      if (b.state === 'roll') { b.t += dt; b.s += b.dir * 46 * dt; if (b.s <= 0 || b.s >= b.line.len) { if (b.line.kind === 'decor') { const q = at(b.line, U.clamp(b.s, 0, b.line.len)), fx = q.x + b.dir * 6, drop = landOn(fx + b.dir * 30, q.y + 2, E.h + 40), ly = drop ? drop.y : E.h; if (!iconBoxHit(Math.min(fx, fx + b.dir * 50) - 12, q.y - 16, Math.max(fx, fx + b.dir * 50) + 12, ly, 4)) { b.fall = { x: fx, y: q.y + 1, vx: b.dir * 40, vy: 0 }; continue; } } b.s = U.clamp(b.s, 0, b.line.len); if (b.line.kind === 'branch') { b.state = 'walk'; b.wait = 1; continue; } b.dir *= -1; } if (b.t > 2.6) { b.state = 'walk'; b.wait = 1; } continue; }
+      if (b.kind === 'pill' && near && b.state === 'walk') { b.state = 'curl'; b.t = 0; if (Math.random() < 0.3) say(p.x, p.y - 16, ['Nobody here but us pebbles.', 'I am a rock. Rocks are not interesting.']); }
+      if (b.state === 'curl') { b.t += dt; if (!near && b.t > 1.5) b.state = 'walk'; continue; }
+      if (b.state === 'crumb') { const c = crumbs.find((q) => q.bugs.includes(b)); if (!c) { b.state = 'walk'; continue; } const d = c.s - b.s; if (Math.abs(d) > 12) { b.dir = Math.sign(d); b.s += b.dir * 30 * dt; } else { b.dir = Math.sign(d) || b.dir; b.chew = 0.5 + Math.sin(t * 14 + b.ph) * 0.5; } c.t += dt / 2; if (c.t > 4) { crumbs.splice(crumbs.indexOf(c), 1); for (const q of c.bugs) q.state = 'walk'; say(p.x, p.y - 18, ['Victory! Crumbs for one.', 'We will split it. I get the crumb, you get the memory.']); } continue; }
+      if (b.kind === 'mantis') { continue; }
+      if (b.kind === 'iso' && near) continue; // freezes under the glass
+      let sp = b.sp * (b.hype > 0 ? 2.2 : 1);
+      if (near && b.kind === 'beetle') { const away = Math.sign(p.x - lens.x) || 1; b.dir = Math.abs(Math.cos(p.a)) > 0.3 ? away * Math.sign(Math.cos(p.a)) : b.dir; sp *= 2.4; }
+      // go for food: pellets / crickets on the same line
+      const food = [...pellets.filter((q) => q.line === b.line && q.landed), ...crickets.filter((q) => q.line === b.line && q.landed)].sort((a, c) => Math.abs(a.s - b.s) - Math.abs(c.s - b.s))[0];
+      if (food && b.kind !== 'stick') { const d = food.s - b.s; if (Math.abs(d) < 8) { food.bites = (food.bites || 0) + dt; if (food.bites > 2.5) food.gone = true; continue; } b.dir = Math.sign(d); sp *= 1.6; }
+      if (b.wait > 0) { b.wait -= dt; continue; }
+      const s0 = b.s; b.s += b.dir * sp * dt; if (cross(b, s0)) continue; if (b.s < 3 || b.s > b.line.len - 3) { b.s = U.clamp(b.s, 3, b.line.len - 3); b.dir *= -1; b.wait = U.rand(0.3, 1.5); }
+      if (Math.random() < dt * 0.15) { b.wait = U.rand(0.6, 2.5); if (Math.random() < 0.4) b.dir *= -1; }
+      if (b.said < 0 && quipCool < 0 && Math.random() < dt * 0.03) { b.said = 25; say(p.x, p.y - 18, b.kind === 'beetle' ? ['I polish my shell every morning. It shows.', 'Is that a giant eye? Rude, honestly.', 'I am not lost, I am foraging with style.'] : b.kind === 'stick' ? ['I am a twig. Carry on.', 'Moving slowly is a lifestyle choice.'] : b.kind === 'iso' ? ['Yes, I glow. No, you cannot borrow it.', 'I am basically a tiny nightlight with legs.'] : ['Rolling is cheaper than therapy.', 'I have fourteen legs and zero plans.']); }
+    }
+    // legs only move while the bug actually moves (no moonwalking), and it turns round smoothly instead of snapping
+    for (const b of bugs) { const mv = b.ps != null && Math.abs(b.s - b.ps) > 0.01 && !b.fall; b.moving = mv; if (mv) b.ph += dt * 11; b.ps = b.s; if (b.face == null) b.face = b.dir; b.face += (b.dir - b.face) * Math.min(1, dt * 9); }
+    for (let i = shells.length - 1; i >= 0; i--) { shells[i].t += dt; if (shells[i].t > 25) shells.splice(i, 1); }
+    // rats in the tunnels; at an opening they nibble the seed pile
+    for (const r of rats) { r.said -= dt; if (!r.t) continue; const T = r.t;
+      if (r.state === 'groom') { const d = r.goal - r.s; if (Math.abs(d) > 2) r.s += Math.sign(d) * 60 * dt; else { r.wait -= dt; if (r.wait < 0) r.state = 'run'; } continue; }
+      if (r.state === 'nibble') { r.wait -= dt; if (r.wait < 0) { r.state = 'run'; r.dir *= -1; } continue; }
+      r.s += r.dir * r.sp * (r.hype > 0 ? 1.6 : 1) * dt; r.hype = Math.max(0, (r.hype || 0) - dt);
+      if (r.s <= 0 || r.s >= T.len) { r.s = U.clamp(r.s, 0, T.len); r.state = 'nibble'; r.wait = U.rand(2, 5); if (r.said < 0 && quipCool < 0 && Math.random() < 0.3) { const q = at(T, r.s); r.said = 20; say(q.x, q.y - 18, ['Seeds again? I ordered the cheese platter.', 'Just one more seed. Then six more.', 'This tunnel is rent-controlled, you know.']); } }
+      else if (Math.random() < dt * 0.1) r.dir *= -1; }
+    // spiders: spin webs, sit, sometimes drop down on a thread from the lid
+    for (const s of spiders) { s.t -= dt;
+      if (s.web) { if (s.web.prog < 1) s.web.prog = Math.min(1, s.web.prog + dt / 12); const target = s.target || [s.web.cx, s.web.cy]; s.x += (target[0] - s.x) * Math.min(1, dt * 3); s.y += (target[1] - s.y) * Math.min(1, dt * 3); if (s.target && Math.hypot(s.target[0] - s.x, s.target[1] - s.y) < 3 && s.wrap) { s.wrap -= dt; if (s.wrap <= 0) { s.target = null; s.wrap = 0; } } }
+      else if (drops.length) { if (s.state === 'idle' && s.t < 0) { s.drop = U.pick(drops); s.x = s.drop.x; s.y = 8; s.state = 'down'; } if (s.state === 'down') { s.y += 40 * dt; if (s.y >= s.drop.L) { s.state = 'hang'; s.t = U.rand(3, 6); if (Math.random() < 0.4) say(s.x, s.y - 14, ['Just hanging around. As one does.', 'Do not mind me, I am inspecting the ceiling.']); } } else if (s.state === 'hang' && s.t < 0) s.state = 'up'; else if (s.state === 'up') { s.y -= 30 * dt; if (s.y <= 8) { s.state = 'idle'; s.t = U.rand(6, 14); } } } }
+    // flies buzz around; one blunders into a web
+    flyT -= dt; if (flyT < 0) { flyT = U.rand(5, 10); if (flies.length < 3) flies.push({ x: Math.random() < 0.5 ? -30 : E.w + 30, y: U.rand(40, E.h * 0.6), web: null, state: 'buzz', t: 0, ph: 0, life: U.rand(8, 14) }); }
+    for (let i = flies.length - 1; i >= 0; i--) { const f = flies[i]; if (f.gone) { flies.splice(i, 1); continue; } f.t += dt; f.ph += dt * 40;
+      if (f.state === 'buzz') { const tx = f.web ? f.web.cx + 20 : E.w / 2 + Math.sin(f.t * 0.7) * E.w * 0.4, ty = f.web ? f.web.cy + 10 : E.h * 0.35 + Math.cos(f.t * 0.9) * E.h * 0.2; const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1; f.x += dx / d * 110 * dt + Math.sin(f.t * 13) * 40 * dt; f.y += dy / d * 110 * dt + Math.cos(f.t * 11) * 40 * dt;
+        if (f.web && d < 14) { f.state = 'stuck'; f.web.stuck.push(f); const sp = spiders.find((s) => s.web === f.web); if (sp) { sp.target = [f.x, f.y]; sp.wrap = 3; } say(f.x, f.y - 16, ['Dinner is served. It even delivered itself.', 'Ah, a fly. Right on schedule.'], 2.6); }
+        if (!f.web && f.t > f.life) { f.x += (f.x < E.w / 2 ? -1 : 1) * 160 * dt; if (f.x < -40 || f.x > E.w + 40) flies.splice(i, 1); } }
+      else if (f.state === 'stuck') { f.wrapped = Math.min(1, (f.wrapped || 0) + dt / 4); if (f.t > 40) { flies.splice(i, 1); f.web.stuck = f.web.stuck.filter((q) => q !== f); } } }
+    // the feeding hand drops crickets, crickets hop until eaten
+    if (hand) { hand.t += dt; if (hand.t > 1.2 && hand.t < 2.6 && Math.random() < dt * 8) { const x = hand.x + U.rand(-30, 30); crickets.push({ x, y: 120, vx: U.rand(-40, 40), vy: 0, line: null, s: 0, landed: false, hop: U.rand(0.5, 1.5) }); } if (hand.t > hand.dur) hand = null; }
+    for (let i = crickets.length - 1; i >= 0; i--) { const c = crickets[i]; if (c.gone) { crickets.splice(i, 1); continue; }
+      if (!c.landed) { c.vy += 500 * dt; c.x = U.clamp(c.x + c.vx * dt, 8, E.w - 8); const ny = c.y + c.vy * dt; const hitL = landOn(c.x, c.y, ny); c.y = ny; if (hitL) { c.landed = true; c.line = hitL.l; c.s = hitL.s; } }
+      else if (c.hopT != null) { c.hopT += dt / 0.42; const u = Math.min(1, c.hopT); c.s = U.lerp(c.h0, c.h1, u); const p = at(c.line, c.s); c.x = p.x; c.y = p.y - Math.sin(u * Math.PI) * 24; if (u >= 1) c.hopT = null; }
+      else { c.hop -= dt; const p = at(c.line, c.s); c.x = p.x; c.y = p.y; if (c.hop < 0) { c.hop = U.rand(0.7, 1.8); c.h0 = c.s; c.h1 = U.clamp(c.s + (Math.random() < 0.5 ? -1 : 1) * U.rand(18, 55), 2, c.line.len - 2); c.dir = Math.sign(c.h1 - c.h0) || 1; c.hopT = 0; } } }
+    for (let i = pellets.length - 1; i >= 0; i--) { const p = pellets[i]; if (p.gone) { pellets.splice(i, 1); continue; } if (!p.landed) { p.vy += 500 * dt; const ny = p.y + p.vy * dt; const hitL = landOn(p.x, p.y, ny); p.y = ny; if (hitL) { p.landed = true; p.line = hitL.l; p.s = hitL.s; const q = at(p.line, p.s); p.x = q.x; p.y = q.y; } if (p.y > E.h + 20) pellets.splice(i, 1); } else { p.age = (p.age || 0) + dt; if (p.age > 40) p.gone = true; } }
+    // mantis strikes at nearby crickets / flies
+    for (const b of bugs) if (b.kind === 'mantis') { const p = at(b.line, b.line.len); b.x = p.x; b.y = p.y; b.strike = Math.max(0, (b.strike || 0) - dt * 3); const prey = [...crickets.filter((c) => !c.gone), ...flies.filter((f) => f.state === 'buzz')].find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60); if (prey && b.strike <= 0) { b.strike = 1; prey.gone = true; say(p.x, p.y - 30, ['Snack acquired. Elegantly.', 'I did not pray for that, but thank you.']); } }
+    updateFrogs(dt, lens);
+    // the snail on the glass: crawls up its column, rests, crawls back; hides from the magnifier
+    if (snail) { const S = snail; S.t -= dt; S.said -= dt; const near = lens && Math.hypot(lens.x - S.x, lens.y - S.y) < 90;
+      if (near && S.state === 'crawl') { S.state = 'hide'; S.t = 3; }
+      if (S.state === 'crawl') { S.y += S.dir * 6 * dt; S.wob = Math.sin(S.y * 0.025) * 4; const last = S.trail[S.trail.length - 1]; if (!last || Math.abs(last[1] - (S.y - S.dir * 12)) > 4) S.trail.push([S.x + S.wob, S.y - S.dir * 12, E.time]);
+        if ((S.dir < 0 && S.y <= S.yt) || (S.dir > 0 && S.y >= S.yb)) { S.state = 'rest'; S.t = U.rand(12, 25); } }
+      else if (S.t < 0 && !near) { if (S.state === 'rest') S.dir *= -1; S.state = 'crawl'; }
+      S.ext += ((S.state === 'crawl' ? 1 : 0) - S.ext) * Math.min(1, dt * (S.state === 'hide' ? 8 : 1.5));
+      while (S.trail.length && E.time - S.trail[0][2] > 120) S.trail.shift(); }
+    // springtails: specks that ping about on every surface, faster under the magnifier
+    for (const p of springs) { if (p.hop) { p.hop.u += dt / 0.22; if (p.hop.u >= 1) { p.s = p.hop.s1; p.hop = null; } continue; } p.t -= dt; if (lens) { const q = at(p.line, p.s); if (Math.hypot(lens.x - q.x, lens.y - q.y) < 100) p.t -= dt * 6; }
+      if (p.t < 0) { p.t = U.rand(0.8, 5); p.hop = { s1: U.clamp(p.s + U.rand(-18, 18), 0, p.line.len), u: 0, h: U.rand(5, 12) }; } }
+    // spore bursts from the glowing mushrooms; they settle before reaching an icon
+    if (sporeT > 0) { sporeT -= dt; for (let k = 0; k < 3; k++) if (glows.length && spores.length < 220 && Math.random() < dt * 22) { const [gx, gy] = U.pick(glows); spores.push({ x: gx + U.rand(-3, 3), y: gy - 2, vx: U.rand(-6, 6), vy: -U.rand(10, 26), t: 0, life: U.rand(5, 10), ph: Math.random() * 6 }); } }
+    for (let i = spores.length - 1; i >= 0; i--) { const p = spores[i]; p.t += dt; p.x += (p.vx + Math.sin(p.t * 1.5 + p.ph) * 10) * dt; p.y += p.vy * dt; if (iconBoxHit(p.x - 3, p.y - 3, p.x + 3, p.y + 3, 22)) p.life = Math.min(p.life, p.t + 0.25); if (p.t > p.life || p.y < 10 || iconBoxHit(p.x - 3, p.y - 3, p.x + 3, p.y + 3, 8)) spores.splice(i, 1); }
+    if (mist) { mist.t += dt; if (mist.t > mist.dur + 14) mist = null; }
+    if (fog) { const tgt = mist && mist.t < mist.dur ? 0.3 : 0; fog.a += (tgt - fog.a) * Math.min(1, dt * (tgt > fog.a ? 0.6 : 0.12)); fogG.globalCompositeOperation = 'source-over'; fogG.fillStyle = `rgba(235,240,245,${dt * 0.2})`; fogG.fillRect(0, 0, fog.width, fog.height); if (lens) { fogG.globalCompositeOperation = 'destination-out'; fogG.beginPath(); fogG.arc(lens.x / 8, lens.y / 8, 7, 0, TAU); fogG.fill(); } if (!mist && fog.a < 0.005) { fog.width = 0; fog = null; } }
+  }
+  // dart frogs: sit and breathe, hop along walk lines (and across junctions), croak, soak in the dish, snap prey
+  const FQ = { tongue: ['Fly? Gone. Reflexes? Legendary.', 'That fly wandered into the wrong neighbourhood.', 'Snack acquired. Tongue retracted. Smug mode on.'], soak: ['Ahh, the hot tub. Well, the lukewarm tub.', 'Do not mind me, I am hydrating my entire skin.', 'Spa day. Please hold my calls.'], lens: ['Do I have something on my face? Besides my face?', 'Closer. Admire the colours. Do not touch.'], answer: ['Chirp received. Chirping back. Very important chirp.', 'Inside voice, please. The beetles are napping.', 'Fabulous, yes. Humble, no.'] };
+  function updateFrogs(dt, lens) {
+    for (const f of frogs) { f.said -= dt; f.croak = Math.max(0, f.croak - dt); f.soakCd -= dt; f.t -= dt;
+      if (f.answer != null) { f.answer -= dt; if (f.answer < 0 && !f.hop) { f.answer = null; f.croak = 1.3; const q = at(f.line, f.s); E.say(q.x, q.y - 32, U.pick(FQ.answer), 2.6); } }
+      if (f.hop) { const H2 = f.hop; H2.u += dt / H2.dur; if (H2.u >= 1) { f.line = H2.l1; f.s = H2.s1; f.hop = null; f.t = U.rand(1.2, 4.5);
+          if (f.wantDish && dish && f.line.kind === 'surface') { const sd = sAtX(f.line, dish.x); if (sd != null && Math.abs(sd - f.s) < 14) { f.state = 'soak'; f.t = U.rand(7, 13); f.wantDish = null; f.soakCd = 70; if (f.said < 0) { f.said = 20; say(dish.x, dish.y - 44, FQ.soak); } } } }
+        continue; }
+      if (f.tg) { f.tg.t += dt; if (f.tg.t > 0.14 && !f.tg.done) { f.tg.done = true; f.tg.prey.gone = true; if (f.said < 0) { f.said = 15; const q = at(f.line, f.s); say(q.x, q.y - 32, FQ.tongue); } } if (f.tg.t > 0.36) f.tg = null; continue; }
+      const p = at(f.line, f.s), mx = p.x + f.dir * 14, my = p.y - 13;
+      const prey = [...flies.filter((q) => q.state === 'buzz' && !q.gone), ...crickets.filter((q) => !q.gone && q.landed)].find((q) => Math.hypot(q.x - mx, q.y - my) < 90 && !iconBoxHit(Math.min(q.x, mx) - 2, Math.min(q.y, my) - 2, Math.max(q.x, mx) + 2, Math.max(q.y, my) + 2, 0));
+      if (prey) { f.dir = Math.sign(prey.x - p.x) || f.dir; if (f.state === 'soak') f.state = 'sit'; f.tg = { t: 0, prey, x: prey.x, y: prey.y }; continue; }
+      if (lens && Math.hypot(lens.x - p.x, lens.y - p.y) < 120) { f.dir = Math.sign(lens.x - p.x) || f.dir; f.t = Math.max(f.t, 0.8); if (f.said < 0 && quipCool < 0 && Math.random() < dt * 0.4) { f.said = 25; say(p.x, p.y - 32, FQ.lens); } continue; }
+      if (f.state === 'soak') { if (f.t < 0) { f.state = 'sit'; f.t = 1; } continue; }
+      if (f.t > 0) continue;
+      if (Math.random() < 0.15) { f.croak = 1.2; f.t = 1.8; continue; }
+      planHop(f);
+    }
+  }
+  function planHop(f) {
+    let l1 = f.line, s1;
+    const js = junctions.filter((j) => (j.a === f.line && Math.abs(j.sa - f.s) < 70) || (j.b === f.line && Math.abs(j.sb - f.s) < 70));
+    if (js.length && Math.random() < 0.35) { const j = U.pick(js), mine = j.a === f.line, os = mine ? j.sb : j.sa; l1 = mine ? j.b : j.a; s1 = U.clamp(os + (os < 1 ? 1 : os > l1.len - 1 ? -1 : (Math.random() < 0.5 ? 1 : -1)) * U.rand(14, 30), 4, l1.len - 4); }
+    else if (dish && f.soakCd < 0 && f.line.kind === 'surface' && sAtX(f.line, dish.x) != null && Math.random() < 0.5) { const sd = sAtX(f.line, dish.x), d = sd - f.s; f.wantDish = 1; s1 = Math.abs(d) < 70 ? sd : f.s + Math.sign(d) * U.rand(40, 70); }
+    else { let d = (Math.random() < 0.7 ? f.dir : -f.dir) * U.rand(28, 75); if (f.s + d < 4 || f.s + d > f.line.len - 4) d = -d; s1 = U.clamp(f.s + d, 4, f.line.len - 4); }
+    const a = at(f.line, f.s), b = at(l1, s1); if (Math.hypot(b.x - a.x, b.y - a.y) < 4) { f.t = 1; return; }
+    let h = 28; const hx = (a.x + b.x) / 2, hy = Math.min(a.y, b.y); while (h > 2 && iconBoxHit(hx - 18, hy - 26 - h, hx + 18, hy - h, 2)) h -= 4;
+    f.dir = Math.sign(b.x - a.x) || f.dir; f.hop = { l0: f.line, s0: f.s, l1, s1, u: 0, dur: 0.35 + Math.hypot(b.x - a.x, b.y - a.y) / 300, h: Math.max(2, h) };
+  }
+  // first walk line crossed when falling from y0 to y1 at x
+  function landOn(x, y0, y1) {
+    let best = null;
+    for (const l of lines) { if (l.kind !== 'surface' && l.kind !== 'decor') continue; const P = l.pts; if (x < P[0][0] || x > P[P.length - 1][0]) continue; let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const a = P[i - 1], b = P[i], u = (x - a[0]) / ((b[0] - a[0]) || 1), ly = U.lerp(a[1], b[1], u); if (ly >= y0 - 1 && ly <= y1 + 1 && (!best || ly < best.y)) best = { l, s: l.cum[i - 1] + u * (l.cum[i] - l.cum[i - 1]), y: ly }; }
+    return best;
+  }
+
+  // ------------------------------------------------------------ draw
+  function drawBug(g, b, t) {
+    const x = b.x, y = b.y, d = b.dir, fc = b.face == null ? d : b.face; g.save(); g.translate(x, y); g.rotate(b.a || 0); g.scale(1.5 * (Math.abs(fc) < 0.15 ? (fc < 0 ? -0.15 : 0.15) : fc), 1.5);
+    const fresh = b.fresh || 0;
+    if (b.kind === 'beetle') { const moult = b.state === 'moult' ? b.t / 7 : 0; const step = b.moving ? Math.sin(b.ph) * 2 : 0; g.strokeStyle = '#1a1410'; g.lineWidth = 1.2; for (const k of [-5, 0, 5]) { g.beginPath(); g.moveTo(k, -4); g.lineTo(k + step * (k ? 1 : -1), 0); g.stroke(); } const gr = g.createLinearGradient(-9, -12, 6, -2); gr.addColorStop(0, b.c[1]); gr.addColorStop(1, b.c[0]); g.fillStyle = gr; g.globalAlpha = 1 - fresh * 0.4; g.beginPath(); g.ellipse(-1, -7, 9, 6, 0, Math.PI, TAU); g.fill(); g.fillStyle = '#1a1410'; g.beginPath(); g.ellipse(-1, -4, 9, 2.5, 0, 0, Math.PI); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; U.ellipse(g, -4, -10, 3, 1.4, -0.3); g.fill(); g.fillStyle = '#1a1410'; U.circle(g, 8.5, -5.5, 3); g.fill(); g.strokeStyle = '#1a1410'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(10, -7); g.lineTo(14, -11); g.moveTo(10, -6); g.lineTo(15, -8); g.stroke(); g.globalAlpha = 1;
+      if (moult > 0) { g.strokeStyle = '#fff6c8'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1, -13); g.lineTo(-1 + Math.sin(t * 30) * 0.5, -7); g.stroke(); if (moult > 0.4) { g.fillStyle = `rgba(250,240,220,${(moult - 0.4) * 1.6})`; g.beginPath(); g.ellipse(-1 + (moult - 0.4) * 14, -9, 7, 5, 0, Math.PI, TAU); g.fill(); } } }
+    else if (b.kind === 'pill') { if (b.state === 'curl' || b.state === 'roll' || b.fall) { g.rotate((b.state === 'roll' || b.fall ? t * 10 * d : 0)); g.fillStyle = '#6a6a78'; U.circle(g, 0, -6, 6); g.fill(); g.strokeStyle = '#4a4a56'; g.lineWidth = 1; for (let k = -1; k <= 1; k++) { g.beginPath(); g.arc(0, -6, 6, k * 0.9 - 0.3, k * 0.9 + 0.3); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.35)'; U.circle(g, -2, -8.5, 1.6); g.fill(); }
+      else { g.fillStyle = '#6a6a78'; g.beginPath(); g.ellipse(0, -3.5, 8, 4.2, 0, Math.PI, TAU); g.fill(); g.strokeStyle = '#4a4a56'; g.lineWidth = 1; for (let k = -5; k <= 5; k += 2.5) { g.beginPath(); g.moveTo(k, -7.5); g.lineTo(k, -3.5); g.stroke(); } g.strokeStyle = '#2a2a30'; g.lineWidth = 0.8; for (let k = -6; k <= 6; k += 3) { g.beginPath(); g.moveTo(k, -3); g.lineTo(k + (b.moving ? Math.sin(b.ph + k) * 1.5 : 0), 0); g.stroke(); } } }
+    else if (b.kind === 'iso') { U.glow(g, 0, -4, 18, 'rgba(90,240,220,A)', 0.55 + Math.sin(t * 2 + b.ph) * 0.15); g.fillStyle = '#5ae8d8'; g.beginPath(); g.ellipse(0, -3, 9, 3.6, 0, Math.PI, TAU); g.fill(); g.strokeStyle = 'rgba(20,80,90,.7)'; g.lineWidth = 0.8; for (let k = -6; k <= 6; k += 2) { g.beginPath(); g.moveTo(k, -6.4); g.lineTo(k, -3); g.stroke(); } g.strokeStyle = '#3ab8a8'; g.beginPath(); g.moveTo(9, -4); g.lineTo(13, -8); g.moveTo(-9, -3); g.lineTo(-12, -6); g.stroke(); }
+    else if (b.kind === 'stick') { g.rotate(-Math.PI / 2 * 0); g.strokeStyle = '#7a8a3a'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(-18, -3); g.lineTo(16, -3); g.stroke(); g.lineWidth = 1; const sw = Math.sin(t * 1.4 + b.ph) * 1.5; for (const [k, s] of [[-10, 1], [0, -1], [9, 1]]) { g.beginPath(); g.moveTo(k, -3); g.lineTo(k - 5 + sw, 2); g.moveTo(k, -3); g.lineTo(k + 5 - sw, 2); g.stroke(); } g.beginPath(); g.moveTo(16, -3); g.lineTo(26, -9); g.stroke(); }
+    else if (b.kind === 'mantis') { g.restore(); g.save(); g.translate(x, y); g.scale(1.5, 1.5); const sway = Math.sin(t * 1.2 + b.ph) * 0.12, look = E.mouse.power > 0.3 ? U.clamp((E.mouse.x - x) / 200, -1, 1) : 0, st = b.strike || 0; g.rotate(sway); g.fillStyle = '#6ad04a'; g.beginPath(); g.ellipse(0, -14, 4, 14, 0, 0, TAU); g.fill(); g.fillStyle = '#8ae06a'; g.beginPath(); g.ellipse(look * 2, -30, 5, 4, 0, 0, TAU); g.fill(); g.fillStyle = '#e8ff8a'; U.circle(g, look * 2 - 3, -31, 1.8); g.fill(); U.circle(g, look * 2 + 3, -31, 1.8); g.fill(); g.strokeStyle = '#4ab03a'; g.lineWidth = 2; g.lineCap = 'round'; const reach = 6 + st * 14; g.beginPath(); g.moveTo(0, -24); g.lineTo(look * 4 + reach * 0.6, -20 - reach * 0.4); g.lineTo(look * 6 + reach, -26 + st * 4); g.stroke(); g.beginPath(); g.moveTo(0, -22); g.lineTo(-reach * 0.4, -16); g.lineTo(-reach * 0.2 - 4, -22); g.stroke(); g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1, -6); g.lineTo(-7, 2); g.moveTo(1, -6); g.lineTo(7, 2); g.stroke(); }
+    g.restore();
+  }
+  function drawRat(g, r, t) { if (!r.t) return; const p = at(r.t, r.s), dir = r.state === 'nibble' ? (r.s < r.t.len / 2 ? 1 : -1) : r.dir; g.save(); g.translate(p.x, p.y); if (r.state === 'run') g.rotate(p.a + (dir < 0 ? Math.PI : 0)); if (dir < 0 && r.state !== 'run') g.scale(-1, 1); else if (r.state === 'run' && dir < 0) g.scale(1, -1);
+    g.scale(1.35, 1.35); const bob = r.state === 'run' ? Math.abs(Math.sin(t * 22 + r.s)) * 1.5 : 0, nib = r.state === 'nibble' || r.state === 'groom' ? Math.sin(t * 16) * 1.2 : 0;
+    g.strokeStyle = '#e8a0a8'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, -4); g.quadraticCurveTo(-20, -2 + Math.sin(t * 6) * 3, -28, -6); g.stroke();
+    g.fillStyle = r.col; g.beginPath(); g.ellipse(-1, -6 - bob, 11, 6.5, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(7, -10 - bob); g.quadraticCurveTo(16 + nib, -7, 17 + nib, -4); g.quadraticCurveTo(10, -2, 6, -3 - bob); g.fill();
+    g.fillStyle = '#f0b8c0'; U.circle(g, 7, -12 - bob, 3); g.fill(); g.fillStyle = '#111'; U.circle(g, 12, -8 - bob, 1.2); g.fill(); g.fillStyle = '#ff8aa0'; U.circle(g, 17 + nib, -4.5, 1.3); g.fill(); g.restore(); }
+  function drawWeb(g, w) {
+    const [A, B, C] = w.pts, p = w.prog; g.strokeStyle = 'rgba(235,240,250,.55)'; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.closePath(); g.stroke();
+    const n = 9; for (let k = 0; k < n * Math.min(1, p * 2); k++) { const u = k / n, e = u < 1 / 3 ? [A, B, u * 3] : u < 2 / 3 ? [B, C, (u - 1 / 3) * 3] : [C, A, (u - 2 / 3) * 3], ex = U.lerp(e[0][0], e[1][0], e[2]), ey = U.lerp(e[0][1], e[1][1], e[2]); g.beginPath(); g.moveTo(w.cx, w.cy); g.lineTo(ex, ey); g.stroke(); }
+    if (p > 0.5) { const rings = Math.floor((p - 0.5) * 2 * 7); for (let r2 = 1; r2 <= rings; r2++) { const f = r2 / 8; g.beginPath(); for (const [i, P] of [A, B, C, A].entries()) { const x = U.lerp(w.cx, P[0], f), y = U.lerp(w.cy, P[1], f); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } }
+  }
+  function drawSpider(g, s0, t) { g.save(); g.translate(s0.x, s0.y); g.scale(1.4, 1.4); const s = { x: 0, y: 0 }, leg = Math.sin(t * 9) * 1.5; g.strokeStyle = '#1a1416'; g.lineWidth = 1.2; for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(s.x, s.y); g.quadraticCurveTo(s.x + sd * 7, s.y - 6 + k * 3, s.x + sd * (10 + k), s.y - 2 + k * 3 + (k % 2 ? leg : -leg)); g.stroke(); } g.fillStyle = '#2a1e22'; U.circle(g, s.x, s.y + 3, 5); g.fill(); U.circle(g, s.x, s.y - 2, 3); g.fill(); g.fillStyle = '#e84a3a'; U.circle(g, s.x, s.y + 3, 1.6); g.fill(); g.restore(); }
+  function drawFrog(g, f, t) {
+    let x, y, a = 0, hopU = -1; const soak = f.state === 'soak' && dish && !f.hop;
+    if (f.hop) { const H2 = f.hop, u = Math.min(1, H2.u), A = at(H2.l0, H2.s0), B = at(H2.l1, H2.s1); x = U.lerp(A.x, B.x, u); y = U.lerp(A.y, B.y, u) - Math.sin(u * Math.PI) * H2.h; hopU = u; }
+    else if (soak) { x = dish.x + (f.dir > 0 ? -10 : 10); y = dish.y - 5; }
+    else { const p = at(f.line, f.s); x = p.x; y = p.y; a = U.clamp(p.a, -0.5, 0.5); }
+    const c = f.col, K = 1.25, ext = hopU >= 0 ? Math.sin(Math.min(1, hopU * 1.4) * Math.PI) : 0, br = Math.sin(t * 3 + f.ph) * 0.4, croak = f.croak > 0 ? Math.sin(Math.min(1, (1.3 - f.croak) / 1.3) * Math.PI) : 0;
+    if (f.tg) { const mx = x + f.dir * 14 * K, my = y - 11 * K, e = f.tg.t < 0.14 ? f.tg.t / 0.14 : Math.max(0, 1 - (f.tg.t - 0.14) / 0.22), ex = U.lerp(mx, f.tg.x, e), ey = U.lerp(my, f.tg.y, e); g.strokeStyle = '#ff7a9a'; g.lineWidth = 2.4; g.lineCap = 'round'; g.beginPath(); g.moveTo(mx, my); g.lineTo(ex, ey); g.stroke(); g.fillStyle = '#ff5a80'; U.circle(g, ex, ey, 3); g.fill(); if (f.tg.done) { g.fillStyle = '#1a1a22'; U.circle(g, ex, ey, 1.8); g.fill(); } }
+    g.save(); g.translate(x, y); g.rotate(a); g.scale(K * f.dir, K); g.lineCap = 'round';
+    g.strokeStyle = c.leg; g.fillStyle = c.leg;
+    if (ext > 0.1) { g.lineWidth = 3; g.beginPath(); g.moveTo(-6, -6); g.lineTo(-13 - ext * 5, -3 + ext * 2); g.lineTo(-18 - ext * 8, ext * 4); g.stroke(); }
+    else { U.ellipse(g, -6, -4.5, 6.5, 4, -0.35); g.fill(); g.lineWidth = 2; g.beginPath(); g.moveTo(-4, -1.5); g.lineTo(2, 0); g.stroke(); U.circle(g, 2.6, 0, 1.3); g.fill(); }
+    const bgr = g.createLinearGradient(0, -16, 0, -2); bgr.addColorStop(0, c.light); bgr.addColorStop(1, c.body); g.fillStyle = bgr;
+    g.beginPath(); g.ellipse(0, -8.5, 10.5, 6.8 + br * 0.4, -0.12, 0, TAU); g.fill(); g.beginPath(); g.ellipse(8, -11, 6, 5, 0.15, 0, TAU); g.fill();
+    g.fillStyle = c.spot; if (c.band) { for (const [bx, bw] of [[-5, 2.4], [1.5, 2]]) { g.beginPath(); g.ellipse(bx, -9.5, bw, 6.2, 0.25, 0, TAU); g.fill(); } } else for (const [sx2, sy2, sr] of [[-5, -11, 1.7], [-1, -13.5, 1.2], [2, -8, 1.4], [-7.5, -7, 1.1], [5, -14, 1], [-3, -6, 1]]) { U.circle(g, sx2, sy2, sr); g.fill(); }
+    if (croak > 0) { g.fillStyle = c.belly; U.circle(g, 10, -6, 2 + croak * 4.5); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; U.circle(g, 9, -8, 1 + croak); g.fill(); g.lineWidth = 1; for (let k = 0; k < 2; k++) { const q = (t * 1.6 + k * 0.5) % 1; g.strokeStyle = `rgba(255,255,255,${0.55 * (1 - q) * croak})`; g.beginPath(); g.arc(13, -8, 6 + q * 9, -0.6, 0.6); g.stroke(); } }
+    g.strokeStyle = c.leg; g.lineWidth = 2; g.beginPath(); g.moveTo(6, -6); g.lineTo(8 + ext * 3, -ext * 2); g.stroke(); g.fillStyle = c.leg; U.circle(g, 8.6 + ext * 3, -ext * 2, 1.3); g.fill();
+    const blink = ((t + f.ph * 3) % 5) < 0.12; g.fillStyle = '#0a0a10'; if (blink) g.fillRect(7, -15, 6, 1.4); else { U.circle(g, 10, -14.5, 2.9); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; U.circle(g, 10.8, -15.5, 1); g.fill(); }
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(13.5, -10); g.quadraticCurveTo(10, -8.5, 6, -9.5); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.35)'; U.ellipse(g, -2, -13.2, 4, 1.4, -0.2); g.fill();
+    g.restore();
+    if (soak) { const { x: dx, y: dy, w } = dish; g.fillStyle = 'rgba(58,154,208,.8)'; g.fillRect(dx - w / 2 + 5, dy - 15, w - 10, 3); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(dx - w / 2 + 3, dy - 12); g.lineTo(dx + w / 2 - 3, dy - 12); g.lineTo(dx + w / 2 - 10, dy); g.lineTo(dx - w / 2 + 10, dy); g.closePath(); g.fill();
+      g.lineWidth = 1; for (let k = 0; k < 3; k++) { const q = (t * 0.5 + k / 3) % 1; g.strokeStyle = `rgba(210,240,255,${0.6 * (1 - q)})`; U.ellipse(g, x, dy - 14, 10 + q * 28, 1.5 + q * 2.5); g.stroke(); } }
+  }
+  function drawSnail(g, S, t) {
+    g.lineCap = 'round'; g.lineWidth = 9; for (let i = 1; i < S.trail.length; i++) { const [x0, y0, t0] = S.trail[i - 1], [x1, y1] = S.trail[i], a = Math.max(0, 1 - (E.time - t0) / 120); g.strokeStyle = `rgba(215,232,242,${0.15 * a})`; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+    // drawn in profile, climbing: a soft foot along the glass, tentacles in front, a spiral shell on its back
+    const e = S.ext, L = 6 + e * 12; g.save(); g.translate(S.x + (S.wob || 0), S.y); if (S.dir > 0) g.rotate(Math.PI); g.scale(1.35, 1.35);
+    g.fillStyle = '#d8c6a2'; g.beginPath(); g.roundRect(-4, -L - 6, 8.5, L + 22, 4.2); g.fill(); g.fillStyle = 'rgba(150,120,80,.35)'; g.fillRect(-4, -L - 2, 2, L + 16);
+    g.strokeStyle = 'rgba(120,96,64,.45)'; g.lineWidth = 0.8; for (let y = -L - 2; y < 14; y += 3.5) { g.beginPath(); g.moveTo(-3, y); g.lineTo(-0.5, y + 1.2); g.stroke(); }
+    if (e > 0.2) { g.strokeStyle = '#c8b28c'; g.lineWidth = 1.7; g.lineCap = 'round'; for (const [bx, len, ang] of [[2.5, 11, 0.4], [-1, 9, 0.05]]) { const wg = Math.sin(t * 1.7 + bx) * 0.12, tx = bx + Math.sin(ang + wg) * len * e, ty = -L - 5 - Math.cos(ang + wg) * len * e; g.beginPath(); g.moveTo(bx, -L - 4); g.lineTo(tx, ty); g.stroke(); g.fillStyle = '#2a2418'; U.circle(g, tx, ty, 1.5); g.fill(); }
+      g.lineWidth = 1.2; g.beginPath(); g.moveTo(-2, -L - 3); g.lineTo(-4.5, -L - 6 - 3 * e); g.stroke(); }
+    const sg = g.createRadialGradient(5, 1, 1, 7, 4, 11); sg.addColorStop(0, '#e0a860'); sg.addColorStop(0.6, '#a8642c'); sg.addColorStop(1, '#6a3a18'); g.fillStyle = sg; U.circle(g, 7, 4, 10.5); g.fill();
+    g.strokeStyle = 'rgba(70,36,14,.85)'; g.lineWidth = 1.4; g.beginPath(); for (let k = 0; k < 44; k++) { const an = -k * 0.3 + 1.2, rr = 9.6 - k * 0.2, px = 7 + Math.cos(an) * rr, py = 4 + Math.sin(an) * rr; k ? g.lineTo(px, py) : g.moveTo(px, py); } g.stroke();
+    g.strokeStyle = 'rgba(255,240,210,.45)'; g.lineWidth = 1.6; g.beginPath(); g.arc(7, 4, 8, -2.4, -1.2); g.stroke();
+    g.restore();
+  }
+  function draw(g) {
+    const t = E.time, m = E.mouse;
+    g.drawImage(bg, 0, 0, E.w, E.h);
+    if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
+    for (let i = 0; i < glows.length; i++) { const [x, y] = glows[i]; U.glow(g, x, y, 11, 'rgba(140,255,200,A)', (0.2 + 0.09 * Math.sin(t * 1.2 + i * 1.7)) * (sporeT > 0 ? 2.2 : 1)); }
+    for (const w of webs) drawWeb(g, w);
+    for (const s of spiders) { if (!s.web && s.state !== 'idle') { g.strokeStyle = 'rgba(235,240,250,.6)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(s.x, 6); g.lineTo(s.x, s.y); g.stroke(); } if (s.web || s.state !== 'idle') drawSpider(g, s, t); }
+    for (const f of flies) { if (f.state === 'stuck') { g.fillStyle = `rgba(240,240,240,${0.4 + (f.wrapped || 0) * 0.6})`; U.ellipse(g, f.x, f.y, 4, 6); g.fill(); continue; } g.fillStyle = 'rgba(220,230,255,.55)'; U.ellipse(g, f.x - 2, f.y - 3 + Math.sin(f.ph) * 1.5, 3, 1.6, -0.5); g.fill(); U.ellipse(g, f.x + 2, f.y - 3 - Math.sin(f.ph) * 1.5, 3, 1.6, 0.5); g.fill(); g.fillStyle = '#1a1a22'; U.ellipse(g, f.x, f.y, 3, 2); g.fill(); }
+    for (const sh of shells) { g.save(); g.globalAlpha = Math.min(1, (25 - sh.t) / 6) * 0.65; g.translate(sh.x, sh.y); g.rotate(sh.a); if (sh.dir < 0) g.scale(-1, 1); g.fillStyle = 'rgba(240,225,190,.9)'; g.beginPath(); g.ellipse(-1, -7, 9, 6, 0, Math.PI, TAU); g.fill(); g.strokeStyle = 'rgba(150,120,80,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-1, -13); g.lineTo(-1, -7); g.stroke(); g.restore(); }
+    for (const r of rats) drawRat(g, r, t);
+    for (const p of pellets) { g.fillStyle = '#a0603a'; U.circle(g, p.x, p.y - 3, 3.4 * (1 - Math.min(0.8, (p.bites || 0) / 3))); g.fill(); g.fillStyle = '#d8905a'; U.circle(g, p.x - 1, p.y - 4, 1.2); g.fill(); }
+    for (const c of crickets) { if (c.gone) continue; g.save(); g.translate(c.x, c.y); g.scale(1.4 * (c.dir || 1), 1.4); g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(0, -3, 6, 2.6, 0, 0, TAU); g.fill(); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2, -3); g.lineTo(-7, -8); g.lineTo(-9, 0); g.moveTo(5, -4); g.lineTo(11, -10); g.stroke(); g.restore(); }
+    for (const b of bugs) drawBug(g, b, t);
+    for (const f of frogs) drawFrog(g, f, t);
+    g.fillStyle = 'rgba(236,238,226,.9)'; for (const p of springs) { const q = at(p.line, p.hop ? U.lerp(p.s, p.hop.s1, p.hop.u) : p.s), y = q.y - 1.5 - (p.hop ? Math.sin(p.hop.u * Math.PI) * p.hop.h : 0); g.fillRect(q.x - 1.3, y - 0.8, 2.6, 1.6); }
+    for (const p of spores) { const a = Math.min(1, p.t * 2, (p.life - p.t) * 1.5); U.glow(g, p.x, p.y, 7, 'rgba(170,255,215,A)', a * 0.8); g.fillStyle = `rgba(230,255,240,${a})`; U.circle(g, p.x, p.y, 1.1); g.fill(); }
+    for (const c of crumbs) { const p = at(c.line, c.s); g.fillStyle = '#e8c87a'; U.circle(g, p.x, p.y - 2.5, 3); g.fill(); }
+    if (hand) { const u = hand.t < 1 ? U.outCubic(hand.t) : hand.t > hand.dur - 1 ? U.outCubic(hand.dur - hand.t) : 1, y = -260 + u * 300, x = hand.x; g.save(); g.translate(x, y); g.scale(1.7, 1.7); g.rotate(-0.25 + (hand.t > 1.2 && hand.t < 2.6 ? Math.sin(hand.t * 6) * 0.08 : 0)); g.fillStyle = '#3a5a8a'; g.fillRect(-26, -120, 52, 90); g.fillStyle = '#f0c8a0'; g.beginPath(); g.roundRect(-24, -34, 48, 44, 14); g.fill(); g.fillStyle = '#e8b890'; for (let k = 0; k < 4; k++) { g.beginPath(); g.roundRect(-22 + k * 12, 4, 10, 18, 5); g.fill(); } g.fillStyle = '#e0e8ee'; g.beginPath(); g.moveTo(20, -10); g.lineTo(46, 0); g.lineTo(46, 20); g.lineTo(24, 16); g.closePath(); g.fill(); g.restore(); }
+    if (snail) drawSnail(g, snail, t);
+    // misting rain + fogged glass
+    if (mist && mist.t < mist.dur) { g.strokeStyle = 'rgba(200,225,255,.45)'; g.lineWidth = 1; for (let k = 0; k < 90; k++) { const x = ((k * 97.3 + t * 40) % E.w), y = ((k * 53.1 + t * 380) % E.h); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1.5, y + 9); g.stroke(); } for (const x of [10, E.w - 10]) { g.fillStyle = 'rgba(220,235,255,.25)'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + (x < 50 ? 160 : -160), 90); g.lineTo(x + (x < 50 ? 100 : -100), 120); g.closePath(); g.fill(); } }
+    if (fog && fog.a > 0.005) { g.save(); g.globalAlpha = fog.a; g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, E.w, E.h); g.restore(); g.fillStyle = `rgba(210,230,250,${fog.a * 1.4})`; for (let k = 0; k < 40; k++) { const x = (k * 131.7) % E.w, y = ((k * 71.3 + t * (6 + (k % 5) * 3)) % E.h); U.ellipse(g, x, y, 1.6, 2.6); g.fill(); } }
+    // magnifying glass
+    if (m.power > 0.05) { const R = 58, k = E.canvas.width / E.w; g.save(); g.globalAlpha = m.power; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.clip(); const sw = R * 2 / 1.8; g.drawImage(E.canvas, (m.x - sw / 2) * k, (m.y - sw / 2) * k, sw * k, sw * k, m.x - R, m.y - R, R * 2, R * 2); g.fillStyle = 'rgba(200,230,255,.08)'; g.fillRect(m.x - R, m.y - R, R * 2, R * 2); g.restore(); g.save(); g.globalAlpha = m.power; g.strokeStyle = '#2a2a30'; g.lineWidth = 7; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.stroke(); g.strokeStyle = '#c9a43a'; g.lineWidth = 3; g.stroke(); g.strokeStyle = '#3a2418'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(m.x + R * 0.72, m.y + R * 0.72); g.lineTo(m.x + R * 1.45, m.y + R * 1.45); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, R - 10, -2.6, -1.8); g.stroke(); g.restore(); }
+  }
+  function click(x, y) {
+    pellets.push({ x, y, vy: 0, landed: false, line: null, s: 0 });
+    const near = bugs.filter((b) => Math.hypot((b.x || 0) - x, (b.y || 0) - y) < 260);
+    if (near.length) say(near[0].x, near[0].y - 18, ['Food from the sky! Best day ever!', 'Is it organic? Never mind, I do not care.', 'Mine! Unless somebody bigger wants it.']);
+  }
+  function init() { makeBg(); frogs = []; snail = null; springs = []; spores = []; sporeT = 0; bugs = []; rats = []; spiders = []; flies = []; crickets = []; pellets = []; crumbs = []; shells = []; hand = null; mist = null; if (fog) { fog.width = 0; fog = null; } version = -1; }
+  init();
+  return { dbg: () => ({ decors, lines, branches, junctions, frogs, snail, springs, spores, glows, bugs, rats, spiders, webs, flies, crickets, pellets, plants, dish, tunnels, hand, mist, summon(k) { fire(k); } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
+};

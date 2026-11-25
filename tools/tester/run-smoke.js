@@ -34,9 +34,9 @@ app.whenReady().then(async () => {
       const dir = path.resolve(arg('shots')); fs.mkdirSync(dir, { recursive: true });
       const worlds = opts.worlds.length ? opts.worlds : await win.webContents.executeJavaScript(`new Promise(async (r) => { if (!Lab.loaded) await Lab.load(document.body, {}); r(Lab.modes()); })`);
       for (const w of worlds) {
-        const o = { layout: arg('layout') || 'blocks', seconds: Number(arg('seconds') || 20), size: arg('size') || '1920x1080', mouse: process.argv.includes('--mouse'), summon: arg('summon'), scale: Number(arg('scale') || 1) };
+        const o = { layout: arg('layout') || 'blocks', seconds: Number(arg('seconds') || 20), size: arg('size') || '1920x1080', mouse: process.argv.includes('--mouse'), icons: process.argv.includes('--icons'), summon: arg('summon'), scale: Number(arg('scale') || 1), taskbar: arg('taskbar') == null ? 48 : Number(arg('taskbar')) };
         const url = await win.webContents.executeJavaScript(`Lab.snapshot(${JSON.stringify(w)}, ${JSON.stringify(o)})`);
-        const file = path.join(dir, `${w}-${o.layout}${o.summon ? '-' + o.summon : ''}.png`);
+        const file = path.join(dir, `${w}-${o.layout}${o.size !== '1920x1080' ? '-' + o.size : ''}${o.summon ? '-' + o.summon : ''}.png`);
         fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); console.log('saved', file);
         const probs = await win.webContents.executeJavaScript(`[...Lab.issues.values()].map((i) => i.kind + ' ' + i.where + ' ' + i.msg.slice(0, 160))`);
         for (const p of probs) console.log('  problem:', p);

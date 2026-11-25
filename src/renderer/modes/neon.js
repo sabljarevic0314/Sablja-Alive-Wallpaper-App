@@ -245,14 +245,14 @@ Modes.neon = function (E) {
     for (const p of rain) { p.y += p.v * dt; p.x -= p.v * 0.12 * dt; if (p.y > sy + 10) { if (p.z > 0.55) splash.push({ x: p.x, y: sy + 2 + Math.random() * 14, t: 0 }); p.y = -30; p.x = Math.random() * (W + 120); } }
     if (towers.length && Math.random() < dt * 24) { const t = U.pick(towers); splash.push({ x: U.rand(t.x0 + 6, t.x1 - 6), y: t.top - 1, t: 0 }); }
     for (let i = splash.length - 1; i >= 0; i--) { splash[i].t += dt; if (splash[i].t > 0.3) splash.splice(i, 1); } if (splash.length > 100) splash.splice(0, splash.length - 100);
-    for (let i = 0; i < peds.length; i++) { const p = peds[i]; p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x < -30 || p.x > W + 30) peds[i] = mkPed(false); if (stall && Math.abs(p.x - stall.x) < 4 && Math.random() < 0.3 && quipCool < 0) { E.say(p.x, sy - 40, U.pick(['one ramen, extra noodles', 'the usual', 'is the soup synthetic?']), 2.2); quipCool = 8; } }
+    for (let i = 0; i < peds.length; i++) { const p = peds[i]; p.x += p.dir * p.sp * dt; p.ph += dt * 6; if (p.x < -30 || p.x > W + 30) peds[i] = mkPed(false); if (stall && Math.abs(p.x - stall.x) < 4 && Math.random() < 0.3 && quipCool < 0) { E.say(p.x, sy - 40, U.pick(['one ramen, extra noodles, hold the dystopia', 'is the soup synthetic? do not answer.', 'the usual. and a reason to live.']), 2.2); quipCool = 8; } }
     for (const v of vents) { v.t -= dt; if (v.t < 0) { v.t = U.rand(0.05, 0.12); steam.push({ x: v.x + U.rand(-6, 6), y: sy + 6, t: 0, s: U.rand(6, 10) }); } }
     for (let i = steam.length - 1; i >= 0; i--) { const s = steam[i]; s.t += dt; s.y -= 30 * dt; s.x += Math.sin(s.t * 2 + i) * 10 * dt; if (s.t > 2.4) steam.splice(i, 1); } if (steam.length > 140) steam.splice(0, steam.length - 140);
     if (blimp.wait > 0) blimp.wait -= dt; else { blimp.x += 22 * dt; if (blimp.x > W + 400) { blimp.x = -420; blimp.wait = U.rand(30, 60); blimp.y = U.rand(H * 0.08, H * 0.28); blimp.text = U.pick(ADS); } }
     trainT -= dt; if (!train && trainT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; train = { x: dir > 0 ? -700 : W + 700, dir }; } if (train) { train.x += train.dir * 520 * dt; if (train.x < -800 || train.x > W + 800) { train = null; trainT = U.rand(18, 40); } }
-    policeT -= dt; if (!police && policeT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; police = { x: dir > 0 ? -100 : W + 100, y: U.rand(H * 0.2, H * 0.55), dir, trail: [] }; } if (police) { police.x += police.dir * 480 * dt; police.trail.push([police.x, police.y]); if (police.trail.length > 24) police.trail.shift(); if (quipCool < 0 && police.x > W * 0.3 && police.x < W * 0.7) { E.say(police.x, police.y - 18, U.pick(['PULL OVER (in the sky)', 'WEE-OO WEE-OO', 'speed limit is 900 km/h']), 2); quipCool = 8; } if (police.x < -200 || police.x > W + 200) { police = null; policeT = U.rand(30, 60); } }
+    policeT -= dt; if (!police && policeT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; police = { x: dir > 0 ? -100 : W + 100, y: U.rand(H * 0.2, H * 0.55), dir, trail: [] }; } if (police) { police.x += police.dir * 480 * dt; police.trail.push([police.x, police.y]); if (police.trail.length > 24) police.trail.shift(); if (quipCool < 0 && police.x > W * 0.3 && police.x < W * 0.7) { E.say(police.x, police.y - 18, U.pick(['pull over. in the sky. somehow.', 'license, registration, and soul', 'speed limit is 900 km/h, citizen']), 2); quipCool = 8; } if (police.x < -200 || police.x > W + 200) { police = null; policeT = U.rand(30, 60); } }
     if (m.power > 0.05) { drone.x += (m.x - drone.x) * Math.min(1, dt * 3); drone.y += (m.y - 50 - drone.y) * Math.min(1, dt * 3); } else { drone.x = m.x; drone.y = m.y - 50; }
-    if (quipCool < 0 && Math.random() < dt * 0.03 && cars.length) { const c = U.pick(cars); if (c.x > 50 && c.x < W - 50) { E.say(c.x, c.y - 16, U.pick(['beep beep, sky lane!', 'is it ever NOT raining?', 'rent is 9000 credits', 'my car has more RGB than your PC']), 2.6); quipCool = 10; } }
+    if (quipCool < 0 && Math.random() < dt * 0.03 && cars.length) { const c = U.pick(cars); if (c.x > 50 && c.x < W - 50) { E.say(c.x, c.y - 16, U.pick(['is it ever NOT raining?', 'rent is 9000 credits. for a closet.', 'my car has more RGB than your PC', 'sky lane jams. the future is the same.']), 2.6); quipCool = 10; } }
   }
 
   // ------------------------------------------------------------ draw helpers
@@ -380,6 +380,6 @@ Modes.neon = function (E) {
       g.fillStyle = 'rgba(0,0,0,.12)'; for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
     }
   }
-  function click(x, y) { surge = 1.3; E.say(x, y, U.pick(['SYSTEM GLITCH', 'who unplugged the city?', 'have you tried turning it off and on?', 'blackout speedrun']), 2); }
+  function click(x, y) { surge = 1.3; E.say(x, y, U.pick(['who unplugged the city?', 'have you tried turning it off and on again?', 'blackout speedrun: any%', 'reality.exe has stopped responding']), 2); }
   return { update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

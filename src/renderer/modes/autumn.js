@@ -44,6 +44,7 @@ Modes.autumn = function (E) {
 
   // ------------------------------------------------------------ treehouses (cached)
   function build(g, icons, H) {
+    for (const h of houses) if (h.cv) h.cv.width = 0; // free the previous per-tree layers now
     const gy = groundY(), groups = U.clusters(icons.filter((i) => i.grow > 0.05), 135).sort((a, b) => a.y1 - b.y1);
     houses = groups.map((c) => {
       const k = U.outCubic(U.clamp(Math.max(...c.icons.map((i) => i.grow)), 0, 1)), r = U.rng(c.seed);
@@ -55,7 +56,15 @@ Modes.autumn = function (E) {
       const { x0, x1, w, y0, y1, mid, roofH, tw, lean, pal, k } = h, r = U.rng(h.seed + 9), top = y0 - roofH;
       // canopy behind (big clustered blobs around the upper house)
       const CR = Math.max(w * 0.42, 70);
-      H.layer(0.35, (t) => { t.fillStyle = '#3a1a0a'; t.save(); t.translate(mid, gy); t.scale(1, k); t.translate(-mid, -gy); for (let i = 0; i < 14; i++) { const a = -Math.PI * (0.05 + 0.9 * (i / 13)), d = CR * (0.9 + (i % 3) * 0.15); U.circle(t, mid + Math.cos(a) * d * 1.25 + 10, top + 20 + Math.sin(a) * d * 0.7 + 14, CR * 0.55); t.fill(); } t.restore(); }, 12);
+      // every tree is painted into its OWN layer (bounding box of canopy, trunk and house), so the live scene can put
+      // things that belong to a back tree (ladder climbers, squirrels, lantern glow) between that tree and the trees in front
+      const bx0 = Math.max(-40, Math.floor(Math.min(x0 - 80, mid - CR * 2.4, mid + lean - tw * 1.3 - 230))), bx1 = Math.min(E.w + 40, Math.ceil(Math.max(x1 + 80, mid + CR * 2.4, mid + lean + tw * 1.3 + 230)));
+      const by0 = Math.max(-40, Math.floor(Math.min(y0 - roofH * 1.4 - 70, top - CR * 1.75 - 30))), by1 = Math.ceil(gy + 14), S = U.bgScale, BW = bx1 - bx0, BH = by1 - by0;
+      h.bb = [bx0, by0, BW, BH]; h.cv = document.createElement('canvas'); h.cv.width = Math.max(1, Math.ceil(BW * S)); h.cv.height = Math.max(1, Math.ceil(BH * S));
+      const g = h.cv.getContext('2d'); g.scale(S, S); g.translate(-bx0, -by0);
+      { const sh = document.createElement('canvas'); sh.width = h.cv.width; sh.height = h.cv.height; const t = sh.getContext('2d'); t.scale(S, S); t.translate(-bx0, -by0);
+        t.fillStyle = '#3a1a0a'; t.translate(mid, gy); t.scale(1, k); t.translate(-mid, -gy); for (let i = 0; i < 14; i++) { const a = -Math.PI * (0.05 + 0.9 * (i / 13)), d = CR * (0.9 + (i % 3) * 0.15); U.circle(t, mid + Math.cos(a) * d * 1.25 + 10, top + 20 + Math.sin(a) * d * 0.7 + 14, CR * 0.55); t.fill(); }
+        g.save(); g.globalAlpha = 0.35; U.softBlit(g, sh, 0, 0, sh.width, sh.height, bx0, by0, BW, BH, 12); g.restore(); sh.width = 0; }
       g.save(); g.translate(mid, gy); g.scale(1, k); g.translate(-mid, -gy); // houses rise up with their tree
       // trunk from the floor up into the canopy
       const tb = mid + lean; h.tb = tb; const tg = g.createLinearGradient(tb - tw, 0, tb + tw, 0); tg.addColorStop(0, '#3a2414'); tg.addColorStop(0.4, '#6a4428'); tg.addColorStop(1, '#2a180c'); g.fillStyle = tg;
@@ -92,6 +101,7 @@ Modes.autumn = function (E) {
       // a window: frame, warm glass, curtains, cross muntins, sill (+ shutters / flower box on some styles)
       const curtain = ['#c9342c', '#3a7ac0', '#e8a628', '#5a8a3a'][(h.seed >>> 4) % 4];
       const win = (x, y, ww = 24, hh = 26, attic = false) => {
+        if (U.onIcon(E.icons.filter((i) => i.grow > 0.05), x, y, Math.max(ww, hh) / 2 + 6)) return; // never paint a window over an icon
         g.fillStyle = '#2a160a'; g.fillRect(x - ww / 2 - 3, y - hh / 2 - 3, ww + 6, hh + 6);
         const gl = g.createLinearGradient(0, y - hh / 2, 0, y + hh / 2); gl.addColorStop(0, '#ffe7a0'); gl.addColorStop(1, '#f0a845'); g.fillStyle = gl; g.fillRect(x - ww / 2, y - hh / 2, ww, hh);
         if (!attic) { g.fillStyle = curtain; g.beginPath(); g.moveTo(x - ww / 2, y - hh / 2); g.lineTo(x - ww / 2 + ww * 0.32, y - hh / 2); g.lineTo(x - ww / 2, y + hh * 0.2); g.fill(); g.beginPath(); g.moveTo(x + ww / 2, y - hh / 2); g.lineTo(x + ww / 2 - ww * 0.32, y - hh / 2); g.lineTo(x + ww / 2, y + hh * 0.2); g.fill(); }
@@ -104,6 +114,7 @@ Modes.autumn = function (E) {
       // the front door: plank door with an arched top, a knob, a step and a lamp beside it
       const door = (x) => {
         const dw = 26, dh = Math.min(50, y1 - y0 - 24), dy = y1 - dh;
+        if (U.onIcon(E.icons.filter((i) => i.grow > 0.05), x, dy + dh / 2, Math.max(dw, dh) / 2 + 6)) return;
         g.fillStyle = '#2a160a'; g.beginPath(); g.moveTo(x - dw / 2 - 3, y1); g.lineTo(x - dw / 2 - 3, dy + 10); g.arc(x, dy + 10, dw / 2 + 3, Math.PI, 0); g.lineTo(x + dw / 2 + 3, y1); g.fill();
         g.fillStyle = ['#7a3a1e', '#2f5a3a', '#3a4a7a', '#8a2a2a'][(h.seed >>> 6) % 4]; g.beginPath(); g.moveTo(x - dw / 2, y1); g.lineTo(x - dw / 2, dy + 10); g.arc(x, dy + 10, dw / 2, Math.PI, 0); g.lineTo(x + dw / 2, y1); g.fill();
         g.strokeStyle = 'rgba(0,0,0,.3)'; g.lineWidth = 1; for (let k = -1; k <= 1; k++) { g.beginPath(); g.moveTo(x + k * 7, dy + 2); g.lineTo(x + k * 7, y1); g.stroke(); }
@@ -209,16 +220,16 @@ Modes.autumn = function (E) {
     if (houses.length && Math.random() < dt * 2) { const h = U.pick(houses); leaves.length < 220 && leaves.push(mkLeaf(h.mid + U.rand(-h.w * 0.6, h.w * 0.6), h.gy - (h.gy - (h.y0 - h.roofH)) * h.k, false)); }
     if (leaves.length > 220) leaves.splice(0, leaves.length - 220);
     // chimney smoke
-    for (const h of houses) if (h.chim && h.k > 0.8 && Math.random() < dt * 4) smoke.push({ x: h.chim[0], y: h.gy - (h.gy - h.chim[1]) * h.k, t: 0, s: U.rand(4, 7) });
+    for (const h of houses) if (h.chim && h.k > 0.8 && Math.random() < dt * 4) smoke.push({ x: h.chim[0], y: h.gy - (h.gy - h.chim[1]) * h.k, t: 0, s: U.rand(4, 7), h });
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.y -= 22 * dt; s.x += (10 + Math.sin(s.t * 2) * 6) * dt; if (s.t > 4) smoke.splice(i, 1); }
     // squirrels: dash along the floor, climb a ladder/trunk, sit on the deck, come back down
     for (const s of squirrels) {
       s.ph += dt * 14;
       if (s.state === 'run') { const d = s.tx - s.x; s.dir = Math.sign(d) || 1; s.x += s.dir * 180 * dt; s.y = gy; if (Math.abs(d) < 6) { if (s.house && s.house.k > 0.9 && s.house.ladder) { s.state = 'up'; } else { s.state = 'sit'; s.wait = U.rand(1, 3); } } }
-      else if (s.state === 'up') { const h = s.house, top = h.gy - (h.gy - h.deck[2]) * h.k; s.y -= 110 * dt; if (s.y <= top) { s.y = top; s.state = 'sit'; s.wait = U.rand(3, 7); s.up = true; if (quipCool < 0 && Math.random() < 0.4) { E.say(s.x, s.y - 14, U.pick(['NUTS', 'have you seen my acorn?', 'I own this house now', 'chk chk chk!']), 2); quipCool = 7; } } }
+      else if (s.state === 'up') { const h = s.house, top = h.gy - (h.gy - h.deck[2]) * h.k; s.y -= 110 * dt; if (s.y <= top) { s.y = top; s.state = 'sit'; s.wait = U.rand(3, 7); s.up = true; if (quipCool < 0 && Math.random() < 0.4) { E.say(s.x, s.y - 14, U.pick(['I buried 400 acorns. I remember 3.', 'this treehouse is mine now. squatter rights.', 'I am not hoarding. I am investing.']), 2); quipCool = 7; } } }
       else if (s.state === 'down') { s.y += 140 * dt; if (s.y >= gy) { s.y = gy; s.up = false; s.state = 'sit'; s.wait = 0.5; } }
       else { s.wait -= dt; if (s.wait < 0) { if (s.up) s.state = 'down'; else { const acorn = acorns.find((a) => a.land); s.house = houses.length ? U.pick(houses) : null; s.tx = acorn ? acorn.x : s.house && s.house.ladder ? s.house.ladder : U.rand(20, W - 20); if (!s.house || !s.house.ladder) s.house = null; s.state = 'run'; } } }
-      for (let i = acorns.length - 1; i >= 0; i--) if (acorns[i].land && Math.abs(acorns[i].x - s.x) < 10 && Math.abs(s.y - gy) < 2) { acorns.splice(i, 1); if (quipCool < 0) { E.say(s.x, s.y - 14, 'MINE!', 1.5); quipCool = 4; } }
+      for (let i = acorns.length - 1; i >= 0; i--) if (acorns[i].land && Math.abs(acorns[i].x - s.x) < 10 && Math.abs(s.y - gy) < 2) { acorns.splice(i, 1); if (quipCool < 0) { E.say(s.x, s.y - 14, U.pick(['finders keepers!', 'this acorn is spoken for']), 1.5); quipCool = 4; } }
     }
     for (const a of acorns) { if (a.land) continue; a.vy += 700 * dt; a.y += a.vy * dt; a.x += a.vx * dt; if (a.y > gy - 2) { a.y = gy - 2; a.land = true; } }
     // hedgehog snuffles along the floor
@@ -232,22 +243,23 @@ Modes.autumn = function (E) {
       kids.push({ kind: 'pile', x: U.rand(W * 0.12, W * 0.88), ph: 0, z: 0, vz: 0, wait: 1, shirt: '#3a7ac0', hat: '#c9342c' });
     }
     for (const kd of kids) {
-      if (kd.kind === 'ladder') { if (kd.wait > 0) { kd.wait -= dt; continue; } kd.u += kd.dir * dt * 0.22; kd.ph += dt * 8; if (kd.u >= 1 || kd.u <= 0) { kd.u = U.clamp(kd.u, 0, 1); kd.dir *= -1; kd.wait = kd.u >= 1 ? U.rand(3, 6) : U.rand(4, 9); if (kd.u >= 1 && quipCool < 0) { const y = kd.h.gy - (kd.h.gy - kd.h.y1) * kd.h.k; E.say(kd.h.ladder, y - 40, U.pick(['made it!', 'race you up!', 'I am the king of the tree']), 2.2); quipCool = 8; } } }
-      else if (kd.kind === 'deck') { kd.ph += dt; if (kd.jump > 0) kd.jump -= dt; else if (Math.random() < dt * 0.15) { kd.jump = 0.5; if (quipCool < 0 && Math.random() < 0.4) { const d = kd.h.deck, y = kd.h.gy - (kd.h.gy - d[2]) * kd.h.k; E.say(kd.side > 0 ? d[1] - 12 : d[0] + 12, y - 40, U.pick(['hi!!', 'mom, look!', 'best fort ever', 'no grown-ups allowed']), 2); quipCool = 8; } } }
-      else if (kd.kind === 'swing') { kd.ph += dt * 1.6; if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(kd.h.tb + kd.sd * (kd.h.tw * 0.5 + 70), kd.h.gy - 150, U.pick(['higher!', 'wheeee', 'push me!']), 2); quipCool = 8; } }
-      else if (kd.kind === 'pile') { if (kd.wait > 0) { kd.wait -= dt; } else if (kd.z <= 0 && kd.vz <= 0) { kd.vz = 230; } if (kd.z > 0 || kd.vz > 0) { kd.vz -= 600 * dt; kd.z = Math.max(0, kd.z + kd.vz * dt); if (kd.z <= 0) { kd.vz = 0; kd.wait = U.rand(1.5, 4); for (let i = 0; i < 14; i++) leaves.push(mkLeaf(kd.x + U.rand(-20, 20), gy - 8, true)); if (quipCool < 0 && Math.random() < 0.3) { E.say(kd.x, gy - 70, U.pick(['cannonball!', 'leaf pile!!', 'again!']), 1.8); quipCool = 7; } } } kd.ph += dt * 10; }
+      if (kd.kind === 'ladder') { if (kd.wait > 0) { kd.wait -= dt; continue; } kd.u += kd.dir * dt * 0.22; kd.ph += dt * 8; if (kd.u >= 1 || kd.u <= 0) { kd.u = U.clamp(kd.u, 0, 1); kd.dir *= -1; kd.wait = kd.u >= 1 ? U.rand(3, 6) : U.rand(4, 9); if (kd.u >= 1 && quipCool < 0) { const y = kd.h.gy - (kd.h.gy - kd.h.y1) * kd.h.k; E.say(kd.h.ladder, y - 40, U.pick(['king of the tree! taxes are acorns.', 'race you up! loser does homework.', 'made it! now how do I get down?']), 2.2); quipCool = 8; } } }
+      else if (kd.kind === 'deck') { kd.ph += dt; if (kd.jump > 0) kd.jump -= dt; else if (Math.random() < dt * 0.15) { kd.jump = 0.5; if (quipCool < 0 && Math.random() < 0.4) { const d = kd.h.deck, y = kd.h.gy - (kd.h.gy - d[2]) * kd.h.k; E.say(kd.side > 0 ? d[1] - 12 : d[0] + 12, y - 40, U.pick(['no grown-ups allowed. password is "please".', 'mom, look! no, the OTHER way!', 'best fort ever. it has a door AND a window.']), 2); quipCool = 8; } } }
+      else if (kd.kind === 'swing') { kd.ph += dt * 1.6; if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(kd.h.tb + kd.sd * (kd.h.tw * 0.5 + 70), kd.h.gy - 150, U.pick(['higher! I want to see the next town!', 'push me! no, gently! no, HARDER!', 'I am basically flying']), 2); quipCool = 8; } }
+      else if (kd.kind === 'pile') { if (kd.wait > 0) { kd.wait -= dt; } else if (kd.z <= 0 && kd.vz <= 0) { kd.vz = 230; } if (kd.z > 0 || kd.vz > 0) { kd.vz -= 600 * dt; kd.z = Math.max(0, kd.z + kd.vz * dt); if (kd.z <= 0) { kd.vz = 0; kd.wait = U.rand(1.5, 4); for (let i = 0; i < 14; i++) leaves.push(mkLeaf(kd.x + U.rand(-20, 20), gy - 8, true)); if (quipCool < 0 && Math.random() < 0.3) { E.say(kd.x, gy - 70, U.pick(['leaf pile! there was a stick in it.', 'cannonball! the leaves felt that', 'again! but bigger!']), 1.8); quipCool = 7; } } } kd.ph += dt * 10; }
     }
     // kid crossing a bridge
     if (!kid && bridges.length && Math.random() < dt * 0.05) { kid = { b: U.pick(bridges), u: 0, dir: Math.random() < 0.5 ? 1 : -1 }; if (kid.dir < 0) kid.u = 1; }
-    if (kid) { kid.u += kid.dir * dt * 60 / Math.max(80, Math.abs(kid.b[30][0] - kid.b[0][0])); if (kid.u > 1 || kid.u < 0 || !bridges.includes(kid.b)) kid = null; else if (quipCool < 0 && Math.random() < dt * 0.3) { const p = kid.b[Math.round(kid.u * 30)]; E.say(p[0], p[1] - 30, U.pick(["don't look down", 'wheee', 'the bridge is bouncy!']), 2); quipCool = 8; } }
+    if (kid) { kid.u += kid.dir * dt * 60 / Math.max(80, Math.abs(kid.b[30][0] - kid.b[0][0])); if (kid.u > 1 || kid.u < 0 || !bridges.includes(kid.b)) kid = null; else if (quipCool < 0 && Math.random() < dt * 0.3) { const p = kid.b[Math.round(kid.u * 30)]; E.say(p[0], p[1] - 30, U.pick(['do not look down. I looked down.', 'this bridge is 70% rope, 30% hope', 'bouncy bridge is the best bridge']), 2); quipCool = 8; } }
     // geese flying south
-    geeseT -= dt; if (!geese && geeseT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; geese = { x: dir > 0 ? -200 : W + 200, y: U.rand(H * 0.08, H * 0.3), dir, n: 5 + ((Math.random() * 4) | 0) }; if (quipCool < 0) { E.say(W / 2, geese.y + 30, 'HONK HONK (heading south)', 2.6); quipCool = 6; } }
+    geeseT -= dt; if (!geese && geeseT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; geese = { x: dir > 0 ? -200 : W + 200, y: U.rand(H * 0.08, H * 0.3), dir, n: 5 + ((Math.random() * 4) | 0) }; if (quipCool < 0) { E.say(W / 2, geese.y + 30, U.pick(['honk. we are going south. by the scenic route.', 'V formation! Gerald, you are the V.', 'honk honk. that means see you in spring.']), 2.6); quipCool = 6; } }
     if (geese) { geese.x += geese.dir * 90 * dt; if (geese.x < -400 || geese.x > W + 400) { geese = null; geeseT = U.rand(40, 80); } }
     // hot air balloon
     balloonT -= dt; if (!balloon && balloonT < 0) balloon = { x: -80, y: U.rand(H * 0.12, H * 0.35), c: U.pick([['#e8572a', '#f6c445'], ['#c9342c', '#f2e6d0'], ['#3a7ac0', '#f6c445']]) };
     if (balloon) { balloon.x += 18 * dt; if (balloon.x > W + 100) { balloon = null; balloonT = U.rand(50, 90); } }
   }
 
+  const onTree = (s) => (s.house && houses.includes(s.house) && (s.state === 'up' || s.state === 'down' || s.up) ? s.house : null);
   function drawSquirrel(g, s) {
     const climb = s.state === 'up' || s.state === 'down'; g.save(); g.translate(s.x, s.y); if (climb) { g.rotate(s.state === 'up' ? -Math.PI / 2 : Math.PI / 2); } g.scale(climb ? 1 : s.dir, 1);
     const hop = s.state === 'run' || climb ? Math.abs(Math.sin(s.ph)) * 4 : 0, tw = s.state === 'sit' ? Math.sin(E.time * 6) * 0.2 : 0;
@@ -261,29 +273,35 @@ Modes.autumn = function (E) {
     // balloon + geese far in the sky
     if (balloon) { const b = balloon, y = b.y + Math.sin(t * 0.6) * 6; g.save(); g.translate(b.x, y); for (let i = 0; i < 6; i++) { g.fillStyle = b.c[i % 2]; g.beginPath(); g.moveTo(0, 30); g.bezierCurveTo(-36 + i * 12, 10, -34 + i * 12, -40, (-30 + i * 12) * 0.6, -42); g.lineTo((-30 + (i + 1) * 12) * 0.6, -42); g.bezierCurveTo(-34 + (i + 1) * 12, -40, -36 + (i + 1) * 12, 10, 0, 30); g.fill(); } g.fillStyle = 'rgba(255,255,255,.18)'; U.ellipse(g, -10, -18, 8, 18); g.fill(); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-8, 28); g.lineTo(-6, 44); g.moveTo(8, 28); g.lineTo(6, 44); g.stroke(); g.fillStyle = '#7a5030'; g.fillRect(-7, 44, 14, 10); g.fillStyle = '#f2d8b0'; U.circle(g, 0, 42, 3); g.fill(); g.restore(); }
     if (geese) for (let i = 0; i < geese.n; i++) { const row = Math.ceil(i / 2), sd = i % 2 ? 1 : -1, x = geese.x - geese.dir * row * 26, y = geese.y + (i ? sd * row * 14 : 0), fl = Math.sin(t * 8 + i) * 5; g.strokeStyle = '#3a3030'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 9, y - fl); g.quadraticCurveTo(x - 4, y - 3, x, y); g.quadraticCurveTo(x + 4, y - 3, x + 9, y - fl); g.stroke(); }
-    if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
-    // window + lantern glow
-    g.save(); g.globalCompositeOperation = 'lighter'; for (const h of houses) { if (h.k < 0.8) continue; for (const l of h.lanterns) U.glow(g, l.x, h.gy - (h.gy - l.y) * h.k, l.win ? 30 : l.fairy ? 9 : 22, 'rgba(255,190,90,A)', l.fairy ? 0.45 + Math.sin(t * 4 + l.x * 0.7) * 0.25 : 0.35 + Math.sin(t * 3 + l.x) * 0.08); } g.restore();
-    for (const s of smoke) { g.fillStyle = `rgba(200,190,185,${0.4 * (1 - s.t / 4)})`; U.circle(g, s.x, s.y, s.s + s.t * 4); g.fill(); }
-    // owl in a trunk hollow, blinking
-    for (const h of houses) if (h.hole && h.k > 0.95) { const [x, y] = h.hole, bl = Math.sin(t * 0.7 + h.seed) > 0.96; g.fillStyle = '#7a6a5a'; U.circle(g, x, y + 2, 7); g.fill(); g.fillStyle = bl ? '#7a6a5a' : '#ffd23a'; U.circle(g, x - 3, y, 2.4); g.fill(); U.circle(g, x + 3, y, 2.4); g.fill(); if (!bl) { g.fillStyle = '#111'; U.circle(g, x - 3, y, 1); g.fill(); U.circle(g, x + 3, y, 1); g.fill(); } }
-    // kid on a bridge
-    if (kid) { const f = kid.u * 30, i = Math.min(29, Math.floor(f)), p = [U.lerp(kid.b[i][0], kid.b[i + 1][0], f - i), U.lerp(kid.b[i][1], kid.b[i + 1][1], f - i)], st = Math.sin(t * 10) * 3; g.save(); g.translate(p[0], p[1]); g.scale(kid.dir, 1); g.strokeStyle = '#2a2a40'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(-st, 0); g.moveTo(0, -10); g.lineTo(st, 0); g.stroke(); g.fillStyle = '#2f6db0'; g.fillRect(-4, -22, 8, 13); g.fillStyle = '#f2c8a0'; U.circle(g, 0, -26, 4.5); g.fill(); g.fillStyle = '#c0392b'; g.beginPath(); g.arc(0, -27, 5, Math.PI, 0); g.fill(); g.restore(); }
-    // the other kids
     const kidFig = (x, y, dir, shirt, hat, legs, arms) => { g.save(); g.translate(x, y); g.scale(dir * 1.3, 1.3); g.strokeStyle = '#2a2a40'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(-legs, 0); g.moveTo(0, -10); g.lineTo(legs, 0); g.stroke(); g.fillStyle = shirt; g.fillRect(-4, -22, 8, 13); g.strokeStyle = shirt; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-3, -20); g.lineTo(-6, -20 + arms); g.moveTo(3, -20); g.lineTo(6, -20 + arms); g.stroke(); g.fillStyle = '#f2c8a0'; U.circle(g, 0, -26, 4.5); g.fill(); if (hat) { g.fillStyle = hat; g.beginPath(); g.arc(0, -27, 5, Math.PI, 0); g.fill(); } else { g.fillStyle = '#6a3a1a'; g.beginPath(); g.arc(0, -27.5, 5, Math.PI * 0.9, Math.PI * 2.1); g.fill(); } g.restore(); };
-    for (const kd of kids) {
+    const drawKid = (kd) => {
       if (kd.kind === 'ladder' && kd.h.ladder) { const top = kd.h.gy - (kd.h.gy - kd.h.y1) * kd.h.k + 16, y = U.lerp(gy - 2, top, kd.u), cl = Math.sin(kd.ph) * 3; kidFig(kd.h.ladder, y + 10, 1, kd.shirt, kd.hat, kd.wait > 0 ? 3 : cl, kd.wait > 0 ? 8 : -14 - cl); }
       else if (kd.kind === 'deck') { const d = kd.h.deck, y = kd.h.gy - (kd.h.gy - d[2]) * kd.h.k - (kd.jump > 0 ? Math.sin(kd.jump / 0.5 * Math.PI) * 10 : 0), x = kd.side > 0 ? d[1] - 12 : d[0] + 12, wave = Math.sin(kd.ph * 8) * 6; kidFig(x, y, -kd.side, kd.shirt, kd.hat, 2, -16 + wave); }
       else if (kd.kind === 'swing') { const hh = kd.h, by = Math.min(hh.gy - (hh.gy - hh.y1) * hh.k + 90, gy - 150), bx = hh.tb + kd.sd * (hh.tw * 0.45), ax = bx + kd.sd * 80, ay = by - 4, L = 104, a = Math.sin(kd.ph) * 0.5, tx = ax + Math.sin(a) * L, ty = ay + Math.cos(a) * L;
         g.strokeStyle = '#4a2e18'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(bx, by + 6); g.quadraticCurveTo(bx + kd.sd * 50, by - 4, ax + kd.sd * 22, ay - 10); g.stroke();
         g.strokeStyle = '#a88a5a'; g.lineWidth = 2; g.beginPath(); g.moveTo(ax, ay); g.lineTo(tx, ty - 6); g.stroke(); g.save(); g.translate(tx, ty); g.rotate(-a); g.strokeStyle = '#1a1a1a'; g.lineWidth = 5; U.ellipse(g, 0, 2, 12, 5); g.stroke(); g.restore(); kidFig(tx, ty - 2, Math.cos(kd.ph) > 0 ? 1 : -1, kd.shirt, kd.hat, 5, -8); }
       else if (kd.kind === 'pile') { for (let i = 0; i < 26; i++) { g.save(); g.translate(kd.x + Math.cos(i * 2.4) * (8 + (i % 5) * 6), gy - 4 - Math.abs(Math.sin(i * 1.7)) * 12); g.rotate(i); g.drawImage(leafSpr[i % 6], -6, -6, 12, 12); g.restore(); } kidFig(kd.x, gy - 8 - kd.z, Math.sin(kd.ph * 0.2) > 0 ? 1 : -1, kd.shirt, kd.hat, kd.z > 0 ? 5 : 2, kd.z > 0 ? -18 : -6); }
+    };
+    const smokeP = (s) => { g.fillStyle = `rgba(200,190,185,${0.4 * (1 - s.t / 4)})`; U.circle(g, s.x, s.y, s.s + s.t * 4); g.fill(); };
+    // trees back to front; everything that lives ON a tree is drawn right after it, so nearer trees cover it
+    for (const h of houses) {
+      if (h.cv && h.cv.width > 1) g.drawImage(h.cv, h.bb[0], h.bb[1], h.bb[2], h.bb[3]);
+      if (h.k >= 0.8) { g.save(); g.globalCompositeOperation = 'lighter'; for (const l of h.lanterns) U.glow(g, l.x, h.gy - (h.gy - l.y) * h.k, l.win ? 30 : l.fairy ? 9 : 22, 'rgba(255,190,90,A)', l.fairy ? 0.45 + Math.sin(t * 4 + l.x * 0.7) * 0.25 : 0.35 + Math.sin(t * 3 + l.x) * 0.08); g.restore(); }
+      for (const s of smoke) if (s.h === h) smokeP(s);
+      if (h.hole && h.k > 0.95) { const [x, y] = h.hole, bl = Math.sin(t * 0.7 + h.seed) > 0.96; g.fillStyle = '#7a6a5a'; U.circle(g, x, y + 2, 7); g.fill(); g.fillStyle = bl ? '#7a6a5a' : '#ffd23a'; U.circle(g, x - 3, y, 2.4); g.fill(); U.circle(g, x + 3, y, 2.4); g.fill(); if (!bl) { g.fillStyle = '#111'; U.circle(g, x - 3, y, 1); g.fill(); U.circle(g, x + 3, y, 1); g.fill(); } }
+      for (const kd of kids) if (kd.h === h) drawKid(kd);
+      for (const s of squirrels) if (onTree(s) === h) drawSquirrel(g, s);
     }
+    for (const s of smoke) if (!s.h || !houses.includes(s.h)) smokeP(s);
+    if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H); // rope bridges
+    // kid on a bridge
+    if (kid) { const f = kid.u * 30, i = Math.min(29, Math.floor(f)), p = [U.lerp(kid.b[i][0], kid.b[i + 1][0], f - i), U.lerp(kid.b[i][1], kid.b[i + 1][1], f - i)], st = Math.sin(t * 10) * 3; g.save(); g.translate(p[0], p[1]); g.scale(kid.dir, 1); g.strokeStyle = '#2a2a40'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(-st, 0); g.moveTo(0, -10); g.lineTo(st, 0); g.stroke(); g.fillStyle = '#2f6db0'; g.fillRect(-4, -22, 8, 13); g.fillStyle = '#f2c8a0'; U.circle(g, 0, -26, 4.5); g.fill(); g.fillStyle = '#c0392b'; g.beginPath(); g.arc(0, -27, 5, Math.PI, 0); g.fill(); g.restore(); }
+    for (const kd of kids) if (!kd.h) drawKid(kd);
     g.drawImage(ground, 0, gy - 30, W, ground.height);
     // hedgehog
     { const x = hog.x, y = gy + 2; g.save(); g.translate(x, y); g.scale(hog.dir, 1); g.fillStyle = '#5a4030'; g.beginPath(); g.arc(0, -6, 11, Math.PI, 0); g.fill(); g.strokeStyle = '#3a2818'; g.lineWidth = 1.4; for (let a = Math.PI + 0.2; a < TAU - 0.1; a += 0.28) { g.beginPath(); g.moveTo(Math.cos(a) * 8, -6 + Math.sin(a) * 8); g.lineTo(Math.cos(a) * 14, -6 + Math.sin(a) * 14); g.stroke(); } g.fillStyle = '#c8a07a'; U.ellipse(g, 11, -4, 5, 3.6); g.fill(); g.fillStyle = '#111'; U.circle(g, 16, -4, 1.2); g.fill(); g.drawImage(leafSpr[0], -6, -22, 10, 10); g.restore(); }
     for (const a of acorns) { g.fillStyle = '#8a5a2a'; U.ellipse(g, a.x, a.y, 3.4, 4.2); g.fill(); g.fillStyle = '#5a3a1a'; U.ellipse(g, a.x, a.y - 3, 4, 2); g.fill(); }
-    for (const s of squirrels) drawSquirrel(g, s);
+    for (const s of squirrels) if (!onTree(s)) drawSquirrel(g, s);
     for (const l of leaves) { g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.scale(l.s * Math.cos(t * 2.5 + l.ph) * (l.land > 0 ? 0 : 1) + (l.land > 0 ? l.s : 0), l.s); if (l.land > 0) g.globalAlpha = Math.min(1, l.land); g.drawImage(leafSpr[l.c], -13, -13); g.restore(); }
     // gust cursor: a few curling wind strokes
     if (m.power > 0.05) { g.save(); g.globalAlpha = m.power * 0.7; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.1, r = 16 + i * 7; g.beginPath(); g.arc(m.x, m.y, r, a, a + 1.6); g.stroke(); } g.restore(); }
@@ -294,7 +312,7 @@ Modes.autumn = function (E) {
     for (let i = 0; i < 40; i++) leaves.push(mkLeaf(best.mid + U.rand(-best.w * 0.7, best.w * 0.7), top + U.rand(-40, 40), true));
     acorns.push({ x: best.mid + U.rand(-best.w * 0.5, best.w * 0.5), y: top, vx: U.rand(-40, 40), vy: -60, land: false });
     for (const s of squirrels) if (s.state === 'sit' && !s.up) s.wait = 0;
-    E.say(best.mid, top, U.pick(['*rustle rustle*', 'leaf storm!', 'an acorn! squirrels, GO']), 2);
+    E.say(best.mid, top, U.pick(['an acorn! squirrels, GO GO GO', 'leaf storm! autumn is having a moment', 'the tree did not consent to this']), 2);
   }
   return { dbg: () => ({ houses, kids }), update, draw, click, resize() { init(); terrain.tick(); kidsV = -1; } };
 };

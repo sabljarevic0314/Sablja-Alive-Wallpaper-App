@@ -94,9 +94,16 @@
     const sc = U.clamp(E.settings.scale || 0.75, 0.4, 1); // never above 1 backing pixel per CSS px
     U.bgScale = Math.max(0.5, sc); // big cached backdrops/terrain follow the render scale (saves GPU memory)
     if (window.innerWidth < 64 || window.innerHeight < 64) return; // hidden / minimised: keep last good size
-    E.w = window.innerWidth; E.h = window.innerHeight; E.safeBottom = Math.max(0, Math.round(screen.height - screen.availTop - screen.availHeight)); // taskbar height: keep ground-level props above it
-    canvas.width = Math.round(E.w * sc); canvas.height = Math.round(E.h * sc);
-    canvas.style.width = E.w + 'px'; canvas.style.height = E.h + 'px';
+    // Taskbar: a world only gets the area ABOVE a bottom taskbar (E.h = work-area height), so nothing a world draws can
+    // end up hidden behind it, at any resolution. The strip behind the taskbar shows a dimmed mirror of the band above
+    // (Windows taskbars can be translucent). Insets: Test Lab override > main process (exact, per monitor) > window.screen.
+    const fullH = window.innerHeight;
+    const ins = E.insetOverride || E.insets || { top: Math.max(0, screen.availTop - (screen.top || 0)), bottom: Math.max(0, (screen.top || 0) + screen.height - screen.availTop - screen.availHeight) };
+    E.barBottom = U.clamp(Math.round(ins.bottom || 0), 0, Math.round(fullH * 0.2)); E.safeTop = U.clamp(Math.round(ins.top || 0), 0, Math.round(fullH * 0.2));
+    E.safeBottom = 0; // already excluded from E.h (kept for worlds that still subtract it)
+    E.w = window.innerWidth; E.h = fullH - E.barBottom; E.fullH = fullH;
+    canvas.width = Math.round(E.w * sc); canvas.height = Math.round(fullH * sc);
+    canvas.style.width = E.w + 'px'; canvas.style.height = fullH + 'px';
     g.setTransform(sc, 0, 0, sc, 0, 0);
     if (E.mode && E.mode.resize) E.mode.resize();
   }
@@ -109,12 +116,12 @@
       const b = E.bubbles[i]; b.t += dt;
       if (b.t > b.dur) { E.bubbles.splice(i, 1); continue; }
       const a = Math.min(1, b.t * 5, (b.dur - b.t) * 3);
-      const tw = g.measureText(b.text).width + 18, th = 24, x = b.x - tw / 2, y = b.y - 34 - b.t * 6;
+      const tw = g.measureText(b.text).width + 18, th = 24, x = U.clamp(b.x - tw / 2, 6, Math.max(6, E.w - tw - 6)), y = U.clamp(b.y - 34 - b.t * 6, 6 + (E.safeTop || 0), E.h - th - 10); // always fully on screen
       g.globalAlpha = a * 0.95;
       g.fillStyle = '#fffdf3'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.5;
       g.beginPath(); g.roundRect(x, y, tw, th, 9); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(b.x - 5, y + th - 1); g.lineTo(b.x, y + th + 7); g.lineTo(b.x + 5, y + th - 1); g.fillStyle = '#fffdf3'; g.fill();
-      g.fillStyle = '#222'; g.fillText(b.text, b.x, y + th / 2 + 1);
+      const tx = U.clamp(b.x, x + 12, x + tw - 12); g.beginPath(); g.moveTo(tx - 5, y + th - 1); g.lineTo(tx, y + th + 7); g.lineTo(tx + 5, y + th - 1); g.fillStyle = '#fffdf3'; g.fill();
+      g.fillStyle = '#222'; g.fillText(b.text, x + tw / 2, y + th / 2 + 1);
     }
     g.restore();
   }
@@ -156,6 +163,14 @@
       try { E.mode.update(dt); E.mode.draw(g); } catch (err) { console.error(err); if (window.wp) wp.reportError(String(err.stack || err)); }
       g.restore();
       drawBubbles(dt);
+      if (E.barBottom > 0) { // mirror the band above the taskbar into the strip behind it, dimmed
+        const sc = canvas.width / E.w, bh = E.barBottom;
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+        g.translate(0, 2 * E.h * sc); g.scale(1, -1);
+        g.drawImage(canvas, 0, Math.round((E.h - bh) * sc), canvas.width, Math.round(bh * sc), 0, Math.round((E.h - bh) * sc), canvas.width, Math.round(bh * sc));
+        g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, Math.round(E.h * sc), canvas.width, canvas.height);
+        g.restore();
+      }
     }
     if (E.transition > 0) {
       E.transition = Math.max(0, E.transition - dt / 0.9);
@@ -178,6 +193,7 @@
     resize();
     if (window.wp) {
       const init = await wp.getInit();
+      if (init.insets) { E.insets = init.insets; resize(); }
       applySettings(init.settings);
       wp.onSettings(applySettings);
       wp.onIcons(setIcons);
