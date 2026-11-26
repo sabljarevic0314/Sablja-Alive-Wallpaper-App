@@ -30,11 +30,23 @@ app.whenReady().then(async () => {
   let code = 0;
   try {
     await win.loadURL(`http://127.0.0.1:${port}/tester/?headless`);
+    if (arg('frames')) { // --frames=DIR [--world=a,b] [--layout] [--size] [--seconds=warmup] [--clip=4] [--fps=15] [--outw=1280]: PNG frames per world (for GIFs)
+      const dir = path.resolve(arg('frames'));
+      const worlds = opts.worlds.length ? opts.worlds : await win.webContents.executeJavaScript(`new Promise(async (r) => { if (!Lab.loaded) await Lab.load(document.body, {}); r(Lab.modes()); })`);
+      for (const w of worlds) {
+        const o = { layout: arg('layout') || 'mine', seconds: Number(arg('seconds') || 20), size: arg('size') || '1920x1080', mouse: process.argv.includes('--mouse'), icons: true, pretty: true, summon: arg('summon'), taskbar: arg('taskbar') == null ? 0 : Number(arg('taskbar')), clip: Number(arg('clip') || 4), fps: Number(arg('fps') || 15), outW: Number(arg('outw') || 1280) };
+        const urls = await win.webContents.executeJavaScript(`Lab.frames(${JSON.stringify(w)}, ${JSON.stringify(o)})`);
+        const wd = path.join(dir, w); fs.rmSync(wd, { recursive: true, force: true }); fs.mkdirSync(wd, { recursive: true });
+        urls.forEach((u, i) => fs.writeFileSync(path.join(wd, String(i).padStart(3, '0') + '.png'), Buffer.from(u.split(',')[1], 'base64')));
+        console.log('frames', w, urls.length);
+      }
+      server.close(); app.exit(0); return;
+    }
     if (arg('shots')) { // --shots=DIR [--world=a,b] [--layout=blocks] [--seconds=20] [--size=1920x1080]: save a PNG per world instead of testing
       const dir = path.resolve(arg('shots')); fs.mkdirSync(dir, { recursive: true });
       const worlds = opts.worlds.length ? opts.worlds : await win.webContents.executeJavaScript(`new Promise(async (r) => { if (!Lab.loaded) await Lab.load(document.body, {}); r(Lab.modes()); })`);
       for (const w of worlds) {
-        const o = { layout: arg('layout') || 'blocks', seconds: Number(arg('seconds') || 20), size: arg('size') || '1920x1080', mouse: process.argv.includes('--mouse'), icons: process.argv.includes('--icons'), summon: arg('summon'), scale: Number(arg('scale') || 1), taskbar: arg('taskbar') == null ? 48 : Number(arg('taskbar')) };
+        const o = { layout: arg('layout') || 'blocks', seconds: Number(arg('seconds') || 20), size: arg('size') || '1920x1080', mouse: process.argv.includes('--mouse'), icons: process.argv.includes('--icons'), pretty: process.argv.includes('--pretty'), summon: arg('summon'), scale: Number(arg('scale') || 1), taskbar: arg('taskbar') == null ? 48 : Number(arg('taskbar')) };
         const url = await win.webContents.executeJavaScript(`Lab.snapshot(${JSON.stringify(w)}, ${JSON.stringify(o)})`);
         const file = path.join(dir, `${w}-${o.layout}${o.size !== '1920x1080' ? '-' + o.size : ''}${o.summon ? '-' + o.summon : ''}.png`);
         fs.writeFileSync(file, Buffer.from(url.split(',')[1], 'base64')); console.log('saved', file);

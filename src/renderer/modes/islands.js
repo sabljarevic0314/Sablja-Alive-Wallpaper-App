@@ -1,12 +1,14 @@
 'use strict';
 // SEA ISLANDS - top-down ocean. Icons that sit together merge into ONE island (beach, grass, palms,
 // beach props). Dolphins jump, a yellow submarine surfaces, sharks circle your rubber-duck cursor.
+// Big event: one "island" turns out to be a giant sea turtle - palm, sand and a seagull on its shell - that surfaces at
+// an empty edge, swims around open water for a while and submerges again.
 Modes.islands = function (E) {
   const TAU = U.TAU, GAP = 135;
   const rOf = (ic) => ic.r * 1.3 + 20;
   let bg = null, bgKey = '', marks = [], feats = [], obst = [], boats = [], sharks = [], turtles = [], gulls = [], clouds = [];
   let ripples = [], balls = [], jumps = [], dolphins = [], sub = null, spray = [], subT = 14, dolT = 7, quipCool = 8, idleT = 0, rippleT = 0, jumpT = 3;
-  let whale = null, whaleT = 30, mantas = [], school = [], frontT = 20;
+  let bigT = null, bigTT = 70, whale = null, whaleT = 30, mantas = [], school = [], frontT = 20;
 
   // ------------------------------------------------------------ sprites
   const palm = U.sprite(110, (g) => {
@@ -176,14 +178,22 @@ Modes.islands = function (E) {
   function steer(o, tx, ty, speed, turnRate, pad, dt) {
     const dx = tx - o.x, dy = ty - o.y, d = Math.hypot(dx, dy) || 1, [ax, ay] = avoid(o.x, o.y, pad);
     let want = Math.atan2(dy / d + ay * 2.2, dx / d + ax * 2.2), rate = turnRate;
-    // look ahead: if land is in front, turn hard towards the side with open water
+    // look ahead: if land is in front, commit to ONE side until it is past (no oscillating at the shore)
     const look = Math.max(50, speed * 1.6), hx = o.x + Math.cos(o.a) * look, hy = o.y + Math.sin(o.a) * look;
-    for (const q of obst) { if (ovalK(q, hx, hy, pad) < 1) { const side = Math.sign(Math.cos(o.a) * (q.y - o.y) - Math.sin(o.a) * (q.x - o.x)) || 1; want = o.a - side * 1.2; rate = turnRate * 2.5; break; } }
+    let blocker = null;
+    for (const q of obst) if (ovalK(q, hx, hy, pad) < 1) { blocker = q; break; }
+    if (blocker) {
+      if (!(o.avoidT > 0)) { o.avoidSide = Math.sign(Math.cos(o.a) * (blocker.y - o.y) - Math.sin(o.a) * (blocker.x - o.x)) || 1; o.avoidT = 1.8; }
+      o.avoidT -= dt; want = o.a - o.avoidSide * 1.4; rate = turnRate * 2.5;
+    } else o.avoidT = 0;
     o.a = U.turn(o.a, want, rate * dt);
     o.x += Math.cos(o.a) * speed * dt; o.y += Math.sin(o.a) * speed * dt;
     // never sail onto land: push back out to the shoreline
     for (const q of obst) { const k = ovalK(q, o.x, o.y, pad * 0.7); if (k < 1) { if (k < 0.05) { o.x = q.x + q.rx + pad; continue; } o.x = q.x + (o.x - q.x) / k; o.y = q.y + (o.y - q.y) / k; } }
     if (o.x < -60 || o.x > E.w + 60 || o.y < -60 || o.y > E.h + 60) { o.a += Math.PI; o.x = U.clamp(o.x, -55, E.w + 55); o.y = U.clamp(o.y, -55, E.h + 55); }
+    // a goal on the far side of an island is replaced instead of jiggling against it forever
+    if (o.lastD == null || d < o.lastD - 3) { o.lastD = d; o.stuck = 0; }
+    else { o.stuck = (o.stuck || 0) + dt; if (o.stuck > 5 && o.tx != null) { const p = seaPoint(pad); if (p) { o.tx = p[0]; o.ty = p[1]; } o.stuck = 0; o.lastD = Infinity; } }
     return d;
   }
   function separate(dt) {
@@ -193,11 +203,12 @@ Modes.islands = function (E) {
     for (const tt of turtles) L.push([tt, 18]);
     if (sub && sub.state === 'surf') L.push([sub, 40]);
     if (whale) L.push([whale, 70]);
+    if (bigT && bigT.surf > 0.3) L.push([bigT, 100]);
     const k = Math.min(1, dt * 5);
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const [a, ra] = L[i], [b, rb] = L[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, min = ra + rb;
       if (d >= min) continue;
-      const push = (min - d) * k, wa = rb / (ra + rb), wb = ra / (ra + rb), nx = dx / d, ny = dy / d;
+      const push = (min - d) * k, wa = a === bigT ? 0 : b === bigT ? 1 : rb / (ra + rb), wb = 1 - wa, nx = dx / d, ny = dy / d;
       a.x -= nx * push * wa; a.y -= ny * push * wa; b.x += nx * push * wb; b.y += ny * push * wb;
       if (d < min * 0.5) for (const o of [a, b]) if (o.tx != null && o !== whale && o !== sub) [o.tx, o.ty] = seaPoint(); // jammed (narrow channel): both head somewhere else
     }
@@ -293,6 +304,106 @@ Modes.islands = function (E) {
     g.fillStyle = 'rgba(255,255,255,.18)'; U.ellipse(g, 20, -6, 26, 5); g.fill(); g.fillStyle = 'rgba(200,210,220,.5)'; for (const [x, y] of [[40, 6], [44, -4], [30, 9], [-20, -6]]) { U.circle(g, x, y, 1.8); g.fill(); }
     g.fillStyle = '#1e2e40'; U.ellipse(g, 32, 0, 2.5, 1.5); g.fill(); g.restore();
   }
+  // ------------------------------------------------------------ big event: the turtle island
+  // A shadow appears at a screen edge where there is no icon or island, surfaces, swims around open sea for 10-15 s,
+  // then submerges as one big shadow and fades into the deep. It is drawn below the islands.
+  const BT_R = 104, BT_IN = 2, BT_RISE = 3, BT_DIVE = 3, BT_OUT = 2.5; // seconds: shadow fades in, rises, ..., dives, fades
+  function btClear(x, y) { if (obst.some((q) => ovalK(q, x, y, BT_R + 24) < 1)) return false; return !U.onIcon(E.icons, x, y, BT_R + 20); }
+  const btInside = (x, y) => x >= BT_R && y >= BT_R && x <= E.w - BT_R && y <= E.h - BT_R;
+  const btLeg = (x, y, a, len) => { for (let d = 30; d <= len; d += 30) { const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d; if (!btInside(px, py) || !btClear(px, py)) return false; } return true; };
+  // a heading with open water ahead, preferring a gentle turn
+  function btHeading(x, y, a) {
+    for (const len of [260, 150, 70]) { const ok = []; for (let k = -11; k <= 12; k++) { const h = a + k * TAU / 24; if (btLeg(x, y, h, len)) ok.push([Math.abs(k) + Math.random() * 5, h]); }
+      if (ok.length) return ok.sort((p, q) => p[0] - q[0])[0][1]; }
+    return a + Math.PI;
+  }
+  function btSpawn() {
+    const spots = [], m = BT_R + 4;
+    for (let x = m; x <= E.w - m; x += 40) spots.push([x, m, Math.PI / 2], [x, E.h - m, -Math.PI / 2]);
+    for (let y = m; y <= E.h - m; y += 40) spots.push([m, y, 0], [E.w - m, y, Math.PI]);
+    const open = spots.filter(([x, y]) => btClear(x, y) && [-0.8, 0, 0.8].some((d) => btLeg(x, y, Math.atan2(E.h / 2 - y, E.w / 2 - x) + d, 210)));
+    if (!open.length) return null;
+    const [x, y] = U.pick(open), a = btHeading(x, y, Math.atan2(E.h / 2 - y, E.w / 2 - x));
+    return { x, y, a, want: a, t: 0, swim: U.rand(10, 15), surf: 0, show: 0, ph: 0, said: false, seed: (Math.random() * 1e6) | 0 };
+  }
+  function updBigTurtle(dt) {
+    bigTT -= dt;
+    if (!bigT && bigTT < 0 && !E.icons.every((i) => i.dying || i.grow > 0.95)) bigTT = 3;
+    if (!bigT && bigTT < 0) { bigT = btSpawn(); bigTT = bigT ? U.rand(150, 230) : 10; }
+    const b = bigT; if (!b) return; b.t += dt; b.ph += dt * 1.6;
+    const up = BT_IN + BT_RISE, dive = up + b.swim, end = dive + BT_DIVE + BT_OUT;
+    if (b.t > BT_IN && b.t < dive && !btClear(b.x, b.y)) b.swim = Math.max(0, b.t - up); // icons moved onto it: dive now
+    if (!btLeg(b.x, b.y, b.want, 120)) b.want = btHeading(b.x, b.y, b.a);
+    b.a = U.turn(b.a, b.want, 0.9 * dt);
+    const nx = b.x + Math.cos(b.a) * 30 * dt, ny = b.y + Math.sin(b.a) * 30 * dt;
+    if (btClear(nx + Math.cos(b.a) * 24, ny + Math.sin(b.a) * 24) && btInside(nx, ny)) { b.x = nx; b.y = ny; } // else it paddles round on the spot
+    const was = b.surf;
+    b.surf = U.clamp(Math.min((b.t - BT_IN) / BT_RISE, 1 - (b.t - dive) / BT_DIVE), 0, 1);
+    b.show = U.clamp(Math.min(b.t / BT_IN, (end - b.t) / BT_OUT), 0, 1);
+    if (was < 0.6 && b.surf >= 0.6) { ripple(b.x, b.y, 140, 0.6); ripple(b.x, b.y, 100, 0.6); if (!b.said && quipCool < 0) { b.said = true; E.say(b.x, b.y - 80, U.pick(['Uh, captain? That island is moving.', 'Excuse me, coming through. I am a very slow island.', 'Do not mind me, just taking my palm tree for a swim.']), 3); quipCool = 8; } }
+    if (was >= 0.6 && b.surf < 0.6) { ripple(b.x, b.y, 150, 0.6); ripple(b.x, b.y, 90, 0.7); }
+    if (b.surf > 0.6 && Math.random() < dt * 3) ripple(b.x - Math.cos(b.a) * 90, b.y - Math.sin(b.a) * 90, 30, 0.35);
+    if (b.t > end) bigT = null;
+  }
+  // submerged = ONE solid silhouette (shell, head, tail, flippers filled opaque on a half-size canvas, then blitted
+  // see-through, so there are no overlapping layers and the edge comes out soft)
+  let btShade = null;
+  function drawBigShadow(g, b, alpha) {
+    if (!btShade) { btShade = document.createElement('canvas'); btShade.width = 160; btShade.height = 130; }
+    const q = btShade.getContext('2d'), f = Math.sin(b.ph) * 0.35;
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, 160, 130); q.setTransform(0.5, 0, 0, 0.5, 70, 65); q.fillStyle = '#022a50';
+    const flip = (sx, sy, ang, L, W) => { q.save(); q.translate(sx, sy); q.rotate(ang); q.beginPath(); q.moveTo(0, -W * 0.5); q.quadraticCurveTo(L * 0.5, -W * 0.9, L, -W * 0.2); q.quadraticCurveTo(L * 0.6, W * 0.6, 0, W * 0.5); q.closePath(); q.fill(); q.restore(); };
+    flip(46, -56, -1.05 + f, 70, 28); flip(46, 56, 1.05 - f, 70, 28); flip(-56, -46, -2.35 - f * 0.6, 44, 22); flip(-56, 46, 2.35 + f * 0.6, 44, 22);
+    U.ellipse(q, 0, 0, 90, 73); q.fill(); U.ellipse(q, 96, 0, 30, 22); q.fill();
+    q.beginPath(); q.moveTo(-80, -14); q.lineTo(-118, 0); q.lineTo(-80, 14); q.closePath(); q.fill();
+    const k = 0.88 + 0.12 * b.surf; // a little smaller while it is deep
+    g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.scale(k, k); g.globalAlpha = alpha; g.drawImage(btShade, -140, -130, 320, 260); g.restore();
+  }
+  function drawBigTurtle(g, b, t) {
+    const S = b.surf, f = Math.sin(b.ph) * 0.35;
+    // the top half of the dive swaps the turtle for its shadow; below that there is only the shadow
+    const art = U.smooth(U.clamp(S * 2 - 1, 0, 1));
+    if (S < 1) drawBigShadow(g, b, 0.45 * b.show * Math.min(1, (1 - S) * 2));
+    g.save(); g.translate(b.x, b.y + Math.sin(E.time * 2.6 + b.seed * 0.13) * (4 * S)); g.rotate(b.a); // bobs on the surface
+    // ---------------- surfaced: the island turtle ----------------
+    if (art > 0.01) {
+      g.globalAlpha = art; // smooth rise / fade
+      // water: a darker submerged skirt, a foam collar broken into lumps, a bow wave and a V wake
+      g.fillStyle = 'rgba(10,70,100,.35)'; U.ellipse(g, -4, 0, 104, 88); g.fill();
+      g.fillStyle = `rgba(255,255,255,${0.55 * S})`; for (let k = 0; k < 22; k++) { const a = k / 22 * TAU, wob = Math.sin(t * 3 + k * 1.7) * 3; U.ellipse(g, Math.cos(a) * (92 + wob), Math.sin(a) * (76 + wob), 9 + (k % 3) * 3, 4, a + Math.PI / 2); g.fill(); }
+      g.strokeStyle = `rgba(255,255,255,${0.5 * S})`; g.lineWidth = 2; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(-60, sd * 60); g.quadraticCurveTo(-140, sd * 90, -220, sd * 130); g.stroke(); g.beginPath(); g.moveTo(-80, sd * 46); g.quadraticCurveTo(-150, sd * 66, -210, sd * 92); g.stroke(); }
+      g.fillStyle = `rgba(255,255,255,${0.6 * S})`; g.beginPath(); g.arc(118, 0, 26, -1.2, 1.2); g.arc(112, 0, 20, 1.2, -1.2, true); g.fill(); // bow wave
+      // flippers: long front paddles, short rear ones; scaly, darker leading edge
+      const flip = (sx, sy, ang, L, W) => { g.save(); g.translate(sx, sy); g.rotate(ang);
+        g.fillStyle = '#3d6e46'; g.beginPath(); g.moveTo(0, -W * 0.5); g.quadraticCurveTo(L * 0.5, -W * 0.9, L, -W * 0.2); g.quadraticCurveTo(L * 0.6, W * 0.6, 0, W * 0.5); g.closePath(); g.fill();
+        g.fillStyle = '#5a9462'; g.beginPath(); g.moveTo(2, -W * 0.25); g.quadraticCurveTo(L * 0.5, -W * 0.55, L * 0.92, -W * 0.15); g.quadraticCurveTo(L * 0.55, W * 0.35, 2, W * 0.3); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(40,80,50,.55)'; for (let q = 1; q < 6; q++) { U.ellipse(g, L * q / 6.5, -W * 0.05 + Math.sin(q) * 2, W * 0.13, W * 0.1); g.fill(); }
+        g.strokeStyle = 'rgba(220,240,200,.35)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(4, -W * 0.4); g.quadraticCurveTo(L * 0.5, -W * 0.8, L * 0.95, -W * 0.22); g.stroke(); g.restore(); };
+      flip(46, -56, -1.05 + f, 70, 26); flip(46, 56, 1.05 - f, 70, 26); flip(-56, -46, -2.35 - f * 0.6, 42, 20); flip(-56, 46, 2.35 + f * 0.6, 42, 20);
+      // head: scaly plates, beak, eyes
+      g.fillStyle = '#3d6e46'; U.ellipse(g, 98, 0, 26, 21); g.fill(); g.fillStyle = '#5a9462'; U.ellipse(g, 100, -2, 22, 16); g.fill();
+      g.strokeStyle = 'rgba(40,80,50,.6)'; g.lineWidth = 1.2; for (const [x, y, r] of [[96, -8, 6], [96, 8, 6], [108, 0, 5], [88, 0, 6]]) { g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); }
+      g.fillStyle = '#c8b48a'; g.beginPath(); g.moveTo(118, -6); g.quadraticCurveTo(126, 0, 118, 6); g.closePath(); g.fill();
+      g.fillStyle = '#111'; for (const sd of [-1, 1]) { U.circle(g, 108, sd * 10, 3); g.fill(); } g.fillStyle = '#fff'; for (const sd of [-1, 1]) { U.circle(g, 109, sd * 10 - 1, 1); g.fill(); }
+      // shell: domed carapace with proper scutes (a vertebral row, costal plates either side, marginal rim), barnacles + moss
+      const sg = g.createRadialGradient(-20, -18, 10, 0, 0, 90); sg.addColorStop(0, '#9a7a46'); sg.addColorStop(0.7, '#6e5430'); sg.addColorStop(1, '#4a3820'); g.fillStyle = sg; U.ellipse(g, 0, 0, 88, 72); g.fill();
+      g.fillStyle = '#5a4428'; for (let k = 0; k < 26; k++) { const a = k / 26 * TAU; g.save(); g.translate(Math.cos(a) * 80, Math.sin(a) * 65); g.rotate(a); g.beginPath(); g.moveTo(-3, -9); g.lineTo(7, -7); g.lineTo(7, 7); g.lineTo(-3, 9); g.closePath(); g.fill(); g.restore(); }
+      const plate = (pts, fill) => { g.fillStyle = fill; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill(); g.strokeStyle = '#3e2e18'; g.lineWidth = 2.5; g.stroke(); g.strokeStyle = 'rgba(255,230,170,.25)'; g.lineWidth = 1; g.stroke(); };
+      for (let i = 0; i < 4; i++) { const x = 52 - i * 34; plate([[x, -16], [x - 12, -22], [x - 30, -20], [x - 34, 0], [x - 30, 20], [x - 12, 22], [x, 16], [x + 4, 0]], i % 2 ? '#86683c' : '#8e7042'); }
+      for (const sd of [-1, 1]) for (let i = 0; i < 3; i++) { const x = 40 - i * 38; plate([[x, sd * 18], [x - 34, sd * 22], [x - 38, sd * 50], [x - 14, sd * 62], [x + 10, sd * 52]], '#7a5e36'); }
+      g.fillStyle = 'rgba(255,240,200,.16)'; U.ellipse(g, -16, -24, 46, 18, -0.2); g.fill(); // wet shine
+      g.fillStyle = 'rgba(90,150,70,.7)'; for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + 0.4; U.blob(g, Math.cos(a) * 74, Math.sin(a) * 60, 6 + (k % 3) * 2, k + 3, 0.4, 8); g.fill(); }
+      g.fillStyle = '#d8d0c0'; for (const [x, y] of [[-60, -36], [-66, 28], [56, 40], [20, -58]]) { U.circle(g, x, y, 4); g.fill(); g.fillStyle = '#8a8070'; U.circle(g, x, y, 1.6); g.fill(); g.fillStyle = '#d8d0c0'; } // barnacles
+      // the "island" on its back: a sandy cap with tide marks, tufts of grass, a palm and a seagull who has no idea
+      g.fillStyle = '#cdb27a'; U.blob(g, 0, 0, 48, b.seed, 0.18, 22); g.fill(); g.fillStyle = '#e8d49a'; U.blob(g, -2, -2, 44, b.seed, 0.18, 22); g.fill();
+      g.fillStyle = '#5c9e40'; U.blob(g, -6, -4, 28, b.seed + 1, 0.25, 16); g.fill(); g.fillStyle = '#74b84e'; U.blob(g, -9, -7, 20, b.seed + 2, 0.3, 14); g.fill();
+      g.strokeStyle = '#4a8a34'; g.lineWidth = 1.3; for (let k = 0; k < 10; k++) { const a = k * 0.63, x = Math.cos(a) * 30, y = Math.sin(a) * 26; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5 - 2); g.stroke(); }
+      g.restore(); g.save(); g.translate(b.x, b.y); g.globalAlpha = art;
+      g.save(); g.rotate(Math.sin(t * 0.9) * 0.06); g.scale(0.85, 0.85); g.drawImage(palm, -55, -55); g.restore();
+      const gx = Math.cos(b.a + 2.2) * 30, gy = Math.sin(b.a + 2.2) * 30; g.save(); g.translate(gx, gy); g.rotate(b.a); g.fillStyle = 'rgba(0,0,0,.2)'; U.ellipse(g, 2, 2, 7, 4); g.fill(); g.fillStyle = '#fff'; U.ellipse(g, 0, 0, 7, 4); g.fill(); g.fillStyle = '#9aa0aa'; U.ellipse(g, -2, 0, 5, 3); g.fill(); g.fillStyle = '#fff'; U.circle(g, 6, 0, 2.6); g.fill(); g.fillStyle = '#ffb02e'; g.beginPath(); g.moveTo(8, -0.8); g.lineTo(11, 0); g.lineTo(8, 0.8); g.fill(); g.restore();
+    }
+    g.restore();
+  }
   function drawCloud(g, c, shadow) {
     const r = U.rng(c.seed), puffs = [];
     for (let i = 0; i < 10; i++) { const a = r() * TAU, d = r() * 60 * c.s; puffs.push([c.x + Math.cos(a) * d * 1.7, c.y + Math.sin(a) * d * 0.6, (24 + r() * 24) * c.s]); }
@@ -347,6 +458,7 @@ Modes.islands = function (E) {
     if (whale) { const w = whale; steer(w, w.tx, w.ty, 22, 0.35, 60, dt); w.cyc += dt; w.tail += dt * 1.6; const phase = (w.cyc % 16) / 16; w.surf = U.clamp(Math.sin(phase * Math.PI) * 2.2 - 0.6, 0, 1);
       if (w.surf > 0.9 && !w.blown) { w.blown = true; const bx = w.x + Math.cos(w.a) * 30, by = w.y + Math.sin(w.a) * 30; ripple(bx, by, 50, 0.6); for (let k = 0; k < 26; k++) spray.push({ x: bx, y: by, vx: U.rand(-40, 40), vy: U.rand(-130, -40), t: 0 }); if (quipCool < 0) { E.say(bx, by - 10, U.pick(['excuse me, whale coming through', 'big breath... no, bigger...', 'I am mostly feelings and krill']), 2.4); quipCool = 8; } }
       if (w.surf < 0.1) w.blown = false; if (w.x < -260 || w.x > E.w + 260) { whale = null; whaleT = U.rand(60, 110); } }
+    updBigTurtle(dt);
     separate(dt);
     rippleT -= dt; if (m.power > 0.4 && Math.hypot(m.vx, m.vy) > 40 && rippleT < 0) { ripple(m.x, m.y, 36, 0.4); rippleT = 0.25; }
     for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.r += r.v * dt; if (r.r > r.max) ripples.splice(i, 1); }
@@ -382,6 +494,7 @@ Modes.islands = function (E) {
     g.fillStyle = 'rgba(0,50,110,.35)'; for (const f of school) { g.save(); g.translate(f.x, f.y); g.rotate(f.a); U.ellipse(g, 0, 0, 5, 1.8); g.fill(); g.beginPath(); g.moveTo(-4, 0); g.lineTo(-8, -2.2 * Math.sin(f.ph)); g.lineTo(-8, 2.2); g.fill(); g.restore(); }
     for (const mt of mantas) { const fl = Math.sin(mt.ph) * 0.25; g.save(); g.translate(mt.x, mt.y); g.rotate(mt.a); g.fillStyle = 'rgba(0,40,90,.32)'; g.beginPath(); g.moveTo(22, 0); g.quadraticCurveTo(6, -30 - fl * 20, -12, -34 - fl * 24); g.quadraticCurveTo(-8, -10, -16, 0); g.quadraticCurveTo(-8, 10, -12, 34 + fl * 24); g.quadraticCurveTo(6, 30 + fl * 20, 22, 0); g.fill(); g.strokeStyle = 'rgba(0,40,90,.32)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-16, 0); g.lineTo(-44, Math.sin(mt.ph * 0.5) * 4); g.stroke(); g.restore(); }
     if (whale) drawWhale(g, whale);
+    if (bigT) drawBigTurtle(g, bigT, t);
     for (const tt of turtles) drawTurtle(g, tt);
     for (const s of sharks) drawShark(g, s);
     for (const s of [sub]) if (s && s.state !== 'surf') drawSub(g);
@@ -421,5 +534,5 @@ Modes.islands = function (E) {
   }
 
   function click(x, y) { ripple(x, y, 70, 0.7); ripple(x, y, 45, 0.7); for (const s of sharks) s.food = { x, y, t: 3 }; E.say(x, y, U.pick(['did someone say snacks?', 'free food! (it is a rubber duck)', 'that splash was 9.5 at least']), 2.2); }
-  return { dbg: () => ({ obst, boats, sharks, turtles, dolphins, whale, sub, feats }), update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ obst, boats, sharks, turtles, dolphins, whale, sub, feats, bigT, summon(k) { if (k === 'turtle') bigTT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

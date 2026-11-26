@@ -8,11 +8,12 @@
 // Life: shiny beetles, stick insects, a mantis, pill bugs that roll up, a glowing isopod, dart frogs that hop, croak,
 // soak in the dish and snap flies with their tongues, a snail crawling up the glass, springtails, rats in the tunnels,
 // spiders that spin webs and drop on threads, flies, spore bursts. Cursor = a magnifying glass, click = a food pellet.
+// Big events: moulting, feeding time, misting, spore season and a curious house cat watching through the back glass.
 Modes.terrarium = function (E) {
   const TAU = U.TAU;
   let bg = null, bgKey = '', surf = [], decors = [], lines = [], tunnels = [], openings = [], plants = [], dish = null, webs = [], drops = [], branches = [], junctions = [], glows = [];
   let cork = null, bugs = [], rats = [], spiders = [], flies = [], crickets = [], pellets = [], crumbs = [], shells = [], hand = null, mist = null, fog = null, fogG = null, quipCool = 5, tinyT = 4, bigT = 45, version = -1, flyT = 6;
-  let frogs = [], snail = null, springs = [], spores = [], sporeT = 0;
+  let frogs = [], snail = null, springs = [], spores = [], sporeT = 0, kittyWant = 0, kitty = null, prints = [], freeze = 0;
   const FROG = [{ body: '#2f6fe0', light: '#7ab8ff', spot: '#0b1a3a', leg: '#1f4fb0', belly: '#9ac8ff', band: false }, { body: '#f2c418', light: '#fff07a', spot: '#121212', leg: '#1a1a1a', belly: '#fff2a0', band: true }, { body: '#e0402a', light: '#ff8a6a', spot: '#5a0c08', leg: '#2a4ad0', belly: '#ff9a80', band: false }];
   const SHELL = [['#1fae75', '#7dffcf'], ['#2e5fa8', '#8ac8ff'], ['#8e44ad', '#e0a0ff'], ['#c9a43a', '#fff0a0'], ['#c0392b', '#ff9a8a']];
   const sy = (x) => { const i = U.clamp(x / 8, 0, surf.length - 1.001), a = Math.floor(i); return surf.length ? U.lerp(surf[a], surf[a + 1] != null ? surf[a + 1] : surf[a], i - a) : E.h - 60; };
@@ -25,20 +26,54 @@ Modes.terrarium = function (E) {
   const sAtX = (l, x) => { const P = l.pts; if (x < P[0][0] || x > P[P.length - 1][0]) return null; let i = 1; while (i < P.length - 1 && P[i][0] < x) i++; const u = (x - P[i - 1][0]) / ((P[i][0] - P[i - 1][0]) || 1); return l.cum[i - 1] + U.clamp(u, 0, 1) * (l.cum[i] - l.cum[i - 1]); };
 
   // ------------------------------------------------------------ backdrop (cached per size)
+  // The back of the tank is glass: behind it a cosy living room, out of focus (painted small, then scaled up so it is
+  // soft): a sunny window with curtains, a bookshelf, a floor lamp, a framed picture, a sofa and a big houseplant.
+  // Over it: a faint green tint of the glass, reflections, smudges, condensation along the top and the silicone seams.
   function makeBg() {
     bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(41);
+    const k = 1 / 10, room = document.createElement('canvas'); room.width = Math.ceil(W * k); room.height = Math.ceil(H * k);
+    { const g = room.getContext('2d'); g.scale(k, k);
+      const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#c9b79a'); wall.addColorStop(0.6, '#b8a280'); wall.addColorStop(1, '#8a7458'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.06)'; for (let x = 0; x < W; x += 120) g.fillRect(x, 0, 50, H); // wallpaper stripes
+      // window with daylight, frame and curtains
+      const wx = W * 0.62, wy = H * 0.08, ww = W * 0.26, wh = H * 0.55;
+      const sky = g.createLinearGradient(0, wy, 0, wy + wh); sky.addColorStop(0, '#9fd2f5'); sky.addColorStop(1, '#e6f3fb'); g.fillStyle = '#f2ece0'; g.fillRect(wx - 26, wy - 26, ww + 52, wh + 52); g.fillStyle = sky; g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = '#7fb56a'; U.blob(g, wx + ww * 0.3, wy + wh * 0.95, ww * 0.35, 5, 0.3, 14); g.fill(); U.blob(g, wx + ww * 0.8, wy + wh, ww * 0.3, 6, 0.3, 14); g.fill(); // trees outside
+      g.fillStyle = '#f2ece0'; g.fillRect(wx + ww / 2 - 8, wy, 16, wh); g.fillRect(wx, wy + wh / 2 - 8, ww, 16);
+      g.fillStyle = '#c0504a'; g.fillRect(wx - 110, wy - 50, 120, wh + 140); g.fillRect(wx + ww - 10, wy - 50, 120, wh + 140); // curtains
+      const sun = g.createRadialGradient(wx + ww / 2, wy + wh / 2, 10, wx + ww / 2, wy + wh / 2, W * 0.5); sun.addColorStop(0, 'rgba(255,250,220,.55)'); sun.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, H);
+      // bookshelf with coloured spines
+      const bx = W * 0.06, by = H * 0.12, bw = W * 0.22, bh = H * 0.75; g.fillStyle = '#6a4a30'; g.fillRect(bx, by, bw, bh); g.fillStyle = '#3e2a1a'; g.fillRect(bx + 14, by + 14, bw - 28, bh - 28);
+      for (let s2 = 0; s2 < 5; s2++) { const y0 = by + 14 + s2 * (bh - 28) / 5, sh = (bh - 28) / 5; g.fillStyle = '#6a4a30'; g.fillRect(bx, y0 + sh - 10, bw, 12); let x = bx + 18; while (x < bx + bw - 40) { const w = 14 + r() * 22, h = sh * (0.55 + r() * 0.35); g.fillStyle = ['#c0504a', '#3a6ea5', '#e0b040', '#4a8a5a', '#8a5aa0', '#e8e0d0', '#d07a3a'][(r() * 7) | 0]; g.fillRect(x, y0 + sh - 10 - h, w, h); x += w + 3; if (r() < 0.1) x += 30; } }
+      // floor lamp with a warm glow, framed picture, sofa, big houseplant
+      const lx = W * 0.42; g.strokeStyle = '#2a2420'; g.lineWidth = 14; g.beginPath(); g.moveTo(lx, H * 0.95); g.lineTo(lx, H * 0.3); g.stroke(); g.fillStyle = '#f0dca8'; g.beginPath(); g.moveTo(lx - 90, H * 0.32); g.lineTo(lx + 90, H * 0.32); g.lineTo(lx + 60, H * 0.18); g.lineTo(lx - 60, H * 0.18); g.closePath(); g.fill();
+      const lg = g.createRadialGradient(lx, H * 0.3, 10, lx, H * 0.3, W * 0.25); lg.addColorStop(0, 'rgba(255,220,150,.6)'); lg.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = lg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#4a3424'; g.fillRect(W * 0.32, H * 0.2, W * 0.08, H * 0.16); g.fillStyle = '#7aa0c0'; g.fillRect(W * 0.32 + 12, H * 0.2 + 12, W * 0.08 - 24, H * 0.16 - 24); g.fillStyle = '#e0c070'; U.circle(g, W * 0.35, H * 0.25, 20); g.fill();
+      g.fillStyle = '#4a6a8a'; g.beginPath(); g.roundRect(W * 0.3, H * 0.7, W * 0.3, H * 0.3, 60); g.fill(); g.fillStyle = '#5a7a9a'; g.beginPath(); g.roundRect(W * 0.32, H * 0.62, W * 0.26, H * 0.18, 50); g.fill(); g.fillStyle = '#e0a040'; U.circle(g, W * 0.38, H * 0.7, 40); g.fill();
+      g.fillStyle = '#8a5a3a'; g.fillRect(W * 0.9, H * 0.8, W * 0.07, H * 0.2); g.fillStyle = '#3f7a3a'; for (let i = 0; i < 9; i++) { U.ellipse(g, W * 0.935 + Math.cos(i) * W * 0.04, H * 0.62 + Math.sin(i * 1.7) * H * 0.12, W * 0.03, H * 0.08, i); g.fill(); }
+      g.fillStyle = '#7a6046'; g.fillRect(0, H * 0.92, W, H * 0.08); // floor
+    }
     bg = U.cache(W, H, (g) => {
-      const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#3a2a1c'); wall.addColorStop(0.55, '#4a3422'); wall.addColorStop(1, '#2e2014'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
-      // cork bark: long vertical ridges with light edges
-      for (let x = -10; x < W + 10; x += 9 + r() * 14) { const w = 6 + r() * 12, c = 50 + r() * 30; g.fillStyle = `rgb(${c + 30},${c + 8},${c - 14})`; g.beginPath(); g.moveTo(x, 0); let xx = x; for (let y = 0; y <= H; y += 40) { xx += (r() - 0.5) * 6; g.lineTo(xx, y); } for (let y = H; y >= 0; y -= 40) g.lineTo(xx + w + (r() - 0.5) * 4, y); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,220,170,.06)'; g.fillRect(x, 0, 2, H); }
-      for (let i = 0; i < W * H / 3000; i++) { const x = r() * W, y = r() * H; g.fillStyle = `rgba(20,12,6,${0.2 + r() * 0.3})`; U.ellipse(g, x, y, 1 + r() * 3, 3 + r() * 10); g.fill(); }
-      // lamp light from the lid + soft light shafts
-      const lamp = g.createRadialGradient(W * 0.5, -H * 0.05, 10, W * 0.5, -H * 0.05, Math.max(W, H) * 0.85); lamp.addColorStop(0, 'rgba(255,236,180,.34)'); lamp.addColorStop(0.5, 'rgba(255,220,150,.1)'); lamp.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = lamp; g.fillRect(0, 0, W, H);
-      g.fillStyle = 'rgba(255,240,190,.05)'; for (const x0 of [W * 0.3, W * 0.45, W * 0.62]) { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 70, 0); g.lineTo(x0 + 220, H); g.lineTo(x0 + 80, H); g.closePath(); g.fill(); }
-      const vig = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.45, Math.max(W, H) * 0.75); vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(10,6,2,.45)'); g.fillStyle = vig; g.fillRect(0, 0, W, H);
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(room, 0, 0, W, H); // soft, out-of-focus room
+      // the glass: a faint green tint, the room seen through it a bit muted
+      g.fillStyle = 'rgba(70,110,90,.32)'; g.fillRect(0, 0, W, H);
+      const vig = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.35, W / 2, H * 0.45, Math.max(W, H) * 0.8); vig.addColorStop(0, 'rgba(0,0,0,0)'); vig.addColorStop(1, 'rgba(10,20,14,.4)'); g.fillStyle = vig; g.fillRect(0, 0, W, H);
+      // reflections: two broad soft diagonal sheens and a few thin bright streaks
+      for (const [x0, w, a] of [[W * 0.12, W * 0.08, 0.07], [W * 0.55, W * 0.12, 0.06], [W * 0.78, W * 0.03, 0.1]]) { g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w, 0); g.lineTo(x0 + w - H * 0.35, H); g.lineTo(x0 - H * 0.35, H); g.closePath(); g.fill(); }
+      g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; for (const x0 of [W * 0.2, W * 0.21, W * 0.63]) { g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 - H * 0.35, H); g.stroke(); }
+      // smudges and a fingerprint or two
+      for (let i = 0; i < 7; i++) { const x = r() * W, y = H * (0.2 + r() * 0.5), R = 30 + r() * 60; const sm = g.createRadialGradient(x, y, 2, x, y, R); sm.addColorStop(0, 'rgba(255,255,255,.07)'); sm.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = sm; U.ellipse(g, x, y, R, R * 0.7, r() * 3); g.fill(); }
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1; for (let i = 0; i < 2; i++) { const x = W * (0.3 + i * 0.35), y = H * 0.4; for (let q = 1; q < 7; q++) { g.beginPath(); g.ellipse(x, y, q * 2.2, q * 3, 0.3, 0, TAU); g.stroke(); } }
+      // condensation: a band of fine droplets along the top, a few running down
+      for (let i = 0; i < W * 0.6; i++) { const x = r() * W, y = Math.pow(r(), 2.2) * H * 0.28, R = 0.8 + r() * (y < H * 0.08 ? 3.2 : 2); g.fillStyle = 'rgba(220,240,235,.35)'; U.circle(g, x, y, R); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; U.circle(g, x - R * 0.35, y - R * 0.35, R * 0.35); g.fill(); }
+      g.strokeStyle = 'rgba(220,240,235,.25)'; for (let i = 0; i < 14; i++) { const x = r() * W, L = H * (0.05 + r() * 0.2); g.lineWidth = 1.5 + r() * 1.5; g.beginPath(); g.moveTo(x, H * 0.04); g.quadraticCurveTo(x + (r() - 0.5) * 8, L * 0.5, x + (r() - 0.5) * 6, L); g.stroke(); g.fillStyle = 'rgba(240,250,248,.5)'; U.circle(g, x, L, 2.5); g.fill(); }
+      // lamp in the lid (the tank's own light) and the silicone seams at the back corners + top frame
+      const lamp = g.createRadialGradient(W * 0.5, -H * 0.05, 10, W * 0.5, -H * 0.05, Math.max(W, H) * 0.7); lamp.addColorStop(0, 'rgba(255,240,200,.22)'); lamp.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = lamp; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(20,30,26,.55)'; g.fillRect(0, 0, W, 10); g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, 10, W, 2);
+      for (const x of [6, W - 14]) { g.fillStyle = 'rgba(30,40,36,.4)'; g.fillRect(x, 0, 8, H); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 1, 0, 2, H); }
     });
+    room.width = room.height = 0;
   }
-
   // ------------------------------------------------------------ layout: decor per group, substrate, tunnels, plants
   const box = (ic) => [ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 66];
   function groupsOf(live) {
@@ -420,6 +455,7 @@ Modes.terrarium = function (E) {
     if (k === 'croak' && frogs.length) { const f = U.pick(frogs.filter((q) => !q.hop && !q.tg)); if (!f) return; f.croak = 1.3; f.t = Math.max(f.t, 1.8); const p = at(f.line, f.s); say(p.x, p.y - 32, ['I am tiny, toxic and frankly fabulous.', 'Ribbit is a cliché. I prefer a refined chirp.', 'Do not lick me. Read the label. There is a label.']); const o = frogs.find((q) => q !== f); if (o) o.answer = 2.4; }
     if (k === 'snail' && snail) say(snail.x, snail.y - 56, ['Top speed: one icon per hour. Please do not tailgate.', 'I have been on this pane since Tuesday. Worth it.', 'Yes, you can see my foot. No, you may not comment.']);
     if (k === 'spores' && glows.length) { sporeT = 11; say(E.w / 2, 80, ['The mushrooms are doing the sparkly thing again!', 'Spore season! Nobody sneeze.', 'Is it a rave? It is a rave. A tiny fungal rave.'], 3.2); }
+    if (k === 'cat' && !kitty && !startKitty()) kittyWant = 30; // not possible right now (icons still arriving / no room): keep trying for a while
     if (k === 'mist') { mist = { t: 0, dur: 9 }; if (!fog) { fog = document.createElement('canvas'); fog.width = Math.ceil(E.w / 8); fog.height = Math.ceil(E.h / 8); fogG = fog.getContext('2d'); fogG.clearRect(0, 0, fog.width, fog.height); fog.a = 0; } say(E.w / 2, 60, ['Is it raining? Indoors? Again?', 'Ah, the weekly spa treatment.', 'Somebody fogged up my view of the human.'], 3); }
   }
 
@@ -430,12 +466,14 @@ Modes.terrarium = function (E) {
     const t = E.time, m = E.mouse; quipCool -= dt;
     const lens = m.power > 0.3 ? { x: m.x, y: m.y } : null;
     tinyT -= dt; if (tinyT < 0) { tinyT = U.rand(5, 9); fire(U.pick(['crumb', 'roll', 'fly', 'groom', 'crumb', 'croak', 'snail', 'croak'])); }
-    bigT -= dt; if (bigT < 0 && !hand && !mist) { bigT = U.rand(50, 90); fire(U.pick(['moult', 'feed', 'mist', 'spores'])); }
+    updKitty(dt);
+    bigT -= dt; if (bigT < 0 && !hand && !mist && !kitty) { bigT = U.rand(50, 90); fire(U.pick(['moult', 'feed', 'mist', 'spores', 'cat', 'cat'])); }
     // bugs
     for (const b of bugs) {
       b.said -= dt; b.jc = (b.jc || 0) - dt; if (b.lastDir != null && b.lastDir !== b.dir && b.state === 'walk') b.wait = Math.max(b.wait || 0, 0.35); b.lastDir = b.dir; /* stop, turn round, then go */ b.hype = Math.max(0, (b.hype || 0) - dt); const p = at(b.line, b.s); b.x = p.x; b.y = p.y; b.a = p.a;
       const near = lens && Math.hypot(lens.x - p.x, lens.y - p.y) < 110;
       if (b.fall) { b.fall.vy += 600 * dt; b.fall.x += b.fall.vx * dt; const ny = b.fall.y + b.fall.vy * dt, hitL = landOn(b.fall.x, b.fall.y, ny); b.fall.y = ny; b.x = b.fall.x; b.y = b.fall.y; if (hitL) { b.line = hitL.l; b.s = hitL.s; b.fall = null; b.state = b.kind === 'pill' ? 'roll' : 'walk'; b.t = 1.6; b.wait = 0.8; } else if (ny > E.h + 30) { const ls = walkLines(); b.line = U.pick(ls); b.s = U.rand(4, Math.max(5, b.line.len - 4)); b.fall = null; b.state = 'walk'; } continue; }
+      if (freeze > 0 && b.state === 'walk' && !b.fall) continue; // the cat is watching: nobody move
       if (b.state === 'moult') { b.t += dt; if (b.t > 7) { shells.push({ x: p.x, y: p.y, a: p.a, dir: b.dir, c: b.c, t: 0 }); b.state = 'walk'; b.fresh = 1; } continue; }
       b.fresh = Math.max(0, (b.fresh || 0) - dt / 10);
       if (b.state === 'roll') { b.t += dt; b.s += b.dir * 46 * dt; if (b.s <= 0 || b.s >= b.line.len) { if (b.line.kind === 'decor') { const q = at(b.line, U.clamp(b.s, 0, b.line.len)), fx = q.x + b.dir * 6, drop = landOn(fx + b.dir * 30, q.y + 2, E.h + 40), ly = drop ? drop.y : E.h; if (!iconBoxHit(Math.min(fx, fx + b.dir * 50) - 12, q.y - 16, Math.max(fx, fx + b.dir * 50) + 12, ly, 4)) { b.fall = { x: fx, y: q.y + 1, vx: b.dir * 40, vy: 0 }; continue; } } b.s = U.clamp(b.s, 0, b.line.len); if (b.line.kind === 'branch') { b.state = 'walk'; b.wait = 1; continue; } b.dir *= -1; } if (b.t > 2.6) { b.state = 'walk'; b.wait = 1; } continue; }
@@ -602,6 +640,7 @@ Modes.terrarium = function (E) {
   function draw(g) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
+    if (kitty || prints.length) drawKitty(g, t); // the house cat is OUTSIDE, behind the back glass: drawn before the tank contents, which hide it
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
     for (let i = 0; i < glows.length; i++) { const [x, y] = glows[i]; U.glow(g, x, y, 11, 'rgba(140,255,200,A)', (0.2 + 0.09 * Math.sin(t * 1.2 + i * 1.7)) * (sporeT > 0 ? 2.2 : 1)); }
     for (const w of webs) drawWeb(g, w);
@@ -624,6 +663,100 @@ Modes.terrarium = function (E) {
     // magnifying glass
     if (m.power > 0.05) { const R = 58, k = E.canvas.width / E.w; g.save(); g.globalAlpha = m.power; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.clip(); const sw = R * 2 / 1.8; g.drawImage(E.canvas, (m.x - sw / 2) * k, (m.y - sw / 2) * k, sw * k, sw * k, m.x - R, m.y - R, R * 2, R * 2); g.fillStyle = 'rgba(200,230,255,.08)'; g.fillRect(m.x - R, m.y - R, R * 2, R * 2); g.restore(); g.save(); g.globalAlpha = m.power; g.strokeStyle = '#2a2a30'; g.lineWidth = 7; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.stroke(); g.strokeStyle = '#c9a43a'; g.lineWidth = 3; g.stroke(); g.strokeStyle = '#3a2418'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(m.x + R * 0.72, m.y + R * 0.72); g.lineTo(m.x + R * 1.45, m.y + R * 1.45); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, R - 10, -2.6, -1.8); g.stroke(); g.restore(); }
   }
+  // ------------------------------------------------------------ big event: the house cat finds the tank
+  // A curious house cat in the room OUTSIDE the tank. It pops up behind the back glass - in the spot where the most bare
+  // glass shows between the plants - watches the vegetation, taps the glass, fogs it with its breath, yawns and ducks
+  // away. It is solid (never see-through) and EVERYTHING of it (paw prints and fog too) is drawn BEHIND the plants,
+  // moss, wood and soil, so the vegetation hides whatever it covers. Bugs freeze meanwhile.
+  // glassProbe() -> (cx, cy, R) => how much of a face there the tank's contents would hide, 0..1 (alpha of the static layer)
+  function glassProbe() {
+    const src = terrain.canvas; if (!src) return null;
+    const k = 1 / 16, c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(E.w * k)); c.height = Math.max(1, Math.ceil(E.h * k));
+    const q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(src, 0, 0, c.width, c.height);
+    const d = q.getImageData(0, 0, c.width, c.height).data, W = c.width, H = c.height; c.width = c.height = 0;
+    return (cx, cy, R) => { let hit = 0, n = 0;
+      for (let j = -4; j <= 4; j++) for (let i = -5; i <= 5; i++) { const u = i / 5, v = j / 4; if (u * u + v * v > 1.05) continue;
+        const x = U.clamp(Math.round((cx + u * R) * k), 0, W - 1), y = U.clamp(Math.round((cy + v * R * 0.86) * k), 0, H - 1), w = Math.abs(v) < 0.45 && Math.abs(u) < 0.75 ? 2.5 : 1; // eyes + nose matter most
+        n += w; if (d[(y * W + x) * 4 + 3] > 150) hit += w; }
+      return hit / n; };
+  }
+  function startKitty() {
+    if (!E.icons.every((i) => i.dying || i.grow > 0.95)) return false;
+    const probe = glassProbe(); if (!probe) return false;
+    const W = E.w, H = E.h; let best = null;
+    for (const R of [270, 230, 195, 165, 135].map((v) => Math.min(v, H * 0.22, W * 0.2)))
+      for (let cx = R * 1.15; cx <= W - R * 1.15; cx += 32) for (let cy = R * 1.3; cy <= H * 0.68; cy += 32) {
+        const cover = probe(cx, cy, R), score = cover - R / 1100 + (cy / H) * 0.04;
+        if (!best || score < best.score) best = { cx, cy, R, cover, score };
+      }
+    if (!best || best.cover > 0.75) return false;
+    const fur = U.pick([['#e8a050', '#c8742a', '#fff3e0'], ['#8a8f9a', '#5f6470', '#eef0f4'], ['#f2ece2', '#d6c8b4', '#ffffff']]);
+    kitty = { cx: best.cx, cy: best.cy, R: best.R, cover: best.cover, side: best.cx > W / 2 ? 1 : -1, fur, t: 0, dur: 18, taps: [4, 5.2, 6.2], tap: 0, paw: null, breath: 0, yawn: 0, eyeX: 0, eyeY: 0 };
+    freeze = 18; say(best.cx, best.cy - best.R * 0.9, ['Nobody move. It can only see you if you move.', 'GIANT EYES. Giant, hungry eyes.', 'Stay calm. We are decorative. We are just decorations.'], 3);
+    return true;
+  }
+  function updKitty(dt) {
+    if (kittyWant > 0 && !kitty) { kittyWant -= dt; if (((kittyWant * 2) | 0) !== (((kittyWant + dt) * 2) | 0) && startKitty()) kittyWant = 0; }
+    freeze = Math.max(0, freeze - dt);
+    for (let i = prints.length - 1; i >= 0; i--) { prints[i].t += dt; if (prints[i].t > 9) prints.splice(i, 1); }
+    const k = kitty; if (!k) return; k.t += dt;
+    // watch the cursor, else let the eyes wander over the vegetation
+    let tx = k.cx + Math.sin(k.t * 0.7) * 400, ty = k.cy + 120 + Math.sin(k.t * 1.3) * 160; if (E.mouse.power > 0.3) { tx = E.mouse.x; ty = E.mouse.y; }
+    const a = Math.atan2(ty - k.cy, tx - k.cx); k.eyeX += (Math.cos(a) * k.R * 0.07 - k.eyeX) * Math.min(1, dt * 4); k.eyeY += (Math.sin(a) * k.R * 0.04 - k.eyeY) * Math.min(1, dt * 4);
+    while (k.taps.length && k.t > k.taps[0]) { k.taps.shift(); k.tap = 0.5; k.paw = { x: k.cx - k.side * k.R * U.rand(0.55, 0.85), y: k.cy + k.R * U.rand(0.55, 0.85) }; prints.push({ x: k.paw.x, y: k.paw.y, t: 0, a: U.rand(-0.3, 0.3), R: k.R }); if (!k.taps.length) say(k.paw.x, k.paw.y - 30, ['Tap. Tap. TAP. Why is the water box not opening?', 'I just want to say hello. With my mouth.', 'Is that a frog? Can I have the frog?'], 3); }
+    k.tap = Math.max(0, k.tap - dt);
+    k.breath = k.t > 8 && k.t < 12 ? Math.min(1, k.breath + dt * 0.8) : Math.max(0, k.breath - dt * 0.25);
+    k.yawn = k.t > 12.5 && k.t < 14.2 ? Math.sin((k.t - 12.5) / 1.7 * Math.PI) : 0;
+    if (k.t > k.dur) kitty = null;
+  }
+  // how far below its resting place the cat still is: it rises from behind the soil and ducks back down
+  const kittyDrop = (k) => (1 - U.smooth(U.clamp(Math.min(k.t / 2.4, (k.dur - k.t) / 2), 0, 1))) * (E.h - k.cy + k.R * 1.4);
+  const catPaw = (g, x, y, R, fur) => { g.fillStyle = fur; U.ellipse(g, x, y, R * 0.2, R * 0.21); g.fill(); g.fillStyle = '#f2a6b4'; U.ellipse(g, x, y + R * 0.045, R * 0.085, R * 0.068); g.fill(); for (let q = 0; q < 4; q++) { U.ellipse(g, x + (q - 1.5) * R * 0.075, y - R * (q === 1 || q === 2 ? 0.105 : 0.07), R * 0.032, R * 0.04); g.fill(); } };
+  function drawKitty(g, t) {
+    const k = kitty;
+    if (k) {
+      const R = k.R, [c1, c2, c3] = k.fur, drop = kittyDrop(k), cx = k.cx, cy = k.cy + drop + Math.sin(t * 0.8) * 3, foot = Math.max(E.h + 40, cy + R * 2);
+      // shoulders, chest and front legs, running down behind the plants
+      g.fillStyle = c2; g.beginPath(); g.moveTo(cx - R * 0.55, cy + R * 0.4); g.bezierCurveTo(cx - R * 1.05, cy + R * 0.9, cx - R * 1.2, cy + R * 1.8, cx - R * 1.15, foot); g.lineTo(cx + R * 1.15, foot); g.bezierCurveTo(cx + R * 1.2, cy + R * 1.8, cx + R * 1.05, cy + R * 0.9, cx + R * 0.55, cy + R * 0.4); g.closePath(); g.fill();
+      g.fillStyle = c1; U.ellipse(g, cx, cy + R * 1.5, R * 0.9, R * 1.05); g.fill();
+      g.fillStyle = c3; g.beginPath(); g.moveTo(cx - R * 0.42, cy + R * 0.6); for (let q = 0; q <= 6; q++) g.lineTo(cx - R * 0.42 + q * R * 0.14, cy + R * (1.35 + (q % 2) * 0.2 - Math.abs(q - 3) * 0.12)); g.lineTo(cx + R * 0.42, cy + R * 0.6); g.closePath(); g.fill();
+      g.strokeStyle = c2; g.lineWidth = R * 0.035; g.lineCap = 'round'; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { g.beginPath(); g.moveTo(cx + sd * R * 0.92, cy + R * (1.15 + q * 0.28)); g.quadraticCurveTo(cx + sd * R * 0.7, cy + R * (1.2 + q * 0.28), cx + sd * R * 0.6, cy + R * (1.34 + q * 0.28)); g.stroke(); }
+      drawKittyHead(g, t, cx, cy);
+      // a paw resting on the glass on each side; one of them reaches out to knock
+      for (const sd of [-1, 1]) { const tapping = k.tap > 0 && k.paw && sd === -k.side, u = tapping ? Math.sin(k.tap / 0.5 * Math.PI) : 0, hx = cx + sd * R * 0.68, hy = cy + R * 0.9, px = tapping ? U.lerp(hx, k.paw.x, u) : hx, py = tapping ? U.lerp(hy, k.paw.y + drop, u) : hy;
+        g.strokeStyle = c2; g.lineWidth = R * 0.29; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx + sd * R * 0.62, cy + R * 1.55); g.quadraticCurveTo(cx + sd * R * 0.9, cy + R * 1.22, px, py + R * 0.08); g.stroke();
+        g.strokeStyle = c1; g.lineWidth = R * 0.24; g.stroke();
+        catPaw(g, px, py, R * (1 + u * 0.18), c3); }
+    }
+    // marks on the back glass: paw smudges and breath fog (behind the plants as well)
+    for (const p of prints) { const a = 0.4 * Math.min(1, p.t * 4) * (1 - p.t / 9), s = p.R / 230; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(s, s); g.fillStyle = `rgba(240,246,250,${a})`; U.ellipse(g, 0, 8, 20, 16); g.fill(); for (let q = 0; q < 4; q++) { U.ellipse(g, (q - 1.5) * 14, -17 - (q === 1 || q === 2 ? 6 : 0), 7, 9); g.fill(); } g.restore(); }
+    if (k && k.breath > 0) { g.save(); g.globalAlpha = 0.4 * k.breath; U.glow(g, k.cx, k.cy + kittyDrop(k) + k.R * 0.42, k.R * (0.45 + k.breath * 0.2), 'rgba(235,242,250,A)', 1); g.restore(); }
+  }
+  function drawKittyHead(g, t, cx, cy) {
+    const k = kitty, R = k.R, [c1, c2, c3] = k.fur;
+    g.save(); g.translate(cx, cy); g.rotate(k.side * -0.07 + Math.sin(t * 0.55) * 0.09); // a curious head tilt
+    // ears
+    for (const sd of [-1, 1]) { g.fillStyle = c1; g.beginPath(); g.moveTo(sd * R * 0.25, -R * 0.75); g.lineTo(sd * R * 0.7, -R * 1.2 + Math.sin(t * 0.6 + sd) * 4); g.lineTo(sd * R * 0.88, -R * 0.42); g.closePath(); g.fill(); g.fillStyle = '#f2a6b4'; g.beginPath(); g.moveTo(sd * R * 0.38, -R * 0.72); g.lineTo(sd * R * 0.69, -R * 1.06); g.lineTo(sd * R * 0.78, -R * 0.5); g.closePath(); g.fill(); }
+    g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = Math.max(1, R * 0.008); for (const sd of [-1, 1]) for (let q = 0; q < 6; q++) { const bx = sd * R * (0.5 + q * 0.04), by = -R * (0.6 + q * 0.02); g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + sd * R * 0.04, by - R * 0.12, bx + sd * R * (0.08 + q * 0.01), by - R * (0.24 + q * 0.03)); g.stroke(); } // ear tufts
+    // a smooth round head with soft shading
+    g.fillStyle = c1; U.ellipse(g, 0, 0, R, R * 0.86); g.fill();
+    { const sh = g.createRadialGradient(-R * 0.25, -R * 0.4, R * 0.1, 0, 0, R * 1.05); sh.addColorStop(0, 'rgba(255,255,255,.16)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(0,0,0,.22)'); g.fillStyle = sh; U.ellipse(g, 0, 0, R, R * 0.86); g.fill(); }
+    { const r2 = U.rng(17); g.strokeStyle = 'rgba(0,0,0,.12)'; g.lineWidth = Math.max(1, R * 0.007); g.beginPath(); for (let q = 0; q < 70; q++) { const a = r2() * TAU, d = Math.sqrt(r2()) * 0.95, x = Math.cos(a) * R * d, y = Math.sin(a) * R * 0.82 * d; if (Math.abs(x) < R * 0.5 && y > -R * 0.2 && y < R * 0.7) continue; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * R * 0.05, y + Math.sin(a) * R * 0.05); } g.stroke(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.beginPath(); for (let q = 0; q < 40; q++) { const a = r2() * TAU, d = 0.5 + r2() * 0.45, x = Math.cos(a) * R * d, y = Math.sin(a) * R * 0.82 * d; g.moveTo(x, y); g.lineTo(x + Math.cos(a) * R * 0.04, y + Math.sin(a) * R * 0.04); } g.stroke(); } // fur
+    g.fillStyle = c2; for (let q = -2; q <= 2; q++) { g.beginPath(); g.moveTo(q * R * 0.12 - R * 0.03, -R * 0.84); g.lineTo(q * R * 0.1, -R * 0.5); g.lineTo(q * R * 0.12 + R * 0.03, -R * 0.84); g.fill(); } // forehead stripes
+    g.fillStyle = c3; U.ellipse(g, 0, R * 0.42, R * 0.5, R * 0.36); g.fill(); // muzzle
+    // eyes: big, glassy, pupils dilate and follow the bugs
+    const dil = 0.35 + 0.3 * (k.tap > 0 ? 1 : Math.max(0, Math.sin(t * 0.7))), blink = (t % 4.3) < 0.14;
+    for (const sd of [-1, 1]) { const ex = sd * R * 0.38, ey = -R * 0.1; if (blink) { g.strokeStyle = c2; g.lineWidth = R * 0.025; g.beginPath(); g.moveTo(ex - R * 0.17, ey); g.quadraticCurveTo(ex, ey + 8, ex + R * 0.17, ey); g.stroke(); continue; }
+      g.fillStyle = '#2a2a1e'; U.ellipse(g, ex, ey, R * 0.205, R * 0.175); g.fill(); { const ig = g.createRadialGradient(ex, ey + R * 0.05, R * 0.02, ex, ey, R * 0.19); ig.addColorStop(0, '#e8f88a'); ig.addColorStop(0.55, '#9ad34a'); ig.addColorStop(1, '#4e7a22'); g.fillStyle = ig; U.ellipse(g, ex, ey, R * 0.19, R * 0.16); g.fill(); }
+      g.fillStyle = '#111'; U.ellipse(g, ex + k.eyeX, ey + k.eyeY, R * 0.06 * (0.5 + dil), R * 0.14); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; U.circle(g, ex + k.eyeX * 0.4 - R * 0.06, ey - R * 0.06, R * 0.035); g.fill(); U.circle(g, ex + k.eyeX * 0.4 + R * 0.05, ey + R * 0.06, R * 0.015); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = R * 0.012; g.beginPath(); g.arc(ex, ey, R * 0.2, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
+    // nose, mouth (opens for the yawn), whiskers
+    g.fillStyle = '#e88a9a'; g.beginPath(); g.moveTo(-R * 0.08, R * 0.19); g.quadraticCurveTo(0, R * 0.16, R * 0.08, R * 0.19); g.quadraticCurveTo(R * 0.03, R * 0.26, 0, R * 0.29); g.quadraticCurveTo(-R * 0.03, R * 0.26, -R * 0.08, R * 0.19); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; U.ellipse(g, -R * 0.02, R * 0.2, R * 0.025, R * 0.012); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.22)'; for (const sd of [-1, 1]) for (let q = 0; q < 6; q++) { U.circle(g, sd * R * (0.12 + (q % 3) * 0.05), R * (0.34 + ((q / 3) | 0) * 0.05), R * 0.008); g.fill(); } // whisker pads
+    if (k.yawn > 0.05) { g.fillStyle = '#5a1a24'; U.ellipse(g, 0, R * 0.48, R * 0.16, R * 0.2 * k.yawn); g.fill(); g.fillStyle = '#e8708a'; U.ellipse(g, 0, R * 0.55 + R * 0.06 * k.yawn, R * 0.09, R * 0.08 * k.yawn); g.fill(); g.fillStyle = '#fff'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * R * 0.1, R * 0.36); g.lineTo(sd * R * 0.07, R * 0.36 + R * 0.08 * k.yawn); g.lineTo(sd * R * 0.04, R * 0.36); g.fill(); } }
+    else { g.strokeStyle = '#3a2a2a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, R * 0.29); g.lineTo(0, R * 0.36); g.quadraticCurveTo(-R * 0.08, R * 0.44, -R * 0.15, R * 0.37); g.moveTo(0, R * 0.36); g.quadraticCurveTo(R * 0.08, R * 0.44, R * 0.15, R * 0.37); g.stroke(); }
+    g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { g.beginPath(); g.moveTo(sd * R * 0.2, R * (0.3 + q * 0.05)); g.quadraticCurveTo(sd * R * 0.6, R * (0.22 + q * 0.08), sd * R * 0.95, R * (0.18 + q * 0.12) + Math.sin(t * 2 + q) * 3); g.stroke(); }
+    g.restore();
+  }
   function click(x, y) {
     pellets.push({ x, y, vy: 0, landed: false, line: null, s: 0 });
     const near = bugs.filter((b) => Math.hypot((b.x || 0) - x, (b.y || 0) - y) < 260);
@@ -631,5 +764,5 @@ Modes.terrarium = function (E) {
   }
   function init() { makeBg(); frogs = []; snail = null; springs = []; spores = []; sporeT = 0; bugs = []; rats = []; spiders = []; flies = []; crickets = []; pellets = []; crumbs = []; shells = []; hand = null; mist = null; if (fog) { fog.width = 0; fog = null; } version = -1; }
   init();
-  return { dbg: () => ({ decors, lines, branches, junctions, frogs, snail, springs, spores, glows, bugs, rats, spiders, webs, flies, crickets, pellets, plants, dish, tunnels, hand, mist, summon(k) { fire(k); } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
+  return { dbg: () => ({ kitty, prints, decors, lines, branches, junctions, frogs, snail, springs, spores, glows, bugs, rats, spiders, webs, flies, crickets, pellets, plants, dish, tunnels, hand, mist, summon(k) { fire(k); } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

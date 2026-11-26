@@ -1,7 +1,7 @@
 ; Inno Setup script for Sablja Alive Wallpaper. Build with:  npm run build  then  npm run installer
 #define AppName "Sablja Alive Wallpaper"
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "1.1.0"
 #endif
 #define AppExe "SabljaAliveWallpaper.exe"
 

@@ -4,6 +4,10 @@
 (function () {
   const canvas = document.getElementById('c');
   const g = canvas.getContext('2d', { alpha: false });
+  // count unmatched save()s: if a world throws mid-draw, its translate/rotate/clip would pile up frame after frame
+  // (the wallpaper spins and smears). frame() unwinds whatever is left over.
+  let depth = 0;
+  { const save = g.save.bind(g), restore = g.restore.bind(g); g.save = () => { depth++; save(); }; g.restore = () => { if (depth > 0) depth--; restore(); }; }
   const snap = document.createElement('canvas');
   const sg = snap.getContext('2d');
 
@@ -154,14 +158,21 @@
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     frame(dt);
   }
+  // the same error every frame would grow the log by megabytes: report each one once a minute
+  const reported = new Map();
+  function reportOnce(err) {
+    const key = String(err && err.message || err), now = performance.now();
+    if (!window.wp || now - (reported.get(key) ?? -1e9) < 60000) return;
+    reported.set(key, now); wp.reportError(String(err && err.stack || err));
+  }
   function frame(dt) {
     E.dt = dt; E.time += dt;
     updateMouse(dt); updateIcons(dt);
     if (E.w < 64 || E.h < 64) { resize(); if (E.w < 64 || E.h < 64) return; } // no real size yet (hidden / display change): wait
     if (E.mode) {
       g.save();
-      try { E.mode.update(dt); E.mode.draw(g); } catch (err) { console.error(err); if (window.wp) wp.reportError(String(err.stack || err)); }
-      g.restore();
+      try { E.mode.update(dt); E.mode.draw(g); } catch (err) { console.error(err); reportOnce(err); }
+      while (depth > 0) g.restore();
       drawBubbles(dt);
       if (E.barBottom > 0) { // mirror the band above the taskbar into the strip behind it, dimmed
         const sc = canvas.width / E.w, bh = E.barBottom;
@@ -199,9 +210,15 @@
       wp.onIcons(setIcons);
       wp.onInput(setInput);
       wp.onPaused((p) => { E.paused = p; if (!p) E.wake(); });
+      if (wp.onBigEvent) wp.onBigEvent(() => E.bigEvent());
     }
     E.wake();
   };
+  // Ctrl+Alt+Up: start the current world's big event right away (worlds expose it through dbg().summon)
+  const BIG = { ants: ['anteater'], autumn: ['storm'], cats: ['dog'], dwarf: ['troll'], graveyard: ['horseman'], islands: ['turtle'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'],
+    winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], aquarium: [undefined], oasis: ['worm'], village: ['dragon'], neon: ['hack'] };
+  const turn = {};
+  E.bigEvent = function () { const d = E.mode && E.mode.dbg && E.mode.dbg(), ks = BIG[E.modeId]; if (!d || !d.summon || !ks) return; const i = turn[E.modeId] || 0; turn[E.modeId] = i + 1; d.summon(ks[i % ks.length]); };
   E.setIcons = setIcons; E.setInput = setInput; E.applySettings = applySettings; E.setMode = setMode; E.updateIcons = updateIcons;
   // test hooks (tools/tester): advance one frame by hand, read/reset perf counters, wipe icons instantly
   E.frame = (dt) => { const t0 = performance.now(); frame(dt); return performance.now() - t0; };

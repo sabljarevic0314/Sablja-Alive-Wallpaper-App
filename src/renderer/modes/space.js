@@ -1,13 +1,15 @@
 'use strict';
 // SPACE - each GROUP of icons is one perfectly round, 3D-shaded planet (gas giant, ocean world, lava, ice, candy,
 // toxic) with a thin atmosphere rim, moons and satellites. Behind: a deep starfield with flaring stars, nebulae,
-// spiral galaxies, a pulsar sweeping its beams, an asteroid belt. Events: a quasar ignites, a shuttle launches
+// spiral galaxies, a distant sun, a pulsar sweeping its beams, an asteroid belt. Events: a quasar ignites, a shuttle launches
 // from a planet, a space station drifts by, an astronaut floats past, a comet with twin tails, a red convertible
 // in orbit, UFOs abducting cows. Cursor = black hole, click = supernova.
+// Big event: a cosmic jellyfish the size of a planet drifts through the far background - a pulsing, glowing bell with
+// nebula-coloured innards and long trailing tentacles - feeding on stardust as it goes.
 Modes.space = function (E) {
   const TAU = U.TAU;
   let bg = null, bgKey = '', stars = [], flares = [], rocks = [], belt = [], ufos = [], streaks = [], waves = [], planets = [], streakT = 6, quipCool = 5;
-  let quasar = null, shuttle = null, station = null, naut = null, comet = null, car = null, evT = 12, pulsar = null;
+  let jelly = null, jellyT = 70, quasar = null, shuttle = null, station = null, naut = null, comet = null, car = null, evT = 12, pulsar = null;
   const PLANETS = [
     { n: 'gas', base: '#e9a25a', bands: ['#f6d29a', '#c9733f', '#ffe7bf', '#b85d34', '#f0b978'], ring: '#e8cfa0', atm: '255,200,140' },
     { n: 'ocean', base: '#1f6fd1', atm: '120,190,255' },
@@ -143,8 +145,49 @@ Modes.space = function (E) {
     if (!best) best = [E.w * 0.75, E.h * 0.3];
     if (!hub) hub = { x: best[0], y: best[1], tx: best[0], ty: best[1] }; else { hub.tx = best[0]; hub.ty = best[1]; }
   }
+  // ------------------------------------------------------------ a distant sun
+  // It sits in whatever patch of sky is farthest from the planets, the icons and the station, behind everything.
+  let sun = null, sunSpr = null, sunKey = '';
+  function placeSun() {
+    if (!hub || sunKey === hubDone) return; sunKey = hubDone;
+    const W = E.w, H = E.h, icons = E.icons.filter((i) => i.grow > 0.3);
+    let best = null, r = 0;
+    for (const size of [1, 0.7, 0.5]) { // a smaller, even more distant sun if the sky is crowded
+    r = Math.min(W, H) * 0.045 * size; let bs = -1e9, room = -1e9;
+    for (let x = r * 2.5; x <= W - r * 2.5; x += 40) for (let y = r * 2.5; y <= H - r * 3.5; y += 40) {
+      let c = Math.hypot(x - hub.tx, y - hub.ty) - 260;
+      for (const p of planets) c = Math.min(c, Math.hypot(x - p.cx, y - p.cy) - p.R);
+      for (const ic of icons) c = Math.min(c, Math.hypot(x - ic.cx, y - ic.cy) - 60);
+      const score = Math.min(c, r * 6) - y * 0.12; // enough room first, then high in the sky
+      if (score > bs) { bs = score; best = { x, y }; room = c; }
+    }
+    if (room > r * 1.2) break;
+    }
+    if (!best) return;
+    if (!sun || Math.hypot(sun.x - best.x, sun.y - best.y) > 4) sun = { x: best.x, y: best.y, r, a: 0 };
+    if (!sunSpr || sunSpr.r !== r) {
+      sunSpr = { r, c: U.sprite(Math.ceil(r * 9), (g) => {
+        const halo = g.createRadialGradient(0, 0, r * 0.8, 0, 0, r * 4.4); halo.addColorStop(0, 'rgba(255,214,130,.75)'); halo.addColorStop(0.12, 'rgba(255,170,70,.38)'); halo.addColorStop(0.45, 'rgba(255,120,50,.1)'); halo.addColorStop(1, 'rgba(255,100,40,0)'); g.fillStyle = halo; U.circle(g, 0, 0, r * 4.4); g.fill();
+        const q = U.rng(77);
+        g.lineCap = 'round'; for (let i = 0; i < 5; i++) { const an = q() * TAU, w = 0.16 + q() * 0.2, h = 1.22 + q() * 0.28; g.strokeStyle = 'rgba(255,140,60,.75)'; g.lineWidth = r * 0.05; g.beginPath(); g.moveTo(Math.cos(an - w) * r * 0.96, Math.sin(an - w) * r * 0.96); g.bezierCurveTo(Math.cos(an - w) * r * h, Math.sin(an - w) * r * h, Math.cos(an + w) * r * h, Math.sin(an + w) * r * h, Math.cos(an + w) * r * 0.96, Math.sin(an + w) * r * 0.96); g.stroke(); } // prominences
+        const disc = g.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.1, 0, 0, r); disc.addColorStop(0, '#fffdf0'); disc.addColorStop(0.45, '#ffe69a'); disc.addColorStop(0.82, '#ffb347'); disc.addColorStop(1, '#f2762a'); g.fillStyle = disc; U.circle(g, 0, 0, r); g.fill();
+        g.save(); U.circle(g, 0, 0, r); g.clip(); for (let i = 0; i < 90; i++) { const an = q() * TAU, d = Math.sqrt(q()) * r; g.fillStyle = i % 3 ? 'rgba(255,255,225,.22)' : 'rgba(232,110,30,.2)'; U.blob(g, Math.cos(an) * d, Math.sin(an) * d, r * (0.05 + q() * 0.09), i + 3, 0.45, 9); g.fill(); } g.restore(); // boiling surface
+      }) };
+    }
+  }
+  function drawSun(g, t) {
+    if (!sun || !sunSpr) return; const { x, y, r } = sun, S = Math.ceil(r * 9);
+    g.save(); g.globalAlpha = U.smooth(sun.a); g.translate(x, y);
+    g.globalCompositeOperation = 'lighter'; // long faint streamers that turn very slowly and breathe
+    for (let i = 0; i < 12; i++) { const an = i / 12 * TAU + t * 0.015, L = r * (2.6 + (i % 3) * 0.8 + Math.sin(t * 0.5 + i * 2) * 0.35), w = r * (0.16 + (i % 2) * 0.1);
+      const gr = g.createLinearGradient(Math.cos(an) * r, Math.sin(an) * r, Math.cos(an) * L, Math.sin(an) * L); gr.addColorStop(0, 'rgba(255,190,100,.28)'); gr.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(Math.cos(an) * r - Math.sin(an) * w, Math.sin(an) * r + Math.cos(an) * w); g.lineTo(Math.cos(an) * L, Math.sin(an) * L); g.lineTo(Math.cos(an) * r + Math.sin(an) * w, Math.sin(an) * r - Math.cos(an) * w); g.fill(); }
+    g.globalCompositeOperation = 'source-over'; g.drawImage(sunSpr.c, -S / 2, -S / 2, S, S);
+    g.restore();
+  }
   function updHub(dt) {
     placeHub(dt); if (!hub) return;
+    placeSun(); if (sun) sun.a = Math.min(1, sun.a + dt * 0.7);
     const h = hub, dx = h.tx - h.x, dy = h.ty - h.y, d = Math.hypot(dx, dy); if (d > 1) { const s = Math.min(d, Math.max(60, d * 0.8) * dt); h.x += dx / d * s; h.y += dy / d * s; }
     ferryT -= dt;
     if (!ferry && ferryT < 0 && planets.length) { const p = U.pick(planets); ferry = { p, t: 0, leg: 'up', dur: 9 }; }
@@ -229,7 +272,7 @@ Modes.space = function (E) {
     streakT -= dt; if (streakT < 0) { streakT = U.rand(5, 12); streaks.push({ x: U.rand(0, W * 0.6), y: U.rand(0, H * 0.5), vx: U.rand(380, 520), vy: U.rand(120, 220), t: 0 }); }
     for (let i = streaks.length - 1; i >= 0; i--) { const c = streaks[i]; c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.t > 1.2) streaks.splice(i, 1); }
     for (let i = waves.length - 1; i >= 0; i--) { waves[i].r += dt * 700; waves[i].a -= dt * 0.9; if (waves[i].a <= 0) waves.splice(i, 1); }
-    updHub(dt);
+    updHub(dt); updJelly(dt);
     // events
     evT -= dt; if (evT < 0) { evT = U.rand(12, 25); startEvent(); }
     if (quasar) { quasar.t += dt; if (quasar.t > quasar.dur) quasar = null; }
@@ -240,11 +283,58 @@ Modes.space = function (E) {
     if (car) { car.x += car.vx * dt; car.rot += 0.15 * dt; if (!car.said && car.x > W * 0.4) { car.said = true; E.say(car.x, car.y - 30, U.pick(['do not panic. bring a towel.', 'still under warranty', 'next exit: Mars, then nothing for ages']), 3); } if (car.x > W + 100) car = null; }
   }
 
+  // ------------------------------------------------------------ big event: the cosmic jellyfish
+  // Drawn behind the planets (which hold the icons), so it can drift anywhere without covering an icon.
+  const JELLY_SECONDS = 28;
+  function updJelly(dt) {
+    jellyT -= dt;
+    if (!jelly && jellyT < 0) { jellyT = U.rand(160, 240); const W = E.w, H = E.h, R = Math.min(W, H) * 0.17, fromLeft = Math.random() < 0.5;
+      const x0 = fromLeft ? -R : W + R, y0 = H * U.rand(0.35, 0.65), x1 = fromLeft ? W + R * 5 : -R * 5, y1 = y0 + H * U.rand(-0.14, 0.14);
+      jelly = { x: x0, y: y0, a: Math.atan2(y1 - y0, x1 - x0), R, ph: 0, t: 0, hue: U.pick([[190, 300], [280, 330], [170, 220]]), tent: Array.from({ length: 11 }, (_, i) => ({ o: (i / 10 - 0.5) * 1.6, L: U.rand(2.4, 3.6), ph: Math.random() * 6 })), dust: [] };
+      if (quipCool < 0) { E.say(W / 2, H * 0.25, U.pick(['Is that a JELLYFISH? In SPACE? Nobody touch the tentacles.', 'Houston, we have a... wobble.', 'Biggest jellyfish ever recorded. Also the only one.']), 3); quipCool = 8; } }
+    const j = jelly; if (!j) return; j.t += dt; j.ph += dt * 1.1;
+    const push = 0.25 + Math.max(0, Math.sin(j.ph)) * 1.2, v = (E.w + j.R * 6) / (JELLY_SECONDS * 0.63); // 0.63 = average of the pulsing push
+    j.x += Math.cos(j.a) * v * push * dt; j.y += Math.sin(j.a) * v * push * dt;
+    if (Math.random() < dt * 14) { const a = Math.random() * TAU, d = j.R * U.rand(1.4, 2.6); j.dust.push({ x: j.x + Math.cos(a) * d, y: j.y + Math.sin(a) * d, t: 0 }); }
+    for (let i = j.dust.length - 1; i >= 0; i--) { const s = j.dust[i]; s.t += dt; s.x += (j.x - s.x) * dt * 0.8; s.y += (j.y - s.y) * dt * 0.8; if (s.t > 2.5) j.dust.splice(i, 1); }
+    if (j.x < -j.R * 5 || j.x > E.w + j.R * 5 || j.t > 60) jelly = null; // gone once the last tentacle has left
+  }
+  function drawJelly(g, j, t) {
+    const R = j.R, pulse = Math.sin(j.ph), sx = 1 + pulse * 0.08, sy = 1 - pulse * 0.1, [h1, h2] = j.hue;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const s of j.dust) { const a = Math.min(1, s.t) * (1 - s.t / 2.5); g.fillStyle = `rgba(255,255,255,${0.8 * a})`; g.fillRect(s.x, s.y, 2, 2); }
+    g.translate(j.x, j.y); g.rotate(j.a + Math.PI / 2); // local: bell points to -y (the direction of travel), tentacles trail to +y
+    // tentacles: long thin ribbons that ripple back from the rim
+    for (const tn of j.tent) { const bx = tn.o * R * 0.95, L = tn.L * R; g.strokeStyle = U.hsl(h1, 90, 70, 0.22); g.lineWidth = 2.2; g.beginPath(); g.moveTo(bx, R * 0.15);
+      for (let k = 1; k <= 20; k++) { const u = k / 20; g.lineTo(bx * (1 - u * 0.4) + Math.sin(t * 1.3 + tn.ph + u * 6) * 22 * u + Math.sin(j.ph - u * 3) * 10 * u, R * 0.15 + u * L); } g.stroke(); }
+    // frilly oral arms
+    // oral arms: four frilly translucent curtains that ripple down from the centre
+    for (let k = 0; k < 4; k++) { const bx = (k / 3 - 0.5) * R * 0.42, L = R * (1.5 + (k % 2) * 0.3), sw = (u) => Math.sin(t * 1.4 + k * 1.3 + u * 4) * R * 0.12 * u;
+      const ln = [], rn = []; for (let q = 0; q <= 16; q++) { const u = q / 16, w = R * 0.09 * (1 - u * 0.6), fr = Math.sin(u * 40 + t * 3 + k) * R * 0.025 * u; const x = bx + sw(u), y = R * 0.1 + u * L; ln.push([x - w - fr, y]); rn.push([x + w + fr, y]); }
+      g.fillStyle = U.hsl(h2, 90, 70, 0.16); g.beginPath(); ln.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); for (let i = rn.length - 1; i >= 0; i--) g.lineTo(rn[i][0], rn[i][1]); g.closePath(); g.fill();
+      g.strokeStyle = U.hsl(h2, 100, 80, 0.3); g.lineWidth = 1.2; g.beginPath(); ln.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.beginPath(); rn.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); }
+    // the bell
+    g.save(); g.scale(sx, sy);
+    const bell = () => { g.beginPath(); g.moveTo(-R, R * 0.12); g.bezierCurveTo(-R * 1.05, -R * 0.9, R * 1.05, -R * 0.9, R, R * 0.12); for (let k = 8; k >= 0; k--) { const x = -R + (k / 8) * 2 * R; g.quadraticCurveTo(x + R / 8, R * 0.3, x, R * 0.12); } g.closePath(); };
+    const gr = g.createRadialGradient(0, -R * 0.2, R * 0.1, 0, -R * 0.1, R * 1.1); gr.addColorStop(0, U.hsl(h2, 90, 70, 0.32)); gr.addColorStop(0.6, U.hsl(h1, 90, 55, 0.2)); gr.addColorStop(1, U.hsl(h1, 90, 60, 0.05)); g.fillStyle = gr; bell(); g.fill();
+    g.strokeStyle = U.hsl(h1, 100, 80, 0.5); g.lineWidth = 2.5; bell(); g.stroke();
+    // inner organs: four glowing petals + radial canals
+    // four glowing horseshoe gonads (like a moon jelly), seen through the bell
+    for (let k = 0; k < 4; k++) { const a = k / 4 * TAU + 0.785 + t * 0.05, cx = Math.cos(a) * R * 0.2, cy = -R * 0.32 + Math.sin(a) * R * 0.13; g.strokeStyle = U.hsl(h2, 100, 72, 0.5 + 0.15 * Math.sin(t * 2 + k)); g.lineWidth = R * 0.045; g.beginPath(); g.ellipse(cx, cy, R * 0.12, R * 0.07, a, 0.5, TAU - 0.5); g.stroke(); g.strokeStyle = U.hsl(h2, 100, 90, 0.35); g.lineWidth = R * 0.015; g.stroke(); }
+    g.fillStyle = U.hsl(h1, 100, 88, 0.12); U.ellipse(g, -R * 0.35, -R * 0.5, R * 0.3, R * 0.12, -0.4); g.fill(); // sheen on the bell
+    g.strokeStyle = U.hsl(h1, 100, 85, 0.2); g.lineWidth = 1.2; for (let k = 0; k < 12; k++) { const x = -R * 0.9 + k * R * 1.8 / 11; g.beginPath(); g.moveTo(0, -R * 0.32); g.quadraticCurveTo(x * 0.6, -R * 0.5, x, R * 0.1); g.stroke(); }
+    // rim lights that chase round
+    for (let k = 0; k < 16; k++) { const x = -R + (k / 15) * 2 * R, on = 0.5 + 0.5 * Math.sin(t * 4 - k * 0.6); U.glow(g, x, R * 0.15, 10, `rgba(200,240,255,A)`, 0.5 * on); }
+    g.restore();
+    U.glow(g, 0, -R * 0.25, R * 1.3, `rgba(140,120,255,A)`, 0.12 + 0.05 * pulse);
+    g.restore();
+  }
   function draw(g) {
     const t = E.time, m = E.mouse, W = E.w, H = E.h;
     g.drawImage(bg, 0, 0, W, H);
     const px = m.power > 0.1 ? (W / 2 - m.x) * 0.01 : 0;
     for (const s of stars) { g.globalAlpha = 0.45 + 0.55 * Math.sin(t * s.sp + s.ph); g.fillStyle = s.c; g.fillRect(s.x + px * s.par, s.y, s.s, s.s); } g.globalAlpha = 1;
+    drawSun(g, t);
     g.globalCompositeOperation = 'lighter';
     for (const f of flares) { const tw = 0.75 + 0.25 * Math.sin(t * 1.3 + f.ph), L = 26 * f.s * tw; U.glow(g, f.x, f.y, 14 * f.s, `rgba(${f.c},A)`, 0.8); g.strokeStyle = `rgba(${f.c},.55)`; g.lineWidth = 1; g.beginPath(); g.moveTo(f.x - L, f.y); g.lineTo(f.x + L, f.y); g.moveTo(f.x, f.y - L); g.lineTo(f.x, f.y + L); g.stroke(); g.fillStyle = '#fff'; U.circle(g, f.x, f.y, 1.4 * f.s); g.fill(); }
     // pulsar: two sweeping beams
@@ -262,6 +352,7 @@ Modes.space = function (E) {
       const gr = g.createLinearGradient(c.x, c.y, c.x - ux * 340, c.y - uy * 340); gr.addColorStop(0, 'rgba(120,190,255,.7)'); gr.addColorStop(1, 'rgba(120,190,255,0)'); g.strokeStyle = gr; g.lineWidth = 4; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x - ux * 340, c.y - uy * 340); g.stroke();
       U.glow(g, c.x, c.y, 22, 'rgba(200,240,255,A)', 1); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#fff'; U.circle(g, c.x, c.y, 3.5); g.fill(); }
     if (station) drawStation(g, station, t);
+    if (jelly) drawJelly(g, jelly, t);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
     for (const p of planets) {
       if (!p.moons || p.grow < 0.5) continue;
@@ -280,5 +371,5 @@ Modes.space = function (E) {
       g.fillStyle = '#000'; U.circle(g, 0, 0, R); g.fill(); g.strokeStyle = 'rgba(255,230,180,.9)'; g.lineWidth = 2; U.circle(g, 0, 0, R + 1); g.stroke(); g.restore(); }
   }
   function click(x, y) { waves.push({ x, y, r: 10, a: 1 }, { x, y, r: -30, a: 1 }); for (const r of rocks) { const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy) || 1; if (d < 500) { r.vx += (dx / d) * 220; r.vy += (dy / d) * 220; } } E.say(x, y, U.pick(['BOOM. (silently. it is space.)', 'big bang 2.0, now with fewer bugs', 'a star just retired, loudly']), 2); }
-  return { dbg: () => ({ hub, planets }), update, draw, click, resize() { init(); terrain.tick(); hubKey = ''; hubDone = ''; } };
+  return { dbg: () => ({ hub, planets, jelly, sun, summon(k) { if (k === 'jelly') jellyT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); hubKey = ''; hubDone = ''; } };
 };

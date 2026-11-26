@@ -27,7 +27,9 @@ Icons that sit close together (centres < ~135 px apart) are merged into ONE shap
 raft, one sofa, one picnic blanket, one village... A lone icon is a small round version. Props (palms, beach stuff, cabins, frogs,
 food) are placed only on free spots, never on top of an icon or its label. Drag icons around and the shapes re-form live.
 
-## Worlds (18)
+## Worlds (20)
+
+Every world has a rare big event (a sea turtle, a sand worm, a citywide hack...). Press `Ctrl+Alt+Up` to play the current one right away.
 
 | Mode | Icons are... | Cursor is... | Click |
 |------|--------------|--------------|-------|

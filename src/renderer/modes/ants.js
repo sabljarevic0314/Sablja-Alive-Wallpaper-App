@@ -1,11 +1,12 @@
 'use strict';
 // ANT PICNIC - every icon group sits on one ROUND gingham picnic blanket loaded with snacks. An army of ants marches
 // from the nest to the food and back, carrying crumbs. Cursor is a magnifying glass (the cruel kind),
-// click is a giant stomping shoe.
+// click is a giant stomping shoe. Big event: a giant anteater ambles in from the edge, parks beside a busy trail and
+// slurps up ants with its tongue (eaten and burnt ants are re-born from the nest a few seconds later).
 Modes.ants = function (E) {
   const TAU = U.TAU, GAP = 135;
   const rOf = (ic) => ic.r * 1.15 + 20;
-  let bugs = [], bg = null, bgKey = '', ants = [], spots = [], puffs = [], nest = { x: 0, y: 0 }, nest2 = { x: 0, y: 0 }, stomp = null, quipCool = 5, trailPh = 0, fightT = 0;
+  let bugs = [], bg = null, bgKey = '', ants = [], spots = [], puffs = [], nest = { x: 0, y: 0 }, nest2 = { x: 0, y: 0 }, stomp = null, quipCool = 5, trailPh = 0, fightT = 0, eater = null, eaterT = 50;
 
   const FOOD = {
     cake: U.sprite(60, (g) => { g.fillStyle = 'rgba(60,30,0,.25)'; U.circle(g, 4, 5, 20); g.fill(); g.fillStyle = '#f5d7a1'; U.circle(g, 0, 0, 19); g.fill(); g.fillStyle = '#ff8fb8'; U.circle(g, 0, 0, 16); g.fill(); g.fillStyle = '#fff'; for (let i = 0; i < 10; i++) { U.circle(g, Math.cos(i * 0.63) * 14, Math.sin(i * 0.63) * 14, 3); g.fill(); } g.fillStyle = '#e63946'; U.circle(g, 0, 0, 5); g.fill(); }),
@@ -166,6 +167,7 @@ Modes.ants = function (E) {
   function drawAnts(g) {
     const base = g.getTransform(), h = ANT_SZ / 2;
     for (const a of ants) {
+      if (a.gone > 0) continue;
       const fr = antFrames[a.red ? 1 : 0][a.carry ? 1 : 0][((((a.ph % TAU) + TAU) % TAU) / TAU * ANT_FR | 0) % ANT_FR], c = Math.cos(a.a), s = Math.sin(a.a);
       g.setTransform(base.a * c, base.b * c + base.d * s, -base.a * s, base.d * c - base.b * s, base.a * a.x + base.e, base.d * a.y + base.f);
       g.drawImage(fr, -h, -h, ANT_SZ, ANT_SZ);
@@ -212,11 +214,114 @@ Modes.ants = function (E) {
     }
   }
 
+  // ------------------------------------------------------------ big event: the anteater
+  // It walks in from an edge along a straight lane that is clear of every blanket, icon and ant hill, stops with its
+  // snout beside a busy trail, flicks its tongue for a while and then backs out the way it came.
+  const ES = 1.5, EAT_BODY = 46 * ES; // drawing scale; clearance radius around the body
+  function laneClear(x0, y0, x1, y1) {
+    const W = E.w, H = E.h, n = Math.max(1, Math.ceil(U.dist(x0, y0, x1, y1) / 20));
+    for (let i = 0; i <= n; i++) { const x = U.lerp(x0, x1, i / n), y = U.lerp(y0, y1, i / n);
+      if (U.onIcon(E.icons, x, y, EAT_BODY + 10)) return false;
+      if (blankets.some((b) => Math.hypot((x - b.cx) / (b.rx + EAT_BODY + 30), (y - b.cy) / (b.ry + EAT_BODY + 30)) < 1)) return false;
+      for (const N of [nest, nest2]) if (U.dist(x, y, N.x, N.y) < 80 + EAT_BODY) return false; }
+    return true;
+  }
+  function startEater() {
+    const W = E.w, H = E.h, live = ants.filter((a) => !(a.gone > 0) && a.x > 120 && a.y > 120 && a.x < W - 120 && a.y < H - 120);
+    for (let i = 0; i < 80 && live.length; i++) {
+      let a = null, best = -1; for (let q = 0; q < 10; q++) { const c = U.pick(live); let n = 0; for (const o of live) if (Math.abs(o.x - c.x) < 80 && Math.abs(o.y - c.y) < 80) n++; if (n > best) { best = n; a = c; } } // the busiest bit of trail
+      const side = U.rand(0, TAU), face = side + Math.PI, back = side;
+      const bx = a.x + Math.cos(side) * 100 * ES, by = a.y + Math.sin(side) * 100 * ES; // body centre: snout tip ~12px short of the ant
+      if (bx < 60 || by < 60 || bx > W - 60 || by > H - 60) continue;
+      // where the ray behind the animal leaves the screen (+190 so it starts fully off-screen)
+      let k = Infinity; const cx = Math.cos(back), cy = Math.sin(back);
+      for (const [p0, q, lim] of [[bx, cx, -280], [bx, cx, W + 280], [by, cy, -280], [by, cy, H + 280]]) { if (Math.abs(q) < 1e-6) continue; const kk = (lim - p0) / q; if (kk > 0) k = Math.min(k, kk); }
+      if (!isFinite(k)) continue;
+      const sx = bx + cx * k, sy = by + cy * k;
+      // the whole body (tail to snout) must stay clear along the lane
+      if (!laneClear(sx, sy, bx + Math.cos(face) * 40 * ES, by + Math.sin(face) * 40 * ES) || !laneClear(bx - Math.cos(face) * 125 * ES, by - Math.sin(face) * 125 * ES, bx, by)) continue;
+      eater = { x: sx, y: sy, sx: 0, sy: 0, x0: sx, y0: sy, x1: bx, y1: by, a: face, state: 'in', t: 0, ph: 0, tongue: 0, tgt: null, ate: 0, eatT: U.rand(10, 14) };
+      return true;
+    }
+    return false;
+  }
+  function updEater(dt) {
+    eaterT -= dt;
+    if (!eater && eaterT < 0 && !E.icons.every((i) => i.dying || i.grow > 0.95)) eaterT = 3;
+    if (!eater && eaterT < 0) { eaterT = startEater() ? U.rand(110, 170) : 10; if (eater && quipCool < 0) { E.say(U.clamp(eater.x1, 80, E.w - 80), U.clamp(eater.y1, 80, E.h - 80) - 60, U.pick(['ANTEATER! Everybody act like a crumb!', 'Is that a vacuum cleaner with legs?!', 'Code brown! Giant nose at the trail!']), 2.6); quipCool = 6; } }
+    const e = eater; if (!e) return; e.t += dt;
+    if (e.state !== 'out' && (Math.random() < dt * 4) && !laneClear(e.x, e.y, e.x + Math.cos(e.a) * 40 * ES, e.y + Math.sin(e.a) * 40 * ES)) { e.state = 'fade'; e.tgt = null; } // icons moved into its way: it shuffles off into the long grass
+    const fx = Math.cos(e.a), fy = Math.sin(e.a);
+    if (e.state === 'in' || e.state === 'out') {
+      const gx = e.state === 'in' ? e.x1 : e.x0, gy = e.state === 'in' ? e.y1 : e.y0, d = U.dist(e.x, e.y, gx, gy), sp = Math.min(70, d * 2 + 20);
+      if (d < 2) { if (e.state === 'in') { e.state = 'eat'; e.t = 0; } else { eater = null; return; } }
+      else { e.x += (gx - e.x) / d * sp * dt; e.y += (gy - e.y) / d * sp * dt; e.ph += dt * sp / 9; }
+    }
+    if (e.state === 'fade') { e.fade = (e.fade == null ? 1 : e.fade) - dt * 1.5; if (e.fade <= 0) { eater = null; return; } }
+    e.sx = e.x + fx * 88 * ES; e.sy = e.y + fy * 88 * ES; // snout tip
+    if (e.state === 'eat') {
+      // tongue: shoots at the nearest ant in reach in front of the snout, every hit = one ant slurped
+      if (!e.tgt || e.tgt.gone > 0) { let best = null, bd = 110; for (const a of ants) { if (a.gone > 0) continue; const d = U.dist(a.x, a.y, e.sx, e.sy); if (d < bd && ((a.x - e.sx) * fx + (a.y - e.sy) * fy) > -10) { bd = d; best = a; } } e.tgt = best; }
+      const goal = e.tgt ? U.dist(e.tgt.x, e.tgt.y, e.sx, e.sy) : 10 + Math.sin(e.t * 9) * 8;
+      e.tongue += (goal - e.tongue) * Math.min(1, dt * 14);
+      e.ta = e.tgt ? Math.atan2(e.tgt.y - e.sy, e.tgt.x - e.sx) : e.a;
+      if (e.tgt && Math.abs(e.tongue - goal) < 6) { e.tgt.gone = U.rand(5, 10); e.tgt = null; e.ate++; e.tongue *= 0.3; if (e.ate === 6 && quipCool < 0) { E.say(e.x, e.y - 40, U.pick(['Mmm. Crunchy, with a hint of picnic.', 'Six down. I could do this all day.', 'My compliments to the queen.']), 2.4); quipCool = 6; } }
+      if (e.t > e.eatT) { e.state = 'out'; e.tgt = null; e.a += Math.PI; } // turn around instead of backing out
+    } else e.tongue *= Math.max(0, 1 - dt * 8);
+  }
+  function drawEater(g, e, t) {
+    g.save(); g.globalAlpha = e.fade == null ? 1 : Math.max(0, e.fade); drawEater2(g, e, t); g.restore();
+  }
+  // giant anteater from above: coarse grey-brown coat, the black sash edged in cream from the chest over the
+  // shoulders, pale forelegs with black bands walking on curled knuckles, a long tapering snout and the huge
+  // flag-like tail of long coarse hair.
+  function drawEater2(g, e, t) {
+    const walk = e.state !== 'eat', ph = e.ph, mv = walk ? 1 : 0;
+    const COAT = '#76685a', COAT2 = '#5e5246', LIGHT = '#9a8c7a', HAIR = '#4a3f35', CREAM = '#e9e1cf', BLACK = '#1c1916';
+    g.save(); g.translate(e.x, e.y); g.rotate(e.a); g.scale(ES, ES); g.lineCap = 'round'; g.lineJoin = 'round';
+    const hair = (seed, n, x0, x1, w, col, len, lw) => { const r = U.rng(seed); g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); for (let i = 0; i < n; i++) { const x = U.lerp(x0, x1, r()), y = (r() - 0.5) * 2 * w; g.moveTo(x, y); g.quadraticCurveTo(x - len * 0.5, y * 1.05, x - len, y * 1.12 + (r() - 0.5) * 2); } g.stroke(); };
+    // shadow
+    g.fillStyle = 'rgba(20,40,10,.26)'; U.ellipse(g, 4, 9, 60, 22); g.fill(); U.ellipse(g, -74, 9, 34, 22); g.fill(); U.ellipse(g, 62, 8, 26, 6); g.fill();
+    // the tail: a long flag of coarse hair, swaying
+    g.save(); g.translate(-40, 0); g.rotate(Math.sin(t * 1.4) * 0.12 + Math.sin(ph * 0.5) * 0.05 * mv);
+    g.fillStyle = HAIR; g.beginPath(); g.moveTo(4, -11); g.bezierCurveTo(-26, -30, -60, -26, -78, -10); g.quadraticCurveTo(-86, 0, -78, 10); g.bezierCurveTo(-60, 26, -26, 30, 4, 11); g.closePath(); g.fill();
+    g.fillStyle = COAT2; g.beginPath(); g.moveTo(2, -7); g.bezierCurveTo(-24, -20, -54, -18, -70, -6); g.quadraticCurveTo(-74, 0, -70, 6); g.bezierCurveTo(-54, 18, -24, 20, 2, 7); g.closePath(); g.fill();
+    hair(31, 46, -76, 0, 22, 'rgba(25,20,16,.55)', 14, 1.1); hair(32, 26, -70, -4, 14, 'rgba(160,146,128,.45)', 12, 0.9);
+    g.restore();
+    // legs: hind feet flat, fore feet on curled knuckles with pale legs and a black band
+    const leg = (x, sd, phase, front) => { const s = Math.sin(ph + phase) * 7 * mv; g.save(); g.translate(x + s, sd * 15);
+      if (front) { g.fillStyle = CREAM; U.ellipse(g, 2, sd * 4, 9, 6); g.fill(); g.fillStyle = BLACK; U.ellipse(g, 6, sd * 5, 3, 5.5); g.fill(); g.fillStyle = CREAM; U.ellipse(g, 11, sd * 6, 4.5, 4); g.fill(); g.strokeStyle = '#3a3028'; g.lineWidth = 1.2; for (const o of [-1.5, 0, 1.5]) { g.beginPath(); g.arc(13.5, sd * 6 + o, 1.6, -1.2, 1.2); g.stroke(); } }
+      else { g.fillStyle = COAT2; U.ellipse(g, -1, sd * 4, 10, 7); g.fill(); g.fillStyle = '#3e352c'; U.ellipse(g, 5, sd * 6, 6, 4.5); g.fill(); g.strokeStyle = '#2a231c'; g.lineWidth = 1; for (const o of [-1.8, 0, 1.8]) { g.beginPath(); g.moveTo(9, sd * 6 + o); g.lineTo(11.5, sd * 6 + o); g.stroke(); } }
+      g.restore(); };
+    leg(22, -1, 0, true); leg(22, 1, Math.PI, true); leg(-24, -1, Math.PI, false); leg(-24, 1, 0, false);
+    // body
+    const body = () => { g.beginPath(); g.moveTo(32, -9); g.bezierCurveTo(20, -21, -18, -24, -40, -13); g.quadraticCurveTo(-48, 0, -40, 13); g.bezierCurveTo(-18, 24, 20, 21, 32, 9); g.closePath(); };
+    const bg = g.createLinearGradient(0, -22, 0, 22); bg.addColorStop(0, COAT2); bg.addColorStop(0.45, LIGHT); bg.addColorStop(0.55, COAT); bg.addColorStop(1, COAT2); g.fillStyle = bg; body(); g.fill();
+    g.save(); body(); g.clip();
+    hair(e.seed || 41, 60, -46, 30, 22, 'rgba(40,32,26,.38)', 9, 1); hair((e.seed || 41) + 1, 26, -40, 24, 10, 'rgba(190,176,156,.35)', 8, 0.9);
+    // the sash: black band edged with cream, running back and inward from each shoulder
+    for (const sd of [-1, 1]) { g.fillStyle = CREAM; g.beginPath(); g.moveTo(28, sd * 24); g.quadraticCurveTo(10, sd * 10, -16, sd * 2); g.lineTo(-24, sd * 2); g.quadraticCurveTo(2, sd * 12, 18, sd * 26); g.closePath(); g.fill();
+      g.fillStyle = BLACK; g.beginPath(); g.moveTo(25, sd * 24); g.quadraticCurveTo(8, sd * 11, -17, sd * 3.5); g.lineTo(-21, sd * 3.5); g.quadraticCurveTo(4, sd * 12.5, 21, sd * 25); g.closePath(); g.fill(); }
+    g.restore();
+    // head + the long snout (nods while walking, snuffles while it feeds)
+    const nod = walk ? Math.sin(ph * 2) * 0.03 : Math.sin(t * 6) * 0.04;
+    g.save(); g.translate(30, 0); g.rotate(nod);
+    g.fillStyle = COAT; g.beginPath(); g.moveTo(-6, -11); g.bezierCurveTo(10, -10, 30, -4, 58, -2.4); g.lineTo(58, 2.4); g.bezierCurveTo(30, 4, 10, 10, -6, 11); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(200,188,170,.5)'; g.beginPath(); g.moveTo(0, -4); g.bezierCurveTo(14, -4, 34, -1.5, 56, -0.8); g.lineTo(30, 0.8); g.closePath(); g.fill(); // light down the bridge
+    g.fillStyle = BLACK; U.ellipse(g, 58, 0, 2.2, 2.6); g.fill();
+    g.fillStyle = COAT2; for (const sd of [-1, 1]) { U.ellipse(g, 0, sd * 10, 4.5, 3, sd * 0.5); g.fill(); g.fillStyle = '#c8b8a2'; U.ellipse(g, 0.5, sd * 10, 2, 1.3, sd * 0.5); g.fill(); g.fillStyle = COAT2; }
+    g.fillStyle = '#0e0c0a'; for (const sd of [-1, 1]) { U.circle(g, 12, sd * 5.2, 1.4); g.fill(); } g.fillStyle = 'rgba(255,255,255,.6)'; for (const sd of [-1, 1]) { U.circle(g, 12.4, sd * 5.2 - 0.5, 0.45); g.fill(); }
+    g.restore();
+    g.restore();
+    // the tongue (world space: it aims at its ant)
+    if (e.tongue > 3) { const a = e.ta == null ? e.a : e.ta, L = e.tongue; g.strokeStyle = '#c84d68'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(e.sx, e.sy); g.quadraticCurveTo(e.sx + Math.cos(a) * L * 0.5 + Math.sin(t * 30) * 3, e.sy + Math.sin(a) * L * 0.5 + Math.cos(t * 30) * 3, e.sx + Math.cos(a) * L, e.sy + Math.sin(a) * L); g.stroke(); g.strokeStyle = '#ef8aa0'; g.lineWidth = 1; g.stroke(); g.fillStyle = '#ef8aa0'; U.circle(g, e.sx + Math.cos(a) * L, e.sy + Math.sin(a) * L, 1.9); g.fill(); }
+  }
   function update(dt) {
     if (bgKey !== E.w + 'x' + E.h) init();
     terrain.tick(); const m = E.mouse, W = E.w, H = E.h; quipCool -= dt; trailPh += dt * 60;
     const food = spots.filter((s) => !s.ic.dying);
     for (const a of ants) {
+      if (a.gone > 0) { a.gone -= dt; if (a.gone <= 0) Object.assign(a, mkAnt(a.red), { gone: 0 }); continue; } // re-born at the nest
       a.ph += dt * a.sp * 0.28; a.wob += dt * 5;
       let tx, ty;
       if (a.state === 'out') { if (!a.target || a.target.ic.dying || !spots.includes(a.target)) a.target = food.length ? U.pick(food) : null; if (a.target) { tx = a.target.x + U.rand(-6, 6) * 0; ty = a.target.y; if (U.dist(a.x, a.y, tx, ty) < 16) { a.state = 'home'; a.carry = true; a.target.bites++; if (Math.random() < 0.03 && quipCool < 0) { E.say(a.x, a.y, U.pick(['I can lift 50 times my weight. not this crumb though.', 'the queen will hear of this crumb', 'we have a mortgage on that anthill', 'picnics are just free food with extra steps']), 2.2); quipCool = 5; } } } else { tx = a.x + Math.cos(a.a) * 30; ty = a.y + Math.sin(a.a) * 30; } }
@@ -225,11 +330,12 @@ Modes.ants = function (E) {
       let sp = a.sp;
       if (m.power > 0.3) { const d = U.dist(a.x, a.y, m.x, m.y); if (d < 70) { a.a = U.turn(a.a, Math.atan2(a.y - m.y, a.x - m.x), 9 * dt); sp *= 1.8; } if (d < 26) { a.burn += dt; if (Math.random() < dt * 14) puffs.push({ x: a.x, y: a.y, t: 0 }); if (a.burn > 0.7) { puffs.push({ x: a.x, y: a.y, t: 0, big: true }); if (quipCool < 0) { E.say(a.x, a.y, U.pick(['tell the queen I died doing crumbs', 'focused sunlight is a war crime', 'this is why we cannot have nice picnics', 'I am sizzling. respectfully.']), 2); quipCool = 3; } Object.assign(a, mkAnt(a.red)); } } else a.burn = Math.max(0, a.burn - dt); } else a.burn = 0;
       if (stomp && stomp.t > 0.45 && stomp.t < 0.6) { const d = U.dist(a.x, a.y, stomp.x, stomp.y); if (d < 110) { a.a = Math.atan2(a.y - stomp.y, a.x - stomp.x); sp = 260; } }
+      if (eater && eater.state === 'eat') { const d = U.dist(a.x, a.y, eater.sx, eater.sy); if (d < 150 && d > 40) { a.a = U.turn(a.a, Math.atan2(a.y - eater.sy, a.x - eater.sx), 6 * dt); sp *= 1.6; } }
       a.x += Math.cos(a.a) * sp * dt; a.y += Math.sin(a.a) * sp * dt; a.x = U.clamp(a.x, 4, W - 4); a.y = U.clamp(a.y, 4, H - 4);
     }
     fightT -= dt;
-    if (fightT < 0) { fightT = 0.25; for (let k = 0; k < 12; k++) { const a = U.pick(ants), b = U.pick(ants); if (a.red === b.red || U.dist(a.x, a.y, b.x, b.y) > 14) continue; a.a = Math.atan2(a.y - b.y, a.x - b.x); b.a = a.a + Math.PI; puffs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0.4 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(a.x, a.y, U.pick(['this crumb is red territory now', 'for the queen! which one? ours.', 'get your own picnic, you black-legged fiends', 'border dispute over a bread crumb']), 2); quipCool = 6; } break; } }
-    updBugs(dt);
+    if (fightT < 0) { fightT = 0.25; for (let k = 0; k < 12; k++) { const a = U.pick(ants), b = U.pick(ants); if (a.gone > 0 || b.gone > 0 || a.red === b.red || U.dist(a.x, a.y, b.x, b.y) > 14) continue; a.a = Math.atan2(a.y - b.y, a.x - b.x); b.a = a.a + Math.PI; puffs.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, t: 0.4 }); if (quipCool < 0 && Math.random() < 0.3) { E.say(a.x, a.y, U.pick(['this crumb is red territory now', 'for the queen! which one? ours.', 'get your own picnic, you black-legged fiends', 'border dispute over a bread crumb']), 2); quipCool = 6; } break; } }
+    updBugs(dt); updEater(dt);
     if (stomp) { stomp.t += dt; if (stomp.t > 1.4) stomp = null; }
     for (let i = puffs.length - 1; i >= 0; i--) { puffs[i].t += dt; puffs[i].y -= 18 * dt; if (puffs[i].t > 0.9) puffs.splice(i, 1); }
     for (const s of spots) if (s.bites > 25) { s.bites = 0; }
@@ -241,6 +347,7 @@ Modes.ants = function (E) {
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
     for (const s of spots) { const k = U.clamp(s.ic.grow, 0, 1); if (k < 0.1) continue; const sp = FOOD[s.kind]; g.save(); g.translate(s.x, s.y); g.scale(k, k); g.rotate(Math.sin(t * 0.4 + s.x) * 0.05); g.drawImage(sp, -sp.width / 2, -sp.height / 2); g.restore(); }
     drawAnts(g);
+    if (eater) drawEater(g, eater, t);
     drawBugs(g, t);
     for (const p of puffs) { g.fillStyle = `rgba(90,90,90,${0.6 * (1 - p.t / 0.9)})`; U.circle(g, p.x, p.y, (p.big ? 7 : 3) + p.t * 8); g.fill(); }
     if (stomp) { const p = stomp.t; const drop = p < 0.45 ? 1 - U.smooth(p / 0.45) : 0, sc = 1 + drop * 1.6; g.save(); g.translate(stomp.x, stomp.y);
@@ -253,5 +360,5 @@ Modes.ants = function (E) {
       U.glow(g, 0, 0, 34, 'rgba(255,240,120,A)', 0.6); g.fillStyle = '#fff6c0'; U.circle(g, 0, 0, 4 + Math.sin(t * 20) * 1); g.fill(); g.restore(); }
   }
   function click(x, y) { stomp = { x, y, t: 0 }; E.say(x, y - 70, U.pick(['the sky is falling! it is a shoe.', 'giant foot! scatter!', 'someone call ant insurance']), 1.6); }
-  return { dbg: () => ({ ants, spots, nest, nest2 }), update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ ants, spots, nest, nest2, eater, blankets, summon(k) { if (k === 'anteater') eaterT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

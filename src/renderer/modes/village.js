@@ -548,5 +548,5 @@ Modes.village = function (E) {
     if (m.power > 0.05) { g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.fillStyle = 'rgba(30,40,20,.3)'; U.circle(g, 4, 6, 4); g.fill(); g.strokeStyle = '#5a3a22'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -36); g.stroke(); const w = Math.sin(t * 5) * 3; g.fillStyle = '#2c4a9a'; g.beginPath(); g.moveTo(0, -36); g.quadraticCurveTo(12, -38 + w, 26, -34 + w); g.lineTo(26, -16 + w); g.quadraticCurveTo(12, -20 + w, 0, -18); g.fill(); g.fillStyle = '#e8c547'; U.circle(g, 0, -37, 2.5); g.fill(); g.restore(); }
   }
   function click(x, y) { if (dragon) return; let best = null, bd = 1e9; for (const q of houses) { const d = U.dist(q.x, q.y, x, y); if (d < bd) { bd = d; best = q; } } startDragon(best && bd < 200 ? best.x : x, best && bd < 200 ? best.y : y); }
-  return { dbg: () => ({ houses, yards, fields, castles, dogs, cows, pigs, towns, glads }), update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ houses, yards, fields, castles, dogs, cows, pigs, towns, glads, summon(k) { if (k === 'dragon') dragT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

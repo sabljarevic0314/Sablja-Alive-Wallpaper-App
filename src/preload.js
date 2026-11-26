@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('wp', {
   onInput: on('input'),
   onSettings: on('settings'),
   onPaused: on('paused'),
+  onBigEvent: on('big-event'),
   setMode: (id) => ipcRenderer.send('set-mode', id),
   updateSettings: (p) => ipcRenderer.send('update-settings', p),
   reportError: (m) => ipcRenderer.send('renderer-error', m),

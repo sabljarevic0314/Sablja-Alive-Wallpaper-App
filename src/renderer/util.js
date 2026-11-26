@@ -138,12 +138,13 @@
         if (E.w < 2 || E.h < 2) return false;
         const icons = E.icons.filter((i) => i.grow > 0.02);
         const k = E.w + 'x' + E.h + '|' + icons.map((i) => Math.round(i.cx / 2) + ',' + Math.round(i.cy / 2) + ',' + Math.round(U.clamp(i.grow, 0, 1) * 10)).join(';');
-        if (k === key || (cv && E.time - last < 0.12)) return false;
+        if (k === key || (cv && E.time - last < 0.12)) { if (tmp && E.time - last > 3) { tmp.width = tmp.height = 0; tmp = tg = null; U.softRelease(); } return false; } // scratch layer only lives while the terrain is changing
         key = k; last = E.time; api.version++;
         const S = U.bgScale, sz = E.w + 'x' + E.h + '@' + S;
-        if (size !== sz) { size = sz; tmp = document.createElement('canvas'); tmp.width = Math.ceil(E.w * S); tmp.height = Math.ceil(E.h * S); tg = tmp.getContext('2d'); tg.scale(S, S); cv = document.createElement('canvas'); cv.width = tmp.width; cv.height = tmp.height; cv.getContext('2d').scale(S, S); }
+        if (size !== sz) { size = sz; if (tmp) { tmp.width = tmp.height = 0; } tmp = tg = null; if (cv) { cv.width = cv.height = 0; } cv = document.createElement('canvas'); cv.width = Math.ceil(E.w * S); cv.height = Math.ceil(E.h * S); cv.getContext('2d').scale(S, S); }
+        const scratch = () => { if (!tmp) { tmp = document.createElement('canvas'); tmp.width = cv.width; tmp.height = cv.height; tg = tmp.getContext('2d'); tg.scale(S, S); } return tg; };
         const g = cv.getContext('2d'); g.clearRect(0, 0, E.w, E.h);
-        const H = { S, layer(alpha, fn, blur = 0) { tg.clearRect(0, 0, E.w, E.h); tg.save(); fn(tg); tg.restore(); g.save(); g.globalAlpha = alpha; U.softBlit(g, tmp, 0, 0, tmp.width, tmp.height, 0, 0, E.w, E.h, blur); g.restore(); }, tmp: () => tg };
+        const H = { S, layer(alpha, fn, blur = 0) { scratch(); tg.clearRect(0, 0, E.w, E.h); tg.save(); fn(tg); tg.restore(); g.save(); g.globalAlpha = alpha; U.softBlit(g, tmp, 0, 0, tmp.width, tmp.height, 0, 0, E.w, E.h, blur); g.restore(); }, tmp: () => scratch() };
         build(g, icons, H);
         return true;
       }
@@ -153,6 +154,7 @@
   // soft (blurred) blit without ctx.filter: shrink the source region then stretch it back with smoothing.
   // ctx.filter on screen-sized canvases allocates huge temporaries; this stays tiny.
   let softC = null;
+  U.softRelease = () => { if (softC) { softC.width = softC.height = 0; softC = null; } };
   U.softBlit = function (g, src, sx, sy, sw, sh, dx, dy, dw, dh, blurPx) {
     if (!blurPx) { g.drawImage(src, sx, sy, sw, sh, dx, dy, dw, dh); return; }
     const f = U.clamp(blurPx / 3.5, 1.5, 8), w = Math.max(2, Math.ceil(dw / f)), h = Math.max(2, Math.ceil(dh / f));

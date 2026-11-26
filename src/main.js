@@ -277,6 +277,7 @@ app.whenReady().then(() => {
   setTimeout(pollInput, 500); setTimeout(pollIcons, 800); setTimeout(pollCovered, 1000);
   globalShortcut.register('Control+Alt+Right', () => stepMode(1));
   globalShortcut.register('Control+Alt+Left', () => stepMode(-1));
+  globalShortcut.register('Control+Alt+Up', () => sendAll('big-event')); // play the current world's big event now
   screen.on('display-added', rebuildWallpapers);
   screen.on('display-removed', rebuildWallpapers);
   screen.on('display-metrics-changed', () => setTimeout(rebuildWallpapers, 500));

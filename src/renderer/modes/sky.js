@@ -2,10 +2,12 @@
 // SKY ISLANDS - side view. Every icon sits INSIDE a fluffy, sun-shaded cumulus cloud; icons that sit together
 // share one big cloud. A few houses / windmills / bell towers perch on the cloud tops. Cloud sea below, airships,
 // a sky whale, a little plane, paper planes, birds and hot-air balloons. Cursor = wind, click = lightning.
+// Big event: a storm serpent - a colossal eel of thundercloud with lightning crackling along its spine - coils through
+// the far sky behind the clouds, darkening the day and throwing bolts down into the cloud sea.
 Modes.sky = function (E) {
   const TAU = U.TAU, GAP = 150, VR = 66;
   let bg = null, bgKey = '', sun = null, rainbow = null, strips = [], bank = [], ships = [], whale = null, balloons = [], flocks = [], bolt = null, flash = 0, wind = [], sparkles = [], falls = [], feats = [];
-  let bellT = 12, quipCool = 6, puffs = [], plane = null, papers = [], paperT = 6, folk = [], folkV = -1, perches = [];
+  let serp = null, serpT = 60, bellT = 12, quipCool = 6, puffs = [], plane = null, papers = [], paperT = 6, folk = [], folkV = -1, perches = [];
 
   // ------------------------------------------------------------ sprites
   function cloudSprite(w, h, seed, col = '#fff', shade = '#bcd8f4') {
@@ -154,6 +156,7 @@ Modes.sky = function (E) {
     for (let i = wind.length - 1; i >= 0; i--) { wind[i].t += dt; if (wind[i].t > 0.8) wind.splice(i, 1); }
     if (Math.random() < dt * 5) sparkles.push({ x: Math.random() * W, y: Math.random() * H * 0.8, t: 0 }); for (let i = sparkles.length - 1; i >= 0; i--) { sparkles[i].t += dt; if (sparkles[i].t > 1) sparkles.splice(i, 1); }
     if (bolt) { bolt.t += dt; if (bolt.t > 0.45) bolt = null; }
+    updSerpent(dt);
     // winged folk hop from cloud to cloud: take off, arc over, glide in, rest, chat, repeat
     if (terrain.version !== folkV) { folkV = terrain.version; makePerches(); for (const f of folk) if (f.state === 'stand' && !perches.some((q) => U.dist(q.x, q.y, f.x, f.y) < 8)) { f.state = 'fly'; f.from = [f.x, f.y]; const q = folkTarget(f); f.to = [q.x, q.y]; f.air = !!q.air; f.u = 0; f.dur = Math.max(1.2, U.dist(f.x, f.y, q.x, q.y) / 110); } }
     if (!folk.length) folk = Array.from({ length: Math.max(3, Math.min(6, Math.round(W / 380))) }, (_, i) => mkFolk(i));
@@ -173,6 +176,76 @@ Modes.sky = function (E) {
       if (p.t > 22 || p.x < -100 || p.x > W + 100 || p.y > H + 50) papers.splice(i, 1); }
   }
 
+  // ------------------------------------------------------------ big event: the storm serpent
+  // It swims along a wavy path in the FAR sky (drawn behind the icon clouds, houses and ships), so it never covers an
+  // icon. The body is a chain of storm-cloud puffs that taper to the tail; sparks crawl along the spine.
+  const SEG = 64, GAP_S = 15;
+  function serpPath(s, tt) { const sp = serp; return [sp.x0 + sp.dir * s, sp.yb + Math.sin(s * 0.007 + sp.ph + tt * 0.35) * sp.A + Math.sin(s * 0.0021 + sp.ph * 2) * sp.A * 0.6]; }
+  function updSerpent(dt) {
+    serpT -= dt;
+    if (!serp && serpT < 0) { serpT = U.rand(150, 230); const dir = Math.random() < 0.5 ? 1 : -1;
+      const A = E.h * U.rand(0.06, 0.09); let yb = E.h * 0.3, best = 1e9; for (let y = E.h * 0.12; y < E.h * 0.55; y += 16) { let c = 0; for (const ic of E.icons) if (ic.grow > 0.1 && Math.abs(ic.cy - y) < A * 1.6 + 90) c++; c += Math.abs(y - E.h * 0.3) / E.h; if (c < best) { best = c; yb = y; } } // the most open band of sky
+      serp = { dir, x0: dir > 0 ? -60 : E.w + 60, yb, A, ph: Math.random() * 6, s: 0, v: 120, dark: 0, strikes: [], strikeT: 3, t: 0 };
+      if (quipCool < 0) { E.say(E.w / 2, E.h * 0.2, U.pick(['Storm serpent! Tie down the windmills!', 'Is the sky... growling? The sky is growling.', 'Everybody inside the clouds. Yes, that is how clouds work now.']), 3); quipCool = 8; } }
+    const s = serp; if (!s) return; s.t += dt; s.s += s.v * dt;
+    const tail = s.s - SEG * GAP_S, done = tail > E.w + 200;
+    s.dark = done ? Math.max(0, s.dark - dt * 0.6) : Math.min(1, s.dark + dt * 0.4);
+    if (done && s.dark <= 0) { serp = null; return; }
+    s.strikeT -= dt;
+    if (s.strikeT < 0 && !done) { s.strikeT = U.rand(2.5, 4.5); const i = 6 + ((Math.random() * 30) | 0), [bx, by] = serpPath(s.s - i * GAP_S, E.time); if (bx > 0 && bx < E.w) { const pts = [[bx, by]]; let x = bx, y = by; const end = E.h - 110; while (y < end) { y += U.rand(24, 50); x += U.rand(-24, 24); pts.push([x, Math.min(y, end)]); } s.strikes.push({ pts, t: 0 }); flash = Math.max(flash, 0.35); } }
+    for (let i = s.strikes.length - 1; i >= 0; i--) { s.strikes[i].t += dt; if (s.strikes[i].t > 0.5) s.strikes.splice(i, 1); }
+  }
+  function drawSerpent(g, t) {
+    const s = serp, W = E.w, H = E.h;
+    // the day dims under the storm (only the far sky: the icon clouds are drawn on top, bright as ever)
+    g.fillStyle = `rgba(34,38,64,${0.62 * s.dark})`; g.fillRect(0, 0, W, H);
+    const pts = []; for (let i = 0; i < SEG; i++) { const ss = s.s - i * GAP_S; if (ss < -40) break; const [x, y] = serpPath(ss, t); pts.push([x, y]); }
+    if (pts.length < 3) return;
+    s.hx = pts[0][0]; s.hy = pts[0][1];
+    // strikes from the belly down into the cloud sea
+    for (const k of s.strikes) { const a = 1 - k.t / 0.5; g.save(); g.lineJoin = 'round'; for (const [w, col] of [[14, `rgba(160,200,255,${a * 0.25})`], [5, `rgba(200,225,255,${a * 0.6})`], [2, `rgba(255,255,255,${a})`]]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); k.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); } g.restore(); }
+    // spine -> normals -> a continuous tapered body outline (thick behind the head, thinning to a wisp of a tail)
+    const n = pts.length, R = (i) => { const u = i / (SEG - 1); return 6 + 36 * Math.pow(1 - u, 0.8) * Math.min(1, 0.55 + i * 0.12); };
+    const nrm = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
+    const edge = (k, scale = 1, off = 0) => pts.map((p, i) => [p[0] + nrm[i][0] * (R(i) * scale * k + off), p[1] + nrm[i][1] * (R(i) * scale * k + off)]);
+    const top = nrm[Math.min(4, n - 1)][1] < 0 ? 1 : -1; // which side of the body faces up (lit by the sky)
+    const shape = (a, b) => { g.beginPath(); a.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); for (let i = b.length - 1; i >= 0; i--) g.lineTo(b[i][0], b[i][1]); g.closePath(); };
+    const up = edge(top), dn = edge(-top);
+    g.save(); g.lineJoin = 'round';
+    g.fillStyle = '#2c3352'; shape(up, dn); g.fill(); // the storm-dark body
+    g.fillStyle = '#454f72'; shape(edge(top, 0.95), edge(top, -0.1)); g.fill(); // upper half lighter
+    g.fillStyle = '#1f2540'; shape(edge(-top, 0.95), edge(-top, 0.45)); g.fill(); // belly in shadow
+    // billowing cloud texture along the back, lit on top
+    for (let i = 2; i < n - 2; i += 2) { const [x, y] = pts[i], r = R(i), nx = nrm[i][0] * top, ny = nrm[i][1] * top, cx = x + nx * r * 0.55, cy = y + ny * r * 0.55, pr = r * (0.42 + 0.1 * Math.sin(i * 1.7));
+      g.fillStyle = '#56618a'; U.circle(g, cx, cy, pr); g.fill(); g.fillStyle = 'rgba(190,205,240,.45)'; g.beginPath(); g.arc(cx, cy, pr, Math.atan2(ny, nx) - 1.1, Math.atan2(ny, nx) + 1.1); g.arc(cx - nx * pr * 0.25, cy - ny * pr * 0.25, pr * 0.85, Math.atan2(ny, nx) + 1.0, Math.atan2(ny, nx) - 1.0, true); g.fill(); }
+    // wispy crest fins swept back
+    for (let i = 4; i < n - 8; i += 4) { const [x, y] = pts[i], [bx, by] = pts[i + 2], r = R(i), nx = nrm[i][0] * top, ny = nrm[i][1] * top, fl = Math.sin(t * 3 + i) * 0.15;
+      g.fillStyle = '#3a4466'; g.beginPath(); g.moveTo(x + nx * r * 0.8, y + ny * r * 0.8); g.quadraticCurveTo(x + nx * r * (1.6 + fl), y + ny * r * (1.6 + fl), bx + nx * r * (1.9 + fl), by + ny * r * (1.9 + fl)); g.quadraticCurveTo(bx + nx * r * 1.1, by + ny * r * 1.1, bx + nx * r * 0.7, by + ny * r * 0.7); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(170,190,235,.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x + nx * r * 0.9, y + ny * r * 0.9); g.quadraticCurveTo(x + nx * r * (1.5 + fl), y + ny * r * (1.5 + fl), bx + nx * r * (1.85 + fl), by + ny * r * (1.85 + fl)); g.stroke(); }
+    // a moonlit rim along the back
+    g.strokeStyle = 'rgba(200,215,250,.5)'; g.lineWidth = 2; g.beginPath(); up.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    // lightning living inside the body: flickering veins that run along the spine and light it from within
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 3; k++) { const on = Math.sin(t * (7 + k * 3) + k * 2) > 0.2; if (!on) continue; const i0 = ((t * 6 + k * 19) | 0) % Math.max(2, n - 10), seg = pts.slice(i0, i0 + 9); if (seg.length < 3) continue;
+      U.glow(g, seg[4] ? seg[4][0] : seg[0][0], seg[4] ? seg[4][1] : seg[0][1], R(i0) * 2.2, 'rgba(120,170,255,A)', 0.45);
+      g.strokeStyle = 'rgba(210,235,255,.9)'; g.lineWidth = 1.6; g.beginPath(); seg.forEach(([x, y], q) => { const j = (Math.sin(t * 60 + q * 7 + k) * 0.5) * R(i0 + q) * 0.6, xx = x + nrm[i0 + q][0] * j, yy = y + nrm[i0 + q][1] * j; q ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+    // the head: long skull, a jaw that works, swept-back horns of cloud, a glowing eye and crackling whiskers
+    const [hx, hy] = pts[0], [nx2, ny2] = pts[2], a = Math.atan2(hy - ny2, hx - nx2), flip = Math.cos(a) >= 0 ? 1 : -1, HS = R(0) / 30;
+    g.translate(hx, hy); g.rotate(a); g.scale(HS * 1.5, HS * 1.5 * flip);
+    g.fillStyle = '#3a4466'; for (const [ox, oy, l] of [[-6, -20, 46], [-12, -12, 40]]) { g.beginPath(); g.moveTo(ox, oy); g.quadraticCurveTo(ox - l * 0.5, oy - 18, ox - l, oy - 14 + Math.sin(t * 2 + ox) * 3); g.quadraticCurveTo(ox - l * 0.5, oy - 6, ox + 6, oy + 4); g.fill(); }
+    const jaw = 0.1 + Math.max(0, Math.sin(t * 1.6)) * 0.32;
+    g.save(); g.rotate(jaw); g.fillStyle = '#232a45'; g.beginPath(); g.moveTo(-6, 6); g.quadraticCurveTo(26, 12, 54, 8); g.lineTo(52, 16); g.quadraticCurveTo(22, 24, -8, 20); g.closePath(); g.fill();
+    g.fillStyle = '#e8eefc'; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(14 + k * 8, 9); g.lineTo(17 + k * 8, 4); g.lineTo(20 + k * 8, 9); g.fill(); } g.restore();
+    g.fillStyle = '#3e4870'; g.beginPath(); g.moveTo(-18, -24); g.quadraticCurveTo(24, -30, 60, -6); g.lineTo(62, 4); g.quadraticCurveTo(30, 8, -6, 8); g.lineTo(-18, 22); g.closePath(); g.fill();
+    g.fillStyle = '#5a6690'; g.beginPath(); g.moveTo(-10, -22); g.quadraticCurveTo(26, -27, 56, -7); g.quadraticCurveTo(26, -12, -4, -8); g.closePath(); g.fill();
+    g.fillStyle = '#e8eefc'; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(20 + k * 9, 4); g.lineTo(23 + k * 9, 10); g.lineTo(26 + k * 9, 4); g.fill(); }
+    g.strokeStyle = 'rgba(200,215,250,.55)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-14, -24); g.quadraticCurveTo(24, -30, 60, -6); g.stroke();
+    g.fillStyle = '#1a1f36'; U.ellipse(g, 28, -12, 9, 5, -0.2); g.fill();
+    g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, 29, -12, 22, 'rgba(120,230,255,A)', 0.9); g.restore(); g.fillStyle = '#e8fdff'; U.ellipse(g, 29, -12, 5, 2.2, -0.2); g.fill();
+    g.strokeStyle = `rgba(170,220,255,${0.6 + Math.sin(t * 30) * 0.3})`; g.lineWidth = 1.4; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(56, 4); for (let q = 1; q <= 6; q++) g.lineTo(56 - q * 11 + Math.sin(t * 40 + q) * 3, 4 + sd * q * 6 + 10 + Math.cos(t * 37 + q) * 3); g.stroke(); }
+    g.restore();
+  }
   function drawShip(g, s) { if (s.wait > 0) return; const bob = Math.sin(s.ph * 1.2) * 5; g.save(); g.translate(s.x, s.y + bob); g.scale(s.dir * s.sc, s.sc); g.globalAlpha = 0.97; g.drawImage(ship, -130, -110); g.save(); g.translate(-90, 14); g.rotate(s.ph * 22); g.fillStyle = 'rgba(70,45,20,.75)'; g.fillRect(-1.5, -18, 3, 36); g.restore(); g.fillStyle = '#ffd60a'; g.beginPath(); g.moveTo(0, -64); g.lineTo(26 + Math.sin(s.ph * 6) * 4, -58); g.lineTo(0, -52); g.fill(); g.restore(); }
   // a tiny winged person (~18px): feathered wings flap in flight and fold when standing
   function drawFolk(g, f, t) {
@@ -201,6 +274,7 @@ Modes.sky = function (E) {
     if (whale.wait <= 0) { g.save(); g.translate(whale.x, whale.y + Math.sin(whale.ph * 0.7) * 4); g.rotate(Math.sin(whale.ph * 0.9) * 0.025); g.globalAlpha = 0.6; g.drawImage(whaleSpr, -190, -90); g.restore(); }
     for (const b of balloons) { g.save(); g.translate(b.x, b.y); g.rotate(Math.sin(b.ph * 0.8) * 0.05); g.scale(b.sc, b.sc); g.globalAlpha = 0.85; g.drawImage(balloon, -60, -60); g.restore(); }
     for (const s of ships) if (s.sc < 0.7) drawShip(g, s);
+    if (serp) drawSerpent(g, t);
     // island shadows on the cloud sea + terrain
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
     // features (windmills, bells, houses...) sway in the wind
@@ -237,5 +311,5 @@ Modes.sky = function (E) {
   }
 
   function click(x, y) { const pts = []; let px = x + U.rand(-60, 60), py = -10; pts.push([px, py]); while (py < y - 20) { py += U.rand(25, 55); px += (x - px) * 0.25 + U.rand(-26, 26); pts.push([px, py]); } pts.push([x, y]); bolt = { pts, x, y, t: 0 }; flash = 1; E.say(x, y, U.pick(['who ordered lightning?', 'sorry, that thunder was me', 'static cling: maximum']), 2.2); }
-  return { dbg: () => ({ feats, tops }), update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ feats, tops, serp, summon(k) { if (k === 'serpent') serpT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

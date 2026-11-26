@@ -4,16 +4,25 @@
 // lodge with a roof terrace) with lit windows, flower boxes, fairy lights, bunting and a rope ladder down to the floor. Neighbouring treehouses are joined by sagging rope bridges. Leaves
 // flutter down, squirrels race up the trunks, a kid crosses the bridges, geese fly south, a hot-air balloon drifts by,
 // a hedgehog snuffles through the leaves. Cursor = a gust of wind (leaves swirl), click = shake the nearest tree.
+// Big event: a storm night rolls in - the sky goes dark, rain lashes sideways, lightning flickers behind the trees,
+// the kids run indoors and every treehouse window glows warm until it blows over.
 Modes.autumn = function (E) {
   const TAU = U.TAU;
   const LEAFC = ['#e8572a', '#f08a24', '#f6c445', '#c9342c', '#a0522d', '#d96f2f'];
   const CANOPY = [['#d9531e', '#f08a24', '#b83a1c'], ['#e8a628', '#f6c445', '#c47a18'], ['#c0392b', '#e05a3a', '#8e2a20'], ['#d98a2a', '#b85a20', '#f2b440']];
-  let bg = null, bgKey = '', ground = null, houses = [], bridges = [], leaves = [], smoke = [], squirrels = [], geese = null, geeseT = 25, balloon = null, balloonT = 12, kid = null, kids = [], kidsV = -1, hog = null, acorns = [], quipCool = 6;
+  let bg = null, bgKey = '', ground = null, houses = [], bridges = [], leaves = [], smoke = [], squirrels = [], geese = null, geeseT = 25, balloon = null, balloonT = 12, kid = null, kids = [], kidsV = -1, hog = null, acorns = [], quipCool = 6, storm = null, stormT = 70, rain = [];
   const groundY = () => E.h - (E.safeBottom || 0) - 34;
   const leafSpr = LEAFC.map((c) => U.sprite(26, (g) => {
     g.fillStyle = c; g.beginPath(); const pts = [[0, -11], [3, -5], [9, -7], [6, -1], [11, 2], [5, 3], [6, 9], [0, 5], [-6, 9], [-5, 3], [-11, 2], [-6, -1], [-9, -7], [-3, -5]]; pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
     g.strokeStyle = 'rgba(80,30,10,.5)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, 11); g.lineTo(0, -8); g.moveTo(0, 2); g.lineTo(7, -4); g.moveTo(0, 2); g.lineTo(-7, -4); g.stroke();
   }));
+  // soft contact shadow used only on the ground under a trunk (cached sprite, no per-frame gradient)
+  const treeShadow = U.sprite(128, (g) => {
+    g.scale(1, 0.34);
+    const gr = g.createRadialGradient(0, 0, 4, 0, 0, 62);
+    gr.addColorStop(0, 'rgba(26,12,3,.55)'); gr.addColorStop(0.55, 'rgba(26,12,3,.28)'); gr.addColorStop(1, 'rgba(26,12,3,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 62, 0, TAU); g.fill();
+  });
 
   // ------------------------------------------------------------ backdrop
   function makeBg() {
@@ -62,9 +71,6 @@ Modes.autumn = function (E) {
       const by0 = Math.max(-40, Math.floor(Math.min(y0 - roofH * 1.4 - 70, top - CR * 1.75 - 30))), by1 = Math.ceil(gy + 14), S = U.bgScale, BW = bx1 - bx0, BH = by1 - by0;
       h.bb = [bx0, by0, BW, BH]; h.cv = document.createElement('canvas'); h.cv.width = Math.max(1, Math.ceil(BW * S)); h.cv.height = Math.max(1, Math.ceil(BH * S));
       const g = h.cv.getContext('2d'); g.scale(S, S); g.translate(-bx0, -by0);
-      { const sh = document.createElement('canvas'); sh.width = h.cv.width; sh.height = h.cv.height; const t = sh.getContext('2d'); t.scale(S, S); t.translate(-bx0, -by0);
-        t.fillStyle = '#3a1a0a'; t.translate(mid, gy); t.scale(1, k); t.translate(-mid, -gy); for (let i = 0; i < 14; i++) { const a = -Math.PI * (0.05 + 0.9 * (i / 13)), d = CR * (0.9 + (i % 3) * 0.15); U.circle(t, mid + Math.cos(a) * d * 1.25 + 10, top + 20 + Math.sin(a) * d * 0.7 + 14, CR * 0.55); t.fill(); }
-        g.save(); g.globalAlpha = 0.35; U.softBlit(g, sh, 0, 0, sh.width, sh.height, bx0, by0, BW, BH, 12); g.restore(); sh.width = 0; }
       g.save(); g.translate(mid, gy); g.scale(1, k); g.translate(-mid, -gy); // houses rise up with their tree
       // trunk from the floor up into the canopy
       const tb = mid + lean; h.tb = tb; const tg = g.createLinearGradient(tb - tw, 0, tb + tw, 0); tg.addColorStop(0, '#3a2414'); tg.addColorStop(0.4, '#6a4428'); tg.addColorStop(1, '#2a180c'); g.fillStyle = tg;
@@ -95,8 +101,14 @@ Modes.autumn = function (E) {
       if (logs) { for (let y = y0 + 2; y < y1; y += 13) { g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x0, y + 10, w, 3); g.fillStyle = 'rgba(255,220,170,.10)'; g.fillRect(x0, y + 2, w, 3); for (const ex of [x0, x1]) { g.fillStyle = '#c89a62'; U.circle(g, ex, y + 6.5, 6.5); g.fill(); g.strokeStyle = 'rgba(90,50,20,.6)'; g.lineWidth = 1; U.circle(g, ex, y + 6.5, 3.5); g.stroke(); } } }
       else if (style === 2) { g.fillStyle = 'rgba(240,220,180,.22)'; g.fillRect(x0, y0, w, y1 - y0); g.strokeStyle = '#3a2212'; g.lineWidth = 6; g.strokeRect(x0 + 3, y0 + 3, w - 6, y1 - y0 - 6); g.beginPath(); g.moveTo(cg.x0 - 46, y0); g.lineTo(cg.x0 - 46, y1); g.moveTo(cg.x1 + 46, y0); g.lineTo(cg.x1 + 46, y1); g.stroke(); }
       else { g.strokeStyle = 'rgba(25,12,4,.4)'; g.lineWidth = 1.2; for (let y = y0 + 14; y < y1; y += 14) { g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); for (let x = x0 + ((y / 14) % 2) * 40 + 30; x < x1; x += 80) { g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y); g.stroke(); } } g.fillStyle = 'rgba(255,230,190,.07)'; for (let y = y0 + 1; y < y1; y += 14) g.fillRect(x0, y, w, 2); }
-      // soft recess behind each icon keeps the labels readable on any paint
-      g.fillStyle = 'rgba(30,14,4,.32)'; for (const ic of cg.icons) { g.beginPath(); g.roundRect(ic.cx - 44, ic.cy - 38, 88, 108, 10); g.fill(); }
+      // faint feathered shade under the icon labels only, clipped to the cabin walls: the paint stays visible
+      g.save(); g.beginPath(); g.rect(x0, y0, w, y1 - y0); g.clip();
+      for (const ic of cg.icons) {
+        const hg = g.createRadialGradient(ic.cx, ic.cy + 42, 6, ic.cx, ic.cy + 42, 42);
+        hg.addColorStop(0, 'rgba(26,11,3,.13)'); hg.addColorStop(0.6, 'rgba(26,11,3,.06)'); hg.addColorStop(1, 'rgba(26,11,3,0)');
+        g.fillStyle = hg; g.fillRect(ic.cx - 46, ic.cy + 2, 92, 84);
+      }
+      g.restore();
       if (!logs) { g.fillStyle = TRIM; g.fillRect(x0 - 4, y0, 8, y1 - y0); g.fillRect(x1 - 4, y0, 8, y1 - y0); }
       // a window: frame, warm glass, curtains, cross muntins, sill (+ shutters / flower box on some styles)
       const curtain = ['#c9342c', '#3a7ac0', '#e8a628', '#5a8a3a'][(h.seed >>> 4) % 4];
@@ -208,12 +220,13 @@ Modes.autumn = function (E) {
     if (bgKey !== E.w + 'x' + E.h) init();
     terrain.tick(); const W = E.w, H = E.h, m = E.mouse, t = E.time, gy = groundY(); quipCool -= dt;
     const gust = m.power > 0.3 ? Math.min(1, Math.hypot(m.vx, m.vy) / 600) : 0;
+    updStorm(dt); const dark = storm ? storm.dark : 0, wind = dark * (160 + Math.sin(t * 0.7) * 60);
     // leaves: flutter down, drift with breeze, swirl round the cursor, rest on the ground a while
     for (const l of leaves) {
       if (l.land > 0) { l.land -= dt; if (l.land <= 0) Object.assign(l, mkLeaf(Math.random() * W, -20, false)); continue; }
       const d = m.power > 0.3 ? U.dist(l.x, l.y, m.x, m.y) : 1e9;
       if (d < 140) { const a = Math.atan2(l.y - m.y, l.x - m.x) + 1.4; l.vx += Math.cos(a) * 500 * dt * (1 + gust * 2); l.vy += Math.sin(a) * 500 * dt * (1 + gust * 2) - 80 * dt; }
-      l.vx += (Math.sin(t * 0.3) * 18 + 8 - l.vx) * dt * 0.8; l.vy += (36 - l.vy) * dt * 0.8;
+      l.vx += (Math.sin(t * 0.3) * 18 + 8 + wind - l.vx) * dt * 0.8; l.vy += (36 - l.vy) * dt * 0.8;
       l.x += (l.vx + Math.sin(t * 2 + l.ph) * 26) * dt; l.y += l.vy * dt; l.rot += (l.vr + Math.sin(t * 3 + l.ph)) * dt;
       if (l.y > gy + 6) { l.y = gy + 4 + Math.random() * 8; l.land = U.rand(4, 10); } if (l.x > W + 30) l.x = -30; if (l.x < -30) l.x = W + 30;
     }
@@ -249,7 +262,7 @@ Modes.autumn = function (E) {
       else if (kd.kind === 'pile') { if (kd.wait > 0) { kd.wait -= dt; } else if (kd.z <= 0 && kd.vz <= 0) { kd.vz = 230; } if (kd.z > 0 || kd.vz > 0) { kd.vz -= 600 * dt; kd.z = Math.max(0, kd.z + kd.vz * dt); if (kd.z <= 0) { kd.vz = 0; kd.wait = U.rand(1.5, 4); for (let i = 0; i < 14; i++) leaves.push(mkLeaf(kd.x + U.rand(-20, 20), gy - 8, true)); if (quipCool < 0 && Math.random() < 0.3) { E.say(kd.x, gy - 70, U.pick(['leaf pile! there was a stick in it.', 'cannonball! the leaves felt that', 'again! but bigger!']), 1.8); quipCool = 7; } } } kd.ph += dt * 10; }
     }
     // kid crossing a bridge
-    if (!kid && bridges.length && Math.random() < dt * 0.05) { kid = { b: U.pick(bridges), u: 0, dir: Math.random() < 0.5 ? 1 : -1 }; if (kid.dir < 0) kid.u = 1; }
+    if (!kid && !storm && bridges.length && Math.random() < dt * 0.05) { kid = { b: U.pick(bridges), u: 0, dir: Math.random() < 0.5 ? 1 : -1 }; if (kid.dir < 0) kid.u = 1; }
     if (kid) { kid.u += kid.dir * dt * 60 / Math.max(80, Math.abs(kid.b[30][0] - kid.b[0][0])); if (kid.u > 1 || kid.u < 0 || !bridges.includes(kid.b)) kid = null; else if (quipCool < 0 && Math.random() < dt * 0.3) { const p = kid.b[Math.round(kid.u * 30)]; E.say(p[0], p[1] - 30, U.pick(['do not look down. I looked down.', 'this bridge is 70% rope, 30% hope', 'bouncy bridge is the best bridge']), 2); quipCool = 8; } }
     // geese flying south
     geeseT -= dt; if (!geese && geeseT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; geese = { x: dir > 0 ? -200 : W + 200, y: U.rand(H * 0.08, H * 0.3), dir, n: 5 + ((Math.random() * 4) | 0) }; if (quipCool < 0) { E.say(W / 2, geese.y + 30, U.pick(['honk. we are going south. by the scenic route.', 'V formation! Gerald, you are the V.', 'honk honk. that means see you in spring.']), 2.6); quipCool = 6; } }
@@ -257,6 +270,110 @@ Modes.autumn = function (E) {
     // hot air balloon
     balloonT -= dt; if (!balloon && balloonT < 0) balloon = { x: -80, y: U.rand(H * 0.12, H * 0.35), c: U.pick([['#e8572a', '#f6c445'], ['#c9342c', '#f2e6d0'], ['#3a7ac0', '#f6c445']]) };
     if (balloon) { balloon.x += 18 * dt; if (balloon.x > W + 100) { balloon = null; balloonT = U.rand(50, 90); } }
+  }
+
+  // ------------------------------------------------------------ big event: storm night
+  // A ~45 s storm: the sky fades to a dark blue night, clouds roll over, rain lashes in on the wind (the leaves go
+  // with it), lightning forks down BEHIND the trees with a flash, and the treehouse windows glow through the dark.
+  function updStorm(dt) {
+    stormT -= dt;
+    if (!storm && stormT < 0) {
+      storm = { t: 0, dur: U.rand(40, 50), dark: 0, bolt: null, boltT: 4, flash: 0, clouds: Array.from({ length: 7 }, (_, i) => ({ x: (i / 7) * E.w * 1.3 - E.w * 0.15, y: U.rand(0, E.h * 0.18), r: U.rand(90, 170), s: U.rand(14, 26) })) };
+      if (rain.length === 0) for (let i = 0; i < 160; i++) rain.push({ x: Math.random() * E.w, y: Math.random() * E.h, v: U.rand(700, 1000), l: U.rand(10, 20) });
+      if (quipCool < 0) { E.say(E.w / 2, E.h * 0.2, U.pick(['Storm is coming! Everybody inside, and bring the cocoa.', 'Batten down the treehouses, this one looks grumpy.', 'Smell that? Rain, thunder, and a very wet squirrel.']), 3); quipCool = 8; }
+    }
+    const s = storm; if (!s) return; s.t += dt;
+    s.dark = Math.min(1, s.t / 6, Math.max(0, (s.dur - s.t) / 7));
+    if (s.t > s.dur) { if (s.deck) { s.deck.width = s.deck.height = 0; } storm = null; stormT = U.rand(120, 200); rain.length = 0; return; } // rain array dropped between storms
+    for (const c of s.clouds) { c.x += c.s * dt; if (c.x - c.r > E.w) c.x = -c.r * 1.5; }
+    const W = E.w, H = E.h, gy = groundY(), lean = 0.32;
+    for (const d of rain) { d.y += d.v * dt; d.x += d.v * lean * dt; if (d.y > gy || d.x > W + 20) { d.y = U.rand(-60, 0); d.x = Math.random() * (W + H * lean) - H * lean; } }
+    s.flash = Math.max(0, s.flash - dt * 3);
+    if (s.bolt) { s.bolt.t += dt; if (s.bolt.t > 0.45) s.bolt = null; }
+    s.boltT -= dt;
+    if (s.boltT < 0 && s.dark > 0.7) {
+      s.boltT = U.rand(3, 7); s.flash = 1;
+      // a forked bolt from the cloud base down towards the horizon line behind the trees
+      const x0 = U.rand(W * 0.1, W * 0.9), pts = [[x0, U.rand(H * 0.05, H * 0.12)]], end = gy - U.rand(60, 160); let x = x0, y = pts[0][1];
+      while (y < end) { y += U.rand(18, 40); x += U.rand(-26, 26); pts.push([x, Math.min(y, end)]); }
+      const fork = pts.slice(0, 1 + ((pts.length * 0.4) | 0)).map((q) => q.slice()), fp = fork[fork.length - 1]; let fx = fp[0], fy = fp[1];
+      for (let i = 0; i < 5; i++) { fy += U.rand(16, 30); fx += U.rand(10, 34) * (x0 > W / 2 ? -1 : 1); fork.push([fx, fy]); }
+      s.bolt = { pts, fork: fork.slice(fork.length - 6), t: 0 };
+      if (quipCool < 0 && Math.random() < 0.35) { E.say(x0, H * 0.18, U.pick(['One Mississippi, two Miss... never mind, it is close.', 'I am not scared. The squirrel is scared. I am holding him.', 'That one rattled my acorn collection.']), 2.6); quipCool = 9; }
+    }
+  }
+  function drawStormSky(g, t) {
+    const s = storm, W = E.w, H = E.h, gy = groundY();
+    // night sky over the golden backdrop (the trees and houses are drawn on top, then dimmed separately)
+    const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, `rgba(14,18,40,${0.88 * s.dark})`); sky.addColorStop(1, `rgba(30,34,58,${0.7 * s.dark})`); g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    if (s.flash > 0) { g.fillStyle = `rgba(200,210,255,${0.35 * s.flash * s.dark})`; g.fillRect(0, 0, W, gy); }
+    if (s.bolt) { const a = s.bolt.t < 0.08 ? 1 : 1 - (s.bolt.t - 0.08) / 0.37, flick = Math.sin(s.bolt.t * 70) > -0.3 ? 1 : 0.4;
+      g.save(); g.globalAlpha = Math.max(0, a) * flick * s.dark; g.lineJoin = 'round'; g.lineCap = 'round';
+      for (const [path, w] of [[s.bolt.pts, 1], [s.bolt.fork, 0.55]]) { g.strokeStyle = 'rgba(170,190,255,.45)'; g.lineWidth = 9 * w; g.beginPath(); path.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.strokeStyle = '#f4f6ff'; g.lineWidth = 2.4 * w; g.stroke(); }
+      g.restore(); }
+    // a heavy storm-cloud deck rolling along the top (one cached sprite per storm, freed afterwards)
+    if (!s.deck) s.deck = stormDeck(W, H);
+    const dk = s.deck, off = (s.t * 14) % (dk.width / dk.k - W);
+    g.save(); g.globalAlpha = Math.min(1, s.dark * 1.15); g.drawImage(dk, 0, 0, dk.width, dk.height, -off, 0, dk.width / dk.k, dk.height / dk.k);
+    if (s.flash > 0.05 && s.bolt) { g.globalCompositeOperation = 'lighter'; const bx = s.bolt.pts[0][0]; U.glow(g, bx, dk.height / dk.k * 0.5, 260, 'rgba(170,190,255,A)', 0.55 * s.flash); U.glow(g, bx + 160, dk.height / dk.k * 0.4, 160, 'rgba(170,190,255,A)', 0.3 * s.flash); }
+    g.restore();
+  }
+  function stormDeck(W, H) {
+    // A storm-cloud underside seen from below: a dark sheet across the very top, and below it a lumpy ceiling of
+    // billows, each lit softly from above and dark underneath, hanging down to different depths (never a straight
+    // edge). Under the deepest lobes, soft slanted rain shafts. Built once per storm at half size, then scrolled.
+    const DW = W + 600, DH = Math.round(H * 0.42), k = 0.5, c = document.createElement('canvas'); c.width = Math.ceil(DW * k); c.height = Math.ceil(DH * k); c.k = k;
+    const g = c.getContext('2d'); g.scale(k, k); const r = U.rng(77);
+    const body = document.createElement('canvas'); body.width = c.width; body.height = c.height;
+    const b = body.getContext('2d'); b.scale(k, k);
+    // a shaded billow sprite: highlight up top, deep blue-grey core, darker rim fading out
+    const billow = (lit, mid, dark) => { const p = document.createElement('canvas'); p.width = p.height = 128; const q = p.getContext('2d');
+      const gr = q.createRadialGradient(58, 34, 4, 64, 64, 63);
+      gr.addColorStop(0, lit); gr.addColorStop(0.38, mid); gr.addColorStop(0.62, dark); gr.addColorStop(0.82, dark.replace(/[\d.]+\)$/, '0.6)')); gr.addColorStop(1, dark.replace(/[\d.]+\)$/, '0)')); // soft edge, no rim
+      q.fillStyle = gr; q.fillRect(0, 0, 128, 128); return p; };
+    const far = billow('rgba(64,74,104,1)', 'rgba(38,45,70,1)', 'rgba(24,29,48,1)'), near = billow('rgba(92,104,140,1)', 'rgba(44,52,80,1)', 'rgba(20,24,42,1)'), edge = billow('rgba(150,165,205,1)', 'rgba(70,82,116,1)', 'rgba(30,36,58,1)');
+    // the solid sheet at the top
+    const sheet = b.createLinearGradient(0, 0, 0, DH * 0.42); sheet.addColorStop(0, 'rgba(14,17,32,1)'); sheet.addColorStop(0.6, 'rgba(20,24,42,1)'); sheet.addColorStop(1, 'rgba(24,29,48,0)'); b.fillStyle = sheet; b.fillRect(0, 0, DW, DH * 0.42);
+    // how far the cloud hangs down at x: a few slow waves + one random phase each, so lobes sag at irregular spots
+    const ph = [r() * 6, r() * 6, r() * 6], depth = (x) => DH * (0.36 + 0.13 * Math.sin(x * 0.0021 + ph[0]) + 0.08 * Math.sin(x * 0.0057 + ph[1]) + 0.05 * Math.sin(x * 0.013 + ph[2]));
+    const puffs = [];
+    for (let x = -120; x < DW + 120; x += 34 + r() * 40) {
+      const d = depth(x);
+      // fill from the sheet down to this depth with billows of varying size, plus a big hanging lobe at the bottom
+      for (let y = DH * 0.12 + r() * 30; y < d - 30; y += 46 + r() * 40) puffs.push({ x: x + (r() - 0.5) * 50, y, R: 60 + r() * 70, s: far });
+      puffs.push({ x: x + (r() - 0.5) * 30, y: d - 20 + r() * 14, R: 55 + r() * 85, s: near });
+      if (r() < 0.45) puffs.push({ x: x + (r() - 0.5) * 70, y: d + 6 + r() * 20, R: 26 + r() * 30, s: near }); // small dangling knuckle
+    }
+    puffs.sort((a, q) => a.y - q.y); // lower (nearer) billows overlap the ones above, so each lit top shows against the shadow
+    for (const p of puffs) { b.globalAlpha = 0.9; b.drawImage(p.s, p.x - p.R * 1.25, p.y - p.R * 0.8, p.R * 2.5, p.R * 1.6); } // wide, flattened lobes
+    // a few rims catching the light from the breaks in the cloud
+    for (let i = 0; i < 26; i++) { const p = puffs[(r() * puffs.length) | 0]; if (p.s !== near) continue; const R = p.R * 0.55; b.globalAlpha = 0.28 + r() * 0.2; b.drawImage(edge, p.x - R * 0.9, p.y - p.R * 0.62 - R * 0.5, R * 1.8, R * 1.2); }
+    b.globalAlpha = 1;
+    // only the very bottom fades out, under the deepest lobes
+    b.globalCompositeOperation = 'destination-in'; const fade = b.createLinearGradient(0, 0, 0, DH); fade.addColorStop(0, '#000'); fade.addColorStop(0.82, '#000'); fade.addColorStop(1, 'rgba(0,0,0,0)'); b.fillStyle = fade; b.fillRect(0, 0, DW, DH); b.globalCompositeOperation = 'source-over';
+    // soft rain shafts falling out of the lowest lobes, slanted with the wind, fading in and out (no hard tops)
+    g.save(); g.filter = 'blur(10px)';
+    for (let i = 0; i < 9; i++) { const x = r() * DW, w = 70 + r() * 140, y0 = depth(x + w / 2) - 30, len = DH - y0, slant = len * 0.32;
+      const gr = g.createLinearGradient(0, y0, 0, DH); gr.addColorStop(0, 'rgba(130,145,190,0)'); gr.addColorStop(0.25, 'rgba(130,145,190,.2)'); gr.addColorStop(1, 'rgba(130,145,190,0)');
+      g.fillStyle = gr; g.beginPath(); g.moveTo(x, y0); g.lineTo(x + w, y0); g.lineTo(x + w + slant, DH); g.lineTo(x + slant * 0.8, DH); g.closePath(); g.fill(); }
+    g.restore();
+    g.save(); g.filter = 'blur(2.5px)'; g.drawImage(body, 0, 0, body.width, body.height, 0, 0, DW, DH); g.restore();
+    body.width = body.height = 0;
+    return c;
+  }
+  function drawStormNight(g, t) {
+    const s = storm, W = E.w, H = E.h, gy = groundY();
+    // dim the whole scene to night (a lightning flash lifts it for a moment)
+    g.fillStyle = `rgba(10,14,34,${(0.42 - 0.25 * s.flash) * s.dark})`; g.fillRect(0, 0, W, H);
+    // windows and lanterns shine through the dark
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const h of houses) if (h.k >= 0.8) for (const l of h.lanterns) U.glow(g, l.x, h.gy - (h.gy - l.y) * h.k, l.win ? 44 : l.fairy ? 12 : 30, 'rgba(255,170,70,A)', (l.win ? 0.55 : 0.4) * s.dark * (0.9 + 0.1 * Math.sin(t * 7 + l.x)));
+    g.restore();
+    // rain, slanted with the wind
+    g.save(); g.strokeStyle = '#c4cef0'; for (const [k, a, lw] of [[0, 0.35, 1], [1, 0.75, 1.5]]) { g.globalAlpha = a * s.dark; g.lineWidth = lw; g.beginPath(); for (let i = k; i < rain.length; i += 2) { const d = rain[i], L = d.l * (k ? 1.6 : 0.9); g.moveTo(d.x, d.y); g.lineTo(d.x - L * 0.32, d.y - L); } g.stroke(); }
+    // splashes on the leaf litter
+    g.fillStyle = '#c8d2f0'; for (let i = 0; i < 26; i++) { const x = (i * 97.3 + t * 40) % W, ph = (t * 3 + i * 0.37) % 1; g.globalAlpha = 0.5 * s.dark * (1 - ph); U.ellipse(g, x, gy + 4, 2 + ph * 5, 1 + ph); g.fill(); }
+    g.restore();
   }
 
   const onTree = (s) => (s.house && houses.includes(s.house) && (s.state === 'up' || s.state === 'down' || s.up) ? s.house : null);
@@ -270,6 +387,8 @@ Modes.autumn = function (E) {
   function draw(g) {
     const t = E.time, W = E.w, H = E.h, m = E.mouse, gy = groundY();
     g.drawImage(bg, 0, 0, W, H);
+    const kidsOut = !storm || storm.dark < 0.35;
+    if (storm) drawStormSky(g, t);
     // balloon + geese far in the sky
     if (balloon) { const b = balloon, y = b.y + Math.sin(t * 0.6) * 6; g.save(); g.translate(b.x, y); for (let i = 0; i < 6; i++) { g.fillStyle = b.c[i % 2]; g.beginPath(); g.moveTo(0, 30); g.bezierCurveTo(-36 + i * 12, 10, -34 + i * 12, -40, (-30 + i * 12) * 0.6, -42); g.lineTo((-30 + (i + 1) * 12) * 0.6, -42); g.bezierCurveTo(-34 + (i + 1) * 12, -40, -36 + (i + 1) * 12, 10, 0, 30); g.fill(); } g.fillStyle = 'rgba(255,255,255,.18)'; U.ellipse(g, -10, -18, 8, 18); g.fill(); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-8, 28); g.lineTo(-6, 44); g.moveTo(8, 28); g.lineTo(6, 44); g.stroke(); g.fillStyle = '#7a5030'; g.fillRect(-7, 44, 14, 10); g.fillStyle = '#f2d8b0'; U.circle(g, 0, 42, 3); g.fill(); g.restore(); }
     if (geese) for (let i = 0; i < geese.n; i++) { const row = Math.ceil(i / 2), sd = i % 2 ? 1 : -1, x = geese.x - geese.dir * row * 26, y = geese.y + (i ? sd * row * 14 : 0), fl = Math.sin(t * 8 + i) * 5; g.strokeStyle = '#3a3030'; g.lineWidth = 2; g.beginPath(); g.moveTo(x - 9, y - fl); g.quadraticCurveTo(x - 4, y - 3, x, y); g.quadraticCurveTo(x + 4, y - 3, x + 9, y - fl); g.stroke(); }
@@ -289,20 +408,24 @@ Modes.autumn = function (E) {
       if (h.k >= 0.8) { g.save(); g.globalCompositeOperation = 'lighter'; for (const l of h.lanterns) U.glow(g, l.x, h.gy - (h.gy - l.y) * h.k, l.win ? 30 : l.fairy ? 9 : 22, 'rgba(255,190,90,A)', l.fairy ? 0.45 + Math.sin(t * 4 + l.x * 0.7) * 0.25 : 0.35 + Math.sin(t * 3 + l.x) * 0.08); g.restore(); }
       for (const s of smoke) if (s.h === h) smokeP(s);
       if (h.hole && h.k > 0.95) { const [x, y] = h.hole, bl = Math.sin(t * 0.7 + h.seed) > 0.96; g.fillStyle = '#7a6a5a'; U.circle(g, x, y + 2, 7); g.fill(); g.fillStyle = bl ? '#7a6a5a' : '#ffd23a'; U.circle(g, x - 3, y, 2.4); g.fill(); U.circle(g, x + 3, y, 2.4); g.fill(); if (!bl) { g.fillStyle = '#111'; U.circle(g, x - 3, y, 1); g.fill(); U.circle(g, x + 3, y, 1); g.fill(); } }
-      for (const kd of kids) if (kd.h === h) drawKid(kd);
+      if (kidsOut) for (const kd of kids) if (kd.h === h) drawKid(kd);
       for (const s of squirrels) if (onTree(s) === h) drawSquirrel(g, s);
     }
     for (const s of smoke) if (!s.h || !houses.includes(s.h)) smokeP(s);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H); // rope bridges
     // kid on a bridge
     if (kid) { const f = kid.u * 30, i = Math.min(29, Math.floor(f)), p = [U.lerp(kid.b[i][0], kid.b[i + 1][0], f - i), U.lerp(kid.b[i][1], kid.b[i + 1][1], f - i)], st = Math.sin(t * 10) * 3; g.save(); g.translate(p[0], p[1]); g.scale(kid.dir, 1); g.strokeStyle = '#2a2a40'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -10); g.lineTo(-st, 0); g.moveTo(0, -10); g.lineTo(st, 0); g.stroke(); g.fillStyle = '#2f6db0'; g.fillRect(-4, -22, 8, 13); g.fillStyle = '#f2c8a0'; U.circle(g, 0, -26, 4.5); g.fill(); g.fillStyle = '#c0392b'; g.beginPath(); g.arc(0, -27, 5, Math.PI, 0); g.fill(); g.restore(); }
-    for (const kd of kids) if (!kd.h) drawKid(kd);
+    if (kidsOut) for (const kd of kids) if (!kd.h) drawKid(kd);
     g.drawImage(ground, 0, gy - 30, W, ground.height);
+    // trunk contact shadows sit on the leaf litter only (never floating in the air)
+    for (const h of houses) { const s = h.tw * 1.9 * h.k; if (s < 4) continue; g.globalAlpha = 0.6 * h.k; g.drawImage(treeShadow, h.tb - s, gy - s, s * 2, s * 2); }
+    g.globalAlpha = 1;
     // hedgehog
     { const x = hog.x, y = gy + 2; g.save(); g.translate(x, y); g.scale(hog.dir, 1); g.fillStyle = '#5a4030'; g.beginPath(); g.arc(0, -6, 11, Math.PI, 0); g.fill(); g.strokeStyle = '#3a2818'; g.lineWidth = 1.4; for (let a = Math.PI + 0.2; a < TAU - 0.1; a += 0.28) { g.beginPath(); g.moveTo(Math.cos(a) * 8, -6 + Math.sin(a) * 8); g.lineTo(Math.cos(a) * 14, -6 + Math.sin(a) * 14); g.stroke(); } g.fillStyle = '#c8a07a'; U.ellipse(g, 11, -4, 5, 3.6); g.fill(); g.fillStyle = '#111'; U.circle(g, 16, -4, 1.2); g.fill(); g.drawImage(leafSpr[0], -6, -22, 10, 10); g.restore(); }
     for (const a of acorns) { g.fillStyle = '#8a5a2a'; U.ellipse(g, a.x, a.y, 3.4, 4.2); g.fill(); g.fillStyle = '#5a3a1a'; U.ellipse(g, a.x, a.y - 3, 4, 2); g.fill(); }
     for (const s of squirrels) if (!onTree(s)) drawSquirrel(g, s);
     for (const l of leaves) { g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.scale(l.s * Math.cos(t * 2.5 + l.ph) * (l.land > 0 ? 0 : 1) + (l.land > 0 ? l.s : 0), l.s); if (l.land > 0) g.globalAlpha = Math.min(1, l.land); g.drawImage(leafSpr[l.c], -13, -13); g.restore(); }
+    if (storm) drawStormNight(g, t);
     // gust cursor: a few curling wind strokes
     if (m.power > 0.05) { g.save(); g.globalAlpha = m.power * 0.7; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.1, r = 16 + i * 7; g.beginPath(); g.arc(m.x, m.y, r, a, a + 1.6); g.stroke(); } g.restore(); }
   }
@@ -314,5 +437,5 @@ Modes.autumn = function (E) {
     for (const s of squirrels) if (s.state === 'sit' && !s.up) s.wait = 0;
     E.say(best.mid, top, U.pick(['an acorn! squirrels, GO GO GO', 'leaf storm! autumn is having a moment', 'the tree did not consent to this']), 2);
   }
-  return { dbg: () => ({ houses, kids }), update, draw, click, resize() { init(); terrain.tick(); kidsV = -1; } };
+  return { dbg: () => ({ houses, kids, storm, summon(k) { if (k === 'storm') stormT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); kidsV = -1; } };
 };

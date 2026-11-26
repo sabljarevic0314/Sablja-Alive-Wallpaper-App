@@ -36,7 +36,7 @@ window.Lab = (function () {
     // the real desktop (36 icons on a 2560x1440 monitor, Windows grid 75 x 99 px). Smaller screens: positions are scaled,
     // then snapped back onto the icon grid (no overlapping icons, like Windows does when the resolution drops).
     mine:    { label: 'Clustered groups (real desktop)', make: (W, H) => {
-      const REAL = [[0, 995], [1050, 500], [1950, 797], [975, 401], [75, 995], [1950, 302], [375, 302], [975, 599], [1200, 401], [1125, 302], [1650, 797], [1725, 797], [1200, 500], [1350, 500], [675, 302], [1125, 500], [1200, 599], [1125, 401], [1200, 302], [450, 599], [600, 302], [975, 500], [1950, 401], [1050, 599], [1050, 401], [1275, 302], [1125, 599], [1875, 797], [750, 698], [1050, 302], [1275, 401], [1800, 797], [150, 995], [1575, 302], [225, 401], [300, 401]];
+      const REAL = [[0,5], [225,599], [300,995], [300,1094], [375,995], [375,1094], [450,995], [450,1094], [525,995], [525,1094], [600,995], [600,1094], [975,698], [975,797], [1050,698], [1050,797], [1125,698], [1125,797], [1200,698], [1200,797], [1275,698], [1275,797], [1725,599], [1725,698], [1725,797], [1800,599], [1800,698], [1800,797], [1875,599], [1875,698], [1875,797], [1950,599], [1950,698], [1950,797], [2175,203], [2250,104], [2250,203], [2250,302]];
       const s = Math.min(1, W / 2560, H / 1440), cols = Math.floor((W - 4) / 75), rows = Math.floor((H - 48 - 60) / 99) + 1, used = new Set(), out = [];
       REAL.forEach(([x, y], i) => {
         let c = Math.min(cols - 1, Math.round(x * s / 75)), r = Math.min(rows - 1, Math.round(y * s / 99));
@@ -44,6 +44,10 @@ window.Lab = (function () {
         used.add(c + ',' + r); out.push(ic(i, c * 75, r * 99 + (y % 99)));
       });
       return out; } },
+    // store screenshots: ten small groups (1-4 icons) spread over the screen so every world shows lots of its units
+    showcase: { label: 'Showcase (many small groups)', make: (W, H) => { const s = W / 1920, t = H / 1080;
+      const G = [[1, 1], [2, 1], [1, 2], [5, 0], [6, 0], [4, 4], [5, 4], [4, 5], [5, 5], [9, 2], [10, 2], [11, 2], [10, 3], [14, 1], [17, 3], [18, 3], [17, 4], [22, 1], [23, 1], [12, 6], [13, 6], [20, 6], [21, 6], [21, 7], [8, 7]];
+      return G.map(([c, r], i) => ic(i, (4 + c * 76) * s, (4 + r * 100) * t)); } },
     longnames: { label: 'Very long / odd names', make: () => ['A'.repeat(120), '', '🙂🙂🙂 emoji name', 'name with <b>html</b> & "quotes"', 'x'].map((n, i) => ic(i, 300 + i * 90, 300, n)) }
   };
 
@@ -305,9 +309,11 @@ window.Lab = (function () {
     { id: 'resize', label: 'Screen size changes', size: '1366x768', layout: 'center', frames: 300, sizes: ['1366x768', '1080x1920', '3440x1440', '800x600', '1920x1080', '3840x2160'] },
     { id: 'settings', label: 'Settings changes', size: '1920x1080', layout: 'desktop', frames: 200, settings: [{ scale: 0.4 }, { scale: 1 }, { humor: false }, { mouse: false }, { humor: true, mouse: true, scale: 0.75 }] },
     { id: 'lag', label: 'Lag spikes / tiny frames', size: '1920x1080', layout: 'blocks', frames: 160, lag: true },
+    { id: 'events', label: 'Big events', size: '1920x1080', layout: 'blocks', frames: 1500, events: true },
     { id: 'long', label: 'Long run (leaks, slowdown)', size: '1920x1080', layout: 'blocks', frames: 1800, quickFrames: 450, long: true, noGuard: true }
   ];
   L.SCENARIOS = SCENARIOS;
+  const EVENTS = { ants: ['anteater'], autumn: ['storm'], cats: ['dog', 'mouse'], dwarf: ['troll'], graveyard: ['horseman'], islands: ['turtle'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'], winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], oasis: ['worm'], village: ['dragon'], neon: ['hack'] };
 
   // set the stage up for one scenario of one world (also used to replay a failed cell interactively)
   L.setupScenario = function (world, scnId) {
@@ -352,6 +358,8 @@ window.Lab = (function () {
         if (out) L.E.setInput({ x: 0, y: 0, inside: false });
         else L.E.setInput({ x: cx, y: cy, inside: true, down: click, click });
       } catch (e) { record('error', 'click() threw: ' + e.message, e.stack); }
+      if (s.events && (f === 60 || f === 750)) L.E.bigEvent();
+      if (s.events && f === 400) { const d = L.E.mode.dbg && L.E.mode.dbg(); if (d && d.summon) for (const k of EVENTS[world] || []) d.summon(k); } // every event of this world at once
       const ms = L.E.frame(fdt);
       times.push(ms);
       if (s.long && f === 120) madeAtSteady = L.canvasMade;
@@ -463,8 +471,25 @@ window.Lab = (function () {
     return lines.join('\n');
   };
 
-  // snapshot(world, opts) -> PNG data URL after `seconds` of simulated time (run-smoke.js --shots)
-  L.snapshot = async function (world, o = {}) {
+  // the current frame with the desktop drawn on top: icons (+ labels) and the taskbar, as a canvas
+  const EMO = { 'obsidian': '💎', 'recycle': '🗑️', 'this pc': '💻', 'folder': '📁', 'blender': '🧊', 'krita': '🎨', 'gimp': '🖌️', 'obs': '🎥', 'vlc': '🎬', 'calculator': '🧮', 'notes': '📝', 'photos': '🖼️', 'screenshots': '📷', 'minecraft': '⛏️', 'winamp': '🎧', 'thunderbird': '📧', 'brave': '🦁', 'firefox': '🦊', 'qbittorrent': '📥', '7-zip': '🗜️', 'godot': '🤖', 'audacity': '🎙️', 'paint': '🖍️', 'budget': '📊', 'dwarf': '⚒️', 'wiztree': '🌳', 'visual': '🧩', 'steam': '🎮', 'discord': '💬', 'spotify': '🎵' };
+  const emo = (n) => { n = String(n).toLowerCase(); for (const k in EMO) if (n.includes(k)) return EMO[k]; return '📄'; };
+  function compose(o, w, outW) {
+    const src = L.E.canvas, k0 = outW ? outW / src.width : 1, c = document.createElement('canvas'); c.width = Math.round(src.width * k0); c.height = Math.round(src.height * k0);
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+    if (!o.icons) return c;
+    g.scale(c.width / w, c.width / w);
+    if (L.E.barBottom) { const fh = L.E.fullH; g.fillStyle = 'rgba(20,24,32,.82)'; g.fillRect(0, fh - L.E.barBottom, w, L.E.barBottom); if (!o.pretty) { g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '11px Segoe UI'; g.textAlign = 'left'; g.fillText('taskbar', 8, fh - L.E.barBottom / 2 + 4); } }
+    if (o.pretty) { // store screenshots: emoji app icons + Windows-style shadowed labels (no real app logos)
+      for (const i of L.icons) { const cx = i.x + i.w / 2; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '34px "Segoe UI Emoji"'; g.fillStyle = '#fff'; g.fillText(emo(i.name), cx, i.y + 20);
+        g.textBaseline = 'alphabetic'; g.font = '12px "Segoe UI"'; const t = String(i.name).length > 13 ? String(i.name).slice(0, 12) + '…' : String(i.name); g.fillStyle = 'rgba(0,0,0,.85)'; g.fillText(t, cx + 1, i.y + 51); g.fillStyle = '#fff'; g.fillText(t, cx, i.y + 50); }
+      return c;
+    }
+    for (const i of L.icons) { g.fillStyle = 'rgba(255,255,255,.55)'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.fillRect(i.x + 21, i.y + 2, 32, 32); g.strokeRect(i.x + 21, i.y + 2, 32, 32); g.fillStyle = '#fff'; g.font = '11px Segoe UI'; g.textAlign = 'center'; g.fillText(String(i.name).slice(0, 12), i.x + i.w / 2, i.y + 46); }
+    return c;
+  }
+  // set up a world and run it for `seconds` of simulated time
+  async function warm(world, o) {
     if (!L.loaded) await L.load(document.getElementById('stage') || document.body, { world });
     L.manual = true; L.E.paused = true;
     L.setSize(o.size || '1920x1080'); L.setTaskbar(o.taskbar == null ? 48 : o.taskbar);
@@ -473,21 +498,39 @@ window.Lab = (function () {
     L.E.resetIcons(); L.freshWorld(world); L.setLayout(o.layout || 'blocks');
     if (o.summon) { L.E.frame(1 / 30); const d = L.E.mode.dbg && L.E.mode.dbg(); if (d && d.summon) for (const s of o.summon.split('+')) d.summon(s); } // force a rare event (mode-specific)
     const n = Math.round((o.seconds || 20) * 30), [w, h] = L.stageSize();
-    for (let f = 0; f < n; f++) {
-      const p = mousePath(f / 30, w, h);
-      L.E.setInput({ x: p.x, y: p.y, inside: !!o.mouse, down: false, click: false });
-      L.E.frame(1 / 30); if (f % 30 === 29) await tick();
-    }
+    for (let f = 0; f < n; f++) { const p = mousePath(f / 30, w, h); L.E.setInput({ x: p.x, y: p.y, inside: !!o.mouse, down: false, click: false }); L.E.frame(1 / 30); if (f % 30 === 29) await tick(); }
+    return [w, h, n];
+  }
+  // snapshot(world, opts) -> PNG data URL after `seconds` of simulated time (run-smoke.js --shots)
+  L.snapshot = async function (world, o = {}) {
+    const [w] = await warm(world, o);
     L.E.frame(1 / 30); // fresh frame right before capture
     L.manual = false;
-    if (o.icons) { // overlay icon placeholders (where the real desktop icons + labels would be)
-      const src = L.E.canvas, c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
-      const k = src.width / w; g.scale(k, k);
-      if (L.E.barBottom) { const fh = L.E.fullH; g.fillStyle = 'rgba(20,24,32,.82)'; g.fillRect(0, fh - L.E.barBottom, w, L.E.barBottom); g.fillStyle = 'rgba(255,255,255,.5)'; g.font = '11px Segoe UI'; g.textAlign = 'left'; g.fillText('taskbar', 8, fh - L.E.barBottom / 2 + 4); }
-      for (const i of L.icons) { g.fillStyle = 'rgba(255,255,255,.55)'; g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1; g.fillRect(i.x + 21, i.y + 2, 32, 32); g.strokeRect(i.x + 21, i.y + 2, 32, 32); g.fillStyle = '#fff'; g.font = '11px Segoe UI'; g.textAlign = 'center'; g.fillText(String(i.name).slice(0, 12), i.x + i.w / 2, i.y + 46); }
-      return c.toDataURL('image/png');
+    return compose(o, w).toDataURL('image/png');
+  };
+  // frames(world, opts) -> JPEG data URLs of consecutive frames at opts.fps for opts.clip seconds (run-smoke.js --gif)
+  L.frames = async function (world, o = {}) {
+    const [w, h, n0] = await warm(world, o), every = Math.max(1, Math.round(30 / (o.fps || 15))), count = Math.round((o.clip || 4) * (o.fps || 15)), out = [];
+    let f = n0;
+    for (let k = 0; k < count; k++) {
+      for (let j = 0; j < every; j++, f++) { const p = mousePath(f / 30, w, h); L.E.setInput({ x: p.x, y: p.y, inside: !!o.mouse, down: false, click: false }); L.E.frame(1 / 30); }
+      out.push(compose(o, w, o.outW || 960).toDataURL('image/png')); if (k % 4 === 3) await tick();
     }
-    return L.E.canvas.toDataURL('image/png');
+    L.manual = false;
+    return out;
+  };
+
+  // framesWhen(world, opts) -> like frames(), but first steps the sim until opts.until (a JS expression over `d` =
+  // mode.dbg()) is truthy, so a short event can be captured mid-action. opts.skip = extra seconds after it starts.
+  L.framesWhen = async function (world, o = {}) {
+    const [w, h, n0] = await warm(world, Object.assign({}, o, { seconds: o.seconds || 1 })), test = new Function('d', 'return (' + o.until + ');');
+    let f = n0, hit = false;
+    for (let k = 0; k < 30 * 90 && !hit; k++, f++) { L.E.frame(1 / 30); const d = L.E.mode.dbg && L.E.mode.dbg(); try { hit = !!test(d); } catch (e) { hit = false; } if (k % 30 === 29) await tick(); }
+    for (let k = 0; k < Math.round((o.skip || 0) * 30); k++, f++) L.E.frame(1 / 30);
+    const every = Math.max(1, Math.round(30 / (o.fps || 2))), count = Math.round((o.clip || 4) * (o.fps || 2)), out = [];
+    for (let k = 0; k < count; k++) { for (let j = 0; j < every; j++, f++) L.E.frame(1 / 30); out.push(compose(o, w, o.outW || 1600).toDataURL('image/png')); if (k % 4 === 3) await tick(); }
+    L.manual = false;
+    return { hit, frames: out };
   };
 
   // headless entry point (run-smoke.js)
