@@ -354,11 +354,12 @@ Modes.aquarium = function (E) {
   function updVisitors(dt, W, H) {
     // the deep one: slow, huge, far behind everything (every ~2.5-5 min, kraken and serpent take turns)
     monsterT -= dt;
-    if (!monster && monsterT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; monster = { kind: monsterKind, dir, x: dir > 0 ? -900 : W + 900, y: U.rand(H * 0.3, H * 0.5), ph: 0, said: false }; monsterKind = monsterKind === 'kraken' ? 'serpent' : 'kraken'; }
+    if (!monster && monsterT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; monster = { kind: monsterKind, dir, x: dir > 0 ? -900 : W + 900, y: U.rand(H * 0.3, H * 0.5), ph: 0, said: false }; monsterKind = monsterKind === 'kraken' ? 'serpent' : 'kraken';
+      if (monster.kind === 'serpent') { monster.x = dir > 0 ? -270 * levScale() : W + 270 * levScale(); monster.y = U.rand(H * 0.3, H * 0.44); } }
     if (monster) {
-      const mo = monster; mo.x += mo.dir * (mo.kind === 'serpent' ? 48 : 34) * dt; mo.ph += dt; mo.y += Math.sin(mo.ph * 0.25) * 8 * dt;
+      const mo = monster; mo.x += mo.dir * (mo.kind === 'serpent' ? W / 48 : 34) * dt; mo.ph += dt; mo.y += Math.sin(mo.ph * 0.25) * 8 * dt;
       if (!mo.said && mo.x > W * 0.3 && mo.x < W * 0.7 && quipCool < 0) { mo.said = true; const f = fish.find((q) => !q.hidden && q.kind !== 'shark') || fish[0]; if (f) E.say(f.x, f.y, U.pick(['nobody move. it hunts by movement. and by eating.', 'did the water just get colder?', 'that is not a submarine', 'I would like to unsubscribe from the deep']), 3); quipCool = 8; }
-      if (mo.x < -1100 || mo.x > W + 1100) { monster = null; monsterT = U.rand(150, 300); }
+      const tail = mo.kind === 'serpent' ? 1100 * levScale() : 1100; if (mo.x < -tail || mo.x > W + tail) { monster = null; monsterT = U.rand(150, 300); }
     }
     // a scuba diver swims across now and then (about every 2 min)
     diverT -= dt;
@@ -374,39 +375,107 @@ Modes.aquarium = function (E) {
       if (d.x < -160 || d.x > W + 160) { diver = null; diverT = U.rand(90, 150); }
     }
   }
+  // ------------------------------------------------------------ the leviathan
+  // One enormous sea serpent far out in the blue: a single continuous body (finned sail, paddle flippers, forked fluke,
+  // long toothed jaws, swept horns). It is painted at low resolution and hazed with the colour of the water, so it
+  // reads as one soft shape a long way off. Units: neck base at (0, 0), head towards +x, tail 900 behind.
+  const levScale = () => Math.max(0.8, E.w / 1400);
+  const LV = { x0: -1100, y0: -310, w: 1390, h: 640 };
+  let levCv = null;
+  function paintLeviathan(q, t, ph) {
+    const DEEP = '#05294f', MID = '#0a3c69', LIGHT = '#16598a', FIN = '#0d4677';
+    const N = 64, pts = [], rad = [];
+    for (let i = 0; i < N; i++) { const u = i / (N - 1), x = -900 * u; pts.push([x, Math.sin(ph * 0.9 + x * 0.0072) * 62 * Math.min(1, u * 3)]);
+      rad.push(u < 0.22 ? U.lerp(52, 80, U.smooth(u / 0.22)) : U.lerp(80, 7, Math.pow((u - 0.22) / 0.78, 0.8))); }
+    const nrm = pts.map((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N - 1, i + 1)], dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; }); // points up
+    const at = (i, k) => [pts[i][0] + nrm[i][0] * rad[i] * k, pts[i][1] + nrm[i][1] * rad[i] * k];
+    const run = (k, from = 0, to = N - 1, first = true) => { const step = from <= to ? 1 : -1; for (let i = from; ; i += step) { const [x, y] = at(i, k); if (first && i === from) q.moveTo(x, y); else q.lineTo(x, y); if (i === to) break; } };
+    const slope = (i) => Math.atan2(nrm[i][0], -nrm[i][1]); // body angle (0 = level, head to the right)
+    const flipper = (i, len, wide, col, back, beat) => { const [x, y] = at(i, -0.55); q.save(); q.translate(x - back, y); q.rotate(slope(i) + Math.sin(ph * 1.1 + beat) * 0.22); q.fillStyle = col;
+      q.beginPath(); q.moveTo(34, -8); q.bezierCurveTo(18, len * 0.5, -len * 0.45, len * 0.92, -len * 0.95, len); q.quadraticCurveTo(-len * 0.62, len * 0.7, -len * 0.58, len * 0.46); q.quadraticCurveTo(-wide, len * 0.2, -wide, -6); q.closePath(); q.fill();
+      q.strokeStyle = 'rgba(120,200,235,.22)'; q.lineWidth = 3; for (let k = 0; k < 3; k++) { q.beginPath(); q.moveTo(8 - k * 14, 6); q.quadraticCurveTo(-len * 0.2 - k * 12, len * (0.5 - k * 0.08), -len * (0.8 - k * 0.12), len * (0.9 - k * 0.14)); q.stroke(); } q.restore(); };
+    q.lineJoin = 'round'; q.lineCap = 'round';
+    flipper(13, 150, 46, FIN, -46, 1.6); flipper(35, 92, 30, FIN, -30, 3.1); // far side, a beat behind
+    // forked fluke
+    { const [x, y] = pts[N - 1]; q.save(); q.translate(x, y); q.rotate(slope(N - 4) + Math.sin(ph * 1.2) * 0.18); q.fillStyle = FIN;
+      q.beginPath(); q.moveTo(34, -5); q.bezierCurveTo(-30, -14, -80, -52, -150, -112); q.quadraticCurveTo(-100, -38, -72, 0); q.quadraticCurveTo(-100, 38, -140, 100); q.bezierCurveTo(-76, 48, -30, 14, 34, 5); q.closePath(); q.fill();
+      q.strokeStyle = 'rgba(120,200,235,.2)'; q.lineWidth = 2.5; for (const sd of [-1, 1]) for (let k = 1; k <= 3; k++) { q.beginPath(); q.moveTo(0, 0); q.quadraticCurveTo(-45, sd * k * 8, -70 - k * 22, sd * k * 29); q.stroke(); } q.restore(); }
+    // the sail: tall spines joined by sagging membrane, shrinking towards the tail
+    const spines = []; for (let i = 1; i + 8 < N - 6; i += 6) { const [bx, by] = at(i, 0.8), [mx, my] = at(i + 5, 1), h = 82 * (1 - i / N) + 18; spines.push([bx, by, mx + nrm[i + 5][0] * h, my + nrm[i + 5][1] * h, i]); }
+    q.fillStyle = FIN; q.beginPath(); q.moveTo(spines[0][0], spines[0][1]);
+    for (let k = 0; k < spines.length; k++) { const [bx, by, tx, ty, i] = spines[k], [nx, ny] = at(Math.min(N - 1, i + 6), 0.95); q.quadraticCurveTo(bx - 4, by - 26, tx, ty); q.quadraticCurveTo(nx + 10, ny - 12, nx, ny); }
+    run(0.5, Math.min(N - 1, spines[spines.length - 1][4] + 6), 1, false); q.closePath(); q.fill();
+    q.strokeStyle = DEEP; q.lineWidth = 5; for (const [bx, by, tx, ty] of spines) { q.beginPath(); q.moveTo(bx, by); q.quadraticCurveTo(bx - 4, by - 26, tx, ty); q.stroke(); }
+    // body: one outline, shaded from a dark back to a paler belly
+    const gr = q.createLinearGradient(0, -90, 0, 100); gr.addColorStop(0, DEEP); gr.addColorStop(0.5, MID); gr.addColorStop(1, LIGHT);
+    q.fillStyle = gr; q.beginPath(); run(1); run(-1, N - 1, 0, false); q.closePath(); q.fill();
+    // belly plates, a lateral ridge and overlapping scale rows
+    q.fillStyle = 'rgba(90,170,210,.28)'; q.beginPath(); run(-0.5, 0, N - 6); run(-0.97, N - 6, 0, false); q.closePath(); q.fill();
+    q.strokeStyle = 'rgba(4,30,60,.55)'; q.lineWidth = 3; for (let i = 2; i < N - 8; i += 2) { const [ax, ay] = at(i, -0.52), [bx, by] = at(i, -0.96); q.beginPath(); q.moveTo(ax, ay); q.quadraticCurveTo((ax + bx) / 2 - 10, (ay + by) / 2, bx, by); q.stroke(); }
+    q.strokeStyle = 'rgba(120,200,235,.16)'; q.lineWidth = 3; q.beginPath(); run(0.04, 4, N - 8); q.stroke();
+    for (const [k, off] of [[0.62, 0], [0.32, 1], [-0.22, 0]]) for (let i = 4 + off; i < N - 12; i += 3) { const [x, y] = at(i, k), r = rad[i] * 0.16, a = slope(i); q.beginPath(); q.moveTo(x + Math.cos(a - 1.4) * r, y + Math.sin(a - 1.4) * r); q.quadraticCurveTo(x - Math.cos(a) * r * 1.5, y - Math.sin(a) * r * 1.5, x + Math.cos(a + 1.4) * r, y + Math.sin(a + 1.4) * r); q.stroke(); }
+    flipper(13, 172, 52, MID, 0, 0); flipper(35, 105, 34, MID, 0, 1.5);
+    // head
+    const head = { x: pts[0][0], y: pts[0][1], a: slope(2) * 0.6 };
+    q.save(); q.translate(head.x, head.y); q.rotate(head.a);
+    const horn = (x, y, tx, ty, w, col) => { q.fillStyle = col; q.beginPath(); q.moveTo(x + w, y); q.bezierCurveTo(x - w, y - 36, tx + 50, ty - 12, tx, ty); q.bezierCurveTo(tx + 44, ty + 8, x - w * 1.4, y - 8, x - w, y + 10); q.closePath(); q.fill(); };
+    horn(66, -50, -50, -128, 16, FIN);
+    // thick neck running into the back of the skull and jaw, with gill slits
+    q.fillStyle = gr; q.beginPath(); q.moveTo(-74, -50); q.quadraticCurveTo(-20, -62, 30, -62); q.lineTo(64, 20); q.quadraticCurveTo(10, 52, -74, 54); q.closePath(); q.fill();
+    q.strokeStyle = 'rgba(4,30,60,.65)'; q.lineWidth = 6; for (let k = 0; k < 3; k++) { q.beginPath(); q.moveTo(-14 - k * 20, -26); q.quadraticCurveTo(2 - k * 20, 6, -22 - k * 20, 36); q.stroke(); }
+    const jaw = 0.13 + Math.max(0, Math.sin(ph * 0.55)) * 0.2;
+    const tooth = (x, y, h) => { q.beginPath(); q.moveTo(x - 5, y); q.quadraticCurveTo(x - 1, y + h * 0.7, x - 5, y + h); q.quadraticCurveTo(x + 5, y + h * 0.5, x + 6, y); q.closePath(); q.fill(); };
+    q.save(); q.translate(36, 20); q.rotate(jaw); q.translate(-36, -20);
+    q.fillStyle = MID; q.beginPath(); q.moveTo(10, 14); q.bezierCurveTo(90, 28, 150, 28, 204, 22); q.quadraticCurveTo(214, 31, 198, 38); q.bezierCurveTo(140, 62, 60, 66, -16, 50); q.closePath(); q.fill();
+    q.fillStyle = '#a9d8ee'; for (let k = 0; k < 7; k++) tooth(80 + k * 19, 27 - (k > 4 ? 2 : 0), -(k % 2 ? 11 : 17));
+    q.restore();
+    q.fillStyle = '#a9d8ee'; for (let k = 0; k < 8; k++) tooth(78 + k * 20, 12 - k * 0.6, k % 3 === 0 ? 22 : 13);
+    q.fillStyle = gr; q.beginPath(); q.moveTo(-24, -54); q.bezierCurveTo(30, -76, 86, -66, 122, -44); q.bezierCurveTo(160, -30, 204, -34, 238, -14); q.quadraticCurveTo(252, -2, 234, 9); q.bezierCurveTo(180, 4, 120, 18, 42, 22); q.quadraticCurveTo(10, 36, -20, 50); q.closePath(); q.fill();
+    q.strokeStyle = 'rgba(120,200,235,.35)'; q.lineWidth = 4; q.beginPath(); q.moveTo(-20, -53); q.bezierCurveTo(30, -74, 86, -64, 122, -43); q.bezierCurveTo(160, -29, 204, -33, 236, -14); q.stroke(); // light from above
+    q.strokeStyle = 'rgba(4,30,60,.6)'; q.lineWidth = 4; q.beginPath(); q.moveTo(40, 6); q.quadraticCurveTo(70, -6, 130, -4); q.moveTo(150, -16); q.quadraticCurveTo(190, -20, 222, -8); q.stroke(); // cheek + snout creases
+    q.fillStyle = DEEP; q.beginPath(); q.moveTo(70, -42); q.quadraticCurveTo(108, -62, 142, -34); q.quadraticCurveTo(108, -42, 70, -42); q.fill(); // heavy brow
+    horn(40, -54, -108, -112, 20, DEEP);
+    q.strokeStyle = MID; for (const [x, y, len, w] of [[196, 36, 130, 7], [156, 44, 100, 5]]) { q.lineWidth = w; q.beginPath(); q.moveTo(x, y); q.bezierCurveTo(x - 10, y + 50, x - len * 0.6, y + 40 + Math.sin(ph * 1.3 + x) * 16, x - len, y + 74 + Math.sin(ph + x) * 18); q.stroke(); } // barbels
+    q.restore();
+    return head;
+  }
+  function drawLeviathan(g, mo, t) {
+    const sc = levScale(), k = sc * 0.42, cw = Math.ceil(LV.w * k), ch = Math.ceil(LV.h * k);
+    if (!levCv) levCv = document.createElement('canvas');
+    if (levCv.width !== cw || levCv.height !== ch) { levCv.width = cw; levCv.height = ch; }
+    const q = levCv.getContext('2d');
+    q.setTransform(1, 0, 0, 1, 0, 0); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, cw, ch); q.setTransform(k, 0, 0, k, -LV.x0 * k, -LV.y0 * k);
+    const head = paintLeviathan(q, t, mo.ph);
+    // distance: wash it with the colour of the water
+    q.globalCompositeOperation = 'source-atop'; q.fillStyle = 'rgba(24,128,204,.22)'; q.fillRect(LV.x0, LV.y0, LV.w, LV.h); q.globalCompositeOperation = 'source-over';
+    g.save(); g.translate(mo.x, mo.y); g.scale(mo.dir * sc, sc); g.globalAlpha = 0.74; g.drawImage(levCv, LV.x0, LV.y0, LV.w, LV.h);
+    // the one thing that carries across the distance: a narrow glowing eye
+    g.translate(head.x, head.y); g.rotate(head.a); g.globalAlpha = 0.95; g.fillStyle = '#b8fff0'; g.beginPath(); g.moveTo(88, -29); g.quadraticCurveTo(108, -42, 132, -30); g.quadraticCurveTo(108, -22, 88, -29); g.fill();
+    g.fillStyle = '#06324a'; U.ellipse(g, 112, -31, 2.2, 6); g.fill();
+    g.restore();
+  }
   function drawMonster(g, t) {
-    const mo = monster; if (!mo) return;
-    const S = mo.kind === 'kraken' ? 1.4 : 1.1; g.save(); g.translate(mo.x, mo.y); g.scale(mo.dir * S, S); g.globalAlpha = 0.55;
+    const mo = monster; if (!mo) { if (levCv) { levCv.width = levCv.height = 0; levCv = null; } return; }
+    if (mo.kind === 'serpent') { drawLeviathan(g, mo, t); return; }
+    const S = 1.4; g.save(); g.translate(mo.x, mo.y); g.scale(mo.dir * S, S); g.globalAlpha = 0.55;
     const body = '#0a2238', body2 = '#0d2b46';
-    if (mo.kind === 'kraken') {
-      // mantle goes first, arms trail behind (-x)
-      g.fillStyle = body; g.beginPath(); g.moveTo(230, 0); g.quadraticCurveTo(200, -70, 40, -64); g.quadraticCurveTo(-60, -58, -90, -20); g.lineTo(-90, 20); g.quadraticCurveTo(-60, 58, 40, 64); g.quadraticCurveTo(200, 70, 230, 0); g.fill();
-      g.beginPath(); g.moveTo(170, -30); g.lineTo(260, -90); g.lineTo(220, 0); g.lineTo(260, 90); g.lineTo(170, 30); g.fill(); // fins
-      g.fillStyle = body2; for (let k = 0; k < 7; k++) { U.circle(g, 140 - k * 30, -30 + (k % 3) * 22, 8 + (k % 2) * 4); g.fill(); }
-      g.lineCap = 'round';
-      for (let i = 0; i < 10; i++) {
-        const long = i >= 8, len = long ? 620 : 300 + (i % 4) * 40, y0 = -34 + (i % 8) * 10, segs = 18;
-        let px = -90, py = y0;
-        for (let s = 1; s <= segs; s++) {
-          const f = s / segs, x = -90 - f * len, y = y0 * (1 + f * 1.8) + Math.sin(t * 1.3 + i * 0.9 - f * 5) * 26 * f;
-          g.strokeStyle = body; g.lineWidth = (long ? 9 : 16) * (1 - f * 0.85) + 1; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y;
-        }
-        if (long) { g.fillStyle = body; U.ellipse(g, px, py, 22, 11); g.fill(); }
+    // mantle goes first, arms trail behind (-x)
+    g.fillStyle = body; g.beginPath(); g.moveTo(230, 0); g.quadraticCurveTo(200, -70, 40, -64); g.quadraticCurveTo(-60, -58, -90, -20); g.lineTo(-90, 20); g.quadraticCurveTo(-60, 58, 40, 64); g.quadraticCurveTo(200, 70, 230, 0); g.fill();
+    g.beginPath(); g.moveTo(170, -30); g.lineTo(260, -90); g.lineTo(220, 0); g.lineTo(260, 90); g.lineTo(170, 30); g.fill(); // fins
+    g.fillStyle = body2; for (let k = 0; k < 7; k++) { U.circle(g, 140 - k * 30, -30 + (k % 3) * 22, 8 + (k % 2) * 4); g.fill(); }
+    g.lineCap = 'round';
+    for (let i = 0; i < 10; i++) {
+      const long = i >= 8, len = long ? 620 : 300 + (i % 4) * 40, y0 = -34 + (i % 8) * 10, segs = 18;
+      let px = -90, py = y0;
+      for (let s = 1; s <= segs; s++) {
+        const f = s / segs, x = -90 - f * len, y = y0 * (1 + f * 1.8) + Math.sin(t * 1.3 + i * 0.9 - f * 5) * 26 * f;
+        g.strokeStyle = body; g.lineWidth = (long ? 9 : 16) * (1 - f * 0.85) + 1; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y;
       }
-      // a single glowing eye
-      g.globalAlpha = 0.9; g.globalCompositeOperation = 'lighter'; U.glow(g, -60, -18, 34, 'rgba(255,190,70,A)', 0.55); g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#ffcf6a'; U.circle(g, -60, -18, 11); g.fill(); g.fillStyle = '#1a0c00'; U.ellipse(g, -60, -18, 2.5, 9); g.fill();
-    } else {
-      // sea serpent: a long ridged body that ripples behind a horned head
-      const L = 1100, pts = [];
-      for (let s = 0; s <= L; s += 16) pts.push([-s, Math.sin(t * 1.4 - s * 0.009) * 46 * Math.min(1, s / 200)]);
-      for (let i = pts.length - 1; i >= 0; i--) { const f = i / (pts.length - 1), r = 44 * (1 - f * 0.86) + 4; g.fillStyle = i % 2 ? body : body2; U.circle(g, pts[i][0], pts[i][1], r); g.fill(); }
-      g.fillStyle = body; for (let i = 3; i < pts.length - 4; i += 4) { const f = i / (pts.length - 1), r = 44 * (1 - f * 0.86) + 4, [x, y] = pts[i]; g.beginPath(); g.moveTo(x - r * 0.6, y - r * 0.8); g.lineTo(x, y - r * 1.9); g.lineTo(x + r * 0.6, y - r * 0.8); g.fill(); }
-      g.beginPath(); g.moveTo(-10, -30); g.quadraticCurveTo(90, -46, 150, -6); g.lineTo(120, 6); g.quadraticCurveTo(80, 30, -10, 34); g.fill(); // head
-      g.beginPath(); g.moveTo(20, -36); g.lineTo(-40, -96); g.lineTo(0, -30); g.fill(); g.beginPath(); g.moveTo(50, -38); g.lineTo(10, -88); g.lineTo(36, -34); g.fill(); // horns
-      g.globalAlpha = 0.9; g.globalCompositeOperation = 'lighter'; U.glow(g, 82, -18, 26, 'rgba(120,255,220,A)', 0.6); g.globalCompositeOperation = 'source-over';
-      g.fillStyle = '#9fffe0'; U.ellipse(g, 82, -18, 8, 4); g.fill();
+      if (long) { g.fillStyle = body; U.ellipse(g, px, py, 22, 11); g.fill(); }
     }
+    // a single glowing eye
+    g.globalAlpha = 0.9; g.globalCompositeOperation = 'lighter'; U.glow(g, -60, -18, 34, 'rgba(255,190,70,A)', 0.55); g.globalCompositeOperation = 'source-over';
+    g.fillStyle = '#ffcf6a'; U.circle(g, -60, -18, 11); g.fill(); g.fillStyle = '#1a0c00'; U.ellipse(g, -60, -18, 2.5, 9); g.fill();
     g.restore();
   }
   function drawDiver(g, t) {

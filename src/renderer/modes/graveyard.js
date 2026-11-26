@@ -4,10 +4,11 @@
 // glowing door, jack-o'-lanterns. A haunted mansion sits on the far hill, fog rolls along the ground, clouds slide
 // over the moon, bats circle, will-o'-wisps bob over the graves and ghosts drift about.
 // Cursor = a lantern (ghosts flee it, bats follow it), click = lightning (and a ghost climbs out of the ground).
+// Big event: the Headless Horseman gallops across the whole sky at moon height, lantern-pumpkin held high.
 Modes.graveyard = function (E) {
   const TAU = U.TAU;
   let bg = null, fog = null, moonSpr = null, moon = null, mansion = [], hills = [], lights = [], wisps = [], ghosts = [], bats = [], crows = [], clouds = [], owl = null;
-  let bolt = null, flash = 0, quipCool = 6, blinkT = 3, graves = [], hands = [], zombie = null, zombieT = 18, dirt = [];
+  let rider = null, riderT = 45, embers = [], riderCv = null, riderRim = null, bolt = null, flash = 0, quipCool = 6, blinkT = 3, graves = [], hands = [], zombie = null, zombieT = 18, dirt = [];
   const groundY = () => E.h - (E.safeBottom || 0) - 40;
 
   function deadTree(g, x, y, s, q) {
@@ -124,10 +125,102 @@ Modes.graveyard = function (E) {
       else if (z.state === 'walk') { z.x += z.dir * 5 * dt; if (Math.abs(z.x - z.x0) > 30) z.dir *= -1; if (m.power > 0.3 && Math.hypot(m.x - z.x, m.y - (z.y - 25)) < 140) z.dir = Math.sign(m.x - z.x) || 1; if (z.t > 9) { z.state = 'down'; z.x = z.x0; } }
       else { z.rise -= dt * 0.5; if (z.rise <= 0) { zombie = null; zombieT = U.rand(35, 70); } } }
     for (let i = dirt.length - 1; i >= 0; i--) { const p = dirt[i]; p.t += dt; p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.8) dirt.splice(i, 1); }
+    updRider(dt);
     if (bolt) { bolt.t += dt; if (bolt.t > 0.45) bolt = null; }
     for (const mw of mansion) if (Math.random() < dt * 0.15) mw.on = !mw.on;
   }
 
+  // ------------------------------------------------------------ big event: the Headless Horseman
+  // He gallops across the night sky on a black horse, lantern-pumpkin held high, hooves striking sparks of ghost-fire:
+  // level with the moon, in from one edge of the screen and out of the other, always in front of the hills.
+  const RIDER_S = 1.75, RIDE_SECONDS = 11;
+  function updRider(dt) {
+    riderT -= dt;
+    if (!rider && riderT < 0) { riderT = U.rand(110, 170);
+      const dir = Math.random() < 0.5 ? 1 : -1, y = Math.max(moon.y + 20, 190), x0 = dir > 0 ? -220 : E.w + 220; // 190: the pumpkin stays on screen
+      rider = { x: x0, x0, x1: dir > 0 ? E.w + 220 : -220, y0: y, y, dir, S: RIDER_S, ph: 0, t: 0, dur: RIDE_SECONDS };
+      if (quipCool < 0) { E.say(E.w / 2, y + 120, U.pick(['Hoofbeats... in the SKY? Oh no. Not him again.', 'Somebody tell him the party was last night.', 'He is still looking for his head. Nobody has the heart to tell him.']), 3); quipCool = 8; } }
+    for (let i = embers.length - 1; i >= 0; i--) { const e = embers[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 30 * dt; if (e.t > e.life) embers.splice(i, 1); }
+    const r = rider; if (!r) return; r.t += dt; r.ph += dt * 9;
+    const k = r.t / r.dur; r.x = U.lerp(r.x0, r.x1, k); r.y = r.y0 + Math.sin(r.ph) * 3;
+    if (embers.length < 90) for (let i = 0; i < 2; i++) embers.push({ x: r.x - r.dir * U.rand(10, 30), y: r.y + 30, vx: -r.dir * U.rand(20, 60), vy: U.rand(-20, 10), t: 0, life: U.rand(0.6, 1.2), c: Math.random() < 0.6 ? '120,255,140' : '255,150,50' });
+    for (const bt of bats) if (Math.hypot(bt.x - r.x, bt.y - r.y) < 160) { bt.vx += (bt.x - r.x) * 4 * dt; bt.vy += (bt.y - r.y) * 4 * dt; }
+    if (k > 1) { rider = null; if (riderCv) { riderCv.width = riderCv.height = 0; riderRim.width = riderRim.height = 0; riderCv = riderRim = null; } } // free the stamp canvases between rides
+  }
+  // the Headless Horseman: a black silhouette like the rest of the graveyard, rim-lit by the moon. A proper galloping
+  // horse (deep chest, arched neck, long head, jointed legs in a flying gallop, wild mane and tail), the rider leaning
+  // into the ride with a billowing ragged cape, green ghost-fire smoking from his empty collar and from every hoof,
+  // and the carved pumpkin held high as his lantern.
+  function drawRider(g, t) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const e of embers) { const a = 1 - e.t / e.life, s = e.s || 1; U.glow(g, e.x, e.y, (6 + a * 10) * s, `rgba(${e.c},A)`, 0.55 * a);
+      g.fillStyle = `rgba(${e.c},${0.7 * a})`; g.beginPath(); g.moveTo(e.x, e.y - (5 + a * 6) * s); g.quadraticCurveTo(e.x + 3 * s, e.y, e.x, e.y + 2 * s); g.quadraticCurveTo(e.x - 3 * s, e.y, e.x, e.y - (5 + a * 6) * s); g.fill(); }
+    g.restore();
+    const r = rider; if (!r) return; const S = r.S, ph = r.ph, al = 1;
+    const legPose = (g, a1, a2, x, y, L1, L2, w1, w2) => { const kx = x + Math.sin(a1) * L1, ky = y + Math.cos(a1) * L1, fx = kx + Math.sin(a1 + a2) * L2, fy = ky + Math.cos(a1 + a2) * L2;
+      g.lineWidth = w1; g.beginPath(); g.moveTo(x, y); g.lineTo(kx, ky); g.stroke(); g.lineWidth = w2; g.beginPath(); g.moveTo(kx, ky); g.lineTo(fx, fy); g.stroke();
+      g.beginPath(); g.ellipse(fx + Math.sin(a1 + a2 + 1.2) * 1.5, fy + 1, 3.4, 2.4, a1 + a2, 0, TAU); g.fill(); return [fx, fy]; };
+    const hooves = [];
+    const CW = 260, CH = 190, OX = 100, OY = 110, k = 2; // local box -100..160 x -110..80, rendered at 2x
+    if (!riderCv) { riderCv = document.createElement('canvas'); riderCv.width = CW * k; riderCv.height = CH * k; riderRim = document.createElement('canvas'); riderRim.width = CW * k; riderRim.height = CH * k; }
+    const outer = g; const body = (col) => { const g = riderCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, riderCv.width, riderCv.height); g.setTransform(k, 0, 0, k, OX * k, OY * k);
+      g.save(); g.fillStyle = col; g.strokeStyle = col; g.lineCap = 'round'; g.lineJoin = 'round';
+      // tail: a long wild plume streaming back
+      g.beginPath(); g.moveTo(-36, -8); g.bezierCurveTo(-54, -22 + Math.sin(ph) * 4, -72, -8 + Math.sin(ph + 1) * 8, -88, -14 + Math.sin(ph + 2) * 10); g.bezierCurveTo(-74, -2 + Math.sin(ph + 1.5) * 6, -60, 6, -38, 2); g.closePath(); g.fill();
+      g.lineWidth = 1.4; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(-60 - k * 5, -8 + k * 2); g.quadraticCurveTo(-76 - k * 4, -4 + Math.sin(ph + k) * 6, -90 - k * 2, 2 + k * 3 + Math.sin(ph * 1.3 + k) * 6); g.stroke(); }
+      // far legs (one pair a beat behind the near pair)
+      const c = Math.sin(ph), c2 = Math.sin(ph + 0.7), lift = (v) => Math.max(0, v);
+      hooves.push(legPose(g, 0.2 + 0.8 * c2, -0.3 - 1.4 * lift(-Math.cos(ph + 0.7)), 26, 8, 16, 16, 5, 3.6));
+      hooves.push(legPose(g, -0.25 - 0.75 * c2, 0.4 + 1.1 * lift(Math.cos(ph + 0.7)), -30, 6, 17, 17, 6, 3.6));
+      // barrel: deep chest, a dip behind the withers, a round rump
+      g.beginPath(); g.moveTo(30, -6); g.bezierCurveTo(26, -17, 2, -15, -20, -13); g.bezierCurveTo(-34, -15, -44, -4, -38, 7); g.bezierCurveTo(-34, 15, -18, 16, 0, 15); g.bezierCurveTo(18, 16, 31, 10, 30, -6); g.fill();
+      g.beginPath(); g.ellipse(-30, 2, 13, 12, 0, 0, TAU); g.fill(); // haunch
+      // neck + head
+      g.beginPath(); g.moveTo(12, -12); g.quadraticCurveTo(24, -30, 34, -40); g.lineTo(44, -34); g.quadraticCurveTo(44, -16, 32, 8); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(31, -40); g.quadraticCurveTo(38, -47, 44, -45); g.quadraticCurveTo(58, -36, 66, -24); g.quadraticCurveTo(67, -16, 59, -17); g.quadraticCurveTo(50, -21, 40, -28); g.closePath(); g.fill();
+      for (const o of [0, 3]) { g.beginPath(); g.moveTo(35 + o, -44); g.lineTo(35 + o, -53); g.lineTo(39 + o, -45); g.fill(); } // ears
+      // mane: a solid crest along the neck, with flame-like locks flying back off it
+      g.beginPath(); g.moveTo(36, -42); g.quadraticCurveTo(22, -36, 6, -12); g.lineTo(18, -9); g.quadraticCurveTo(28, -26, 40, -36); g.closePath(); g.fill();
+      for (let k = 0; k < 5; k++) { const bx = 34 - k * 4.6, by = -40 + k * 6, w = Math.sin(ph * 1.2 + k); g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx - 8, by - 6 + w * 2, bx - 15 - k, by - 3 + w * 4); g.quadraticCurveTo(bx - 7, by + 2, bx - 1, by + 5); g.fill(); }
+      // near legs
+      hooves.push(legPose(g, 0.25 + 0.85 * c, -0.3 - 1.5 * lift(-Math.cos(ph)), 22, 9, 17, 17, 5.5, 3.8));
+      hooves.push(legPose(g, -0.3 - 0.8 * c, 0.45 + 1.2 * lift(Math.cos(ph)), -26, 8, 18, 17, 7, 3.8));
+      // the rider: leg along the flank, torso leaning into the gallop, broad shoulders, high collar, no head
+      g.lineWidth = 6; g.beginPath(); g.moveTo(-6, -16); g.lineTo(8, -6); g.lineTo(4, 10); g.stroke(); g.beginPath(); g.ellipse(6, 11, 5, 2.6, 0.2, 0, TAU); g.fill(); // leg + boot in the stirrup
+      g.beginPath(); g.moveTo(-12, -14); g.quadraticCurveTo(-12, -32, -4, -46); g.lineTo(10, -48); g.quadraticCurveTo(10, -30, 6, -14); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(-8, -46); g.lineTo(-9, -53); g.lineTo(-3, -48); g.lineTo(4, -54); g.lineTo(7, -48); g.lineTo(13, -52); g.lineTo(11, -45); g.closePath(); g.fill(); // ragged high collar
+      // cape: billowing folds behind him, ragged hem
+      const cw = (k) => Math.sin(ph * 0.9 + k) * 5;
+      g.beginPath(); g.moveTo(-6, -47); g.bezierCurveTo(-24, -52 + cw(0), -44, -44 + cw(1), -66, -38 + cw(2)); g.lineTo(-60, -33 + cw(2.5)); g.lineTo(-70, -28 + cw(3)); g.lineTo(-58, -25 + cw(3.4)); g.lineTo(-64, -18 + cw(4)); g.bezierCurveTo(-42, -22 + cw(4.5), -22, -24, -8, -22); g.closePath(); g.fill();
+      // arms: one holds the reins, one raises the lantern
+      g.lineWidth = 4.5; g.beginPath(); g.moveTo(6, -40); g.lineTo(22, -30); g.lineTo(40, -32); g.stroke();
+      // no reins/stick: the raised arm holds only the pumpkin lantern
+      g.lineWidth = 5; g.beginPath(); g.moveTo(4, -44); g.lineTo(17, -50); g.lineTo(27, -62); g.stroke(); g.beginPath(); g.ellipse(28, -64, 3.4, 3, 0, 0, TAU); g.fill(); // shoulder, elbow, gloved fist
+      g.restore(); };
+    void outer;
+    // rim light first (pale moonlight up-left), a faint halo, then the black silhouette over it
+    body('#06070e');
+    { const rg = riderRim.getContext('2d'); rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = 'copy'; rg.drawImage(riderCv, 0, 0); rg.globalCompositeOperation = 'source-in'; rg.fillStyle = 'rgba(180,198,245,.85)'; rg.fillRect(0, 0, riderRim.width, riderRim.height); rg.globalCompositeOperation = 'source-over'; }
+    const stamp = (cv, ox, oy) => { g.save(); g.globalAlpha = al; g.translate(r.x + ox, r.y + oy); g.scale(r.dir * S, S); g.drawImage(cv, -OX, -OY, CW, CH); g.restore(); };
+    stamp(riderRim, -1.8, -1.8); stamp(riderCv, 0, 0);
+    // ghost-fire: from the empty collar and from each hoof
+    const nx = r.x + r.dir * 2 * S, ny = r.y - 52 * S;
+    g.save(); g.globalAlpha = al; g.globalCompositeOperation = 'lighter'; U.glow(g, nx, ny - 6, 22 * S / 1.5, 'rgba(110,255,150,A)', 0.55);
+    for (let k = 0; k < 3; k++) { const f = (t * 2 + k / 3) % 1; g.fillStyle = `rgba(150,255,170,${0.6 * (1 - f)})`; g.beginPath(); const fx = nx - r.dir * f * 18 + Math.sin(t * 9 + k) * 3, fy = ny - f * 26; g.moveTo(fx, fy - 9); g.quadraticCurveTo(fx + 4, fy, fx, fy + 3); g.quadraticCurveTo(fx - 4, fy, fx, fy - 9); g.fill(); }
+    for (const [hx, hy] of hooves.slice(0, 4)) { const wx = r.x + r.dir * hx * S, wy = r.y + hy * S; U.glow(g, wx, wy, 14, 'rgba(110,255,150,A)', 0.5); }
+    U.glow(g, r.x + r.dir * 50 * S, r.y - 36 * S, 5, 'rgba(255,60,40,A)', 0.9); // the horse's eye
+    g.restore();
+    // the pumpkin lantern
+    const ps = S / 1.15, px = r.x + r.dir * 29 * S, py = r.y - 64 * S - 9 * ps; // held up in his fist, not on a pole
+    g.save(); g.globalAlpha = al; g.globalCompositeOperation = 'lighter'; U.glow(g, px, py, 60 * ps, 'rgba(255,140,30,A)', 0.7 + Math.sin(t * 13) * 0.1); g.restore();
+    g.save(); g.globalAlpha = al; g.translate(px, py); g.scale(ps, ps);
+    g.fillStyle = '#e06a10'; U.ellipse(g, -4, 0, 7, 8.5); g.fill(); U.ellipse(g, 4, 0, 7, 8.5); g.fill(); g.fillStyle = '#ff8a1a'; U.ellipse(g, 0, 0, 7.5, 9); g.fill();
+    g.strokeStyle = 'rgba(150,60,0,.6)'; g.lineWidth = 0.8; for (const x of [-4, 4]) { g.beginPath(); g.moveTo(x, -8); g.quadraticCurveTo(x * 1.4, 0, x, 8); g.stroke(); }
+    g.fillStyle = '#3a2a10'; g.fillRect(-1, -12, 2, 4.5);
+    g.fillStyle = '#fff1a0'; g.beginPath(); g.moveTo(-6, -2); g.lineTo(-3, -6); g.lineTo(-1, -2); g.moveTo(1, -2); g.lineTo(4, -6); g.lineTo(6, -2); g.fill();
+    g.beginPath(); g.moveTo(-6, 2); g.lineTo(-3, 5); g.lineTo(0, 3); g.lineTo(3, 5); g.lineTo(6, 2); g.lineTo(3, 3.5); g.lineTo(0, 1.6); g.lineTo(-3, 3.5); g.closePath(); g.fill();
+    g.restore();
+  }
   function drawHand(g, x, y, h, s, ph, t, dir) {
     if (h < 0.02) return; const K = 0.4; g.fillStyle = '#120f0c'; U.ellipse(g, x, y + 1, 9 * s, 3 * s); g.fill(); g.save(); g.beginPath(); g.rect(x - 20, y - 60, 40, 60); g.clip(); g.translate(x, y + (1 - h) * 70 * s * K); g.scale(s * dir * K, s * K);
     const claw = Math.sin(t * 2.2 + ph), sway = Math.sin(t * 0.9 + ph) * 0.12; g.rotate(sway);
@@ -172,6 +265,7 @@ Modes.graveyard = function (E) {
     g.fillStyle = '#ffd36b'; for (const mw of mansion) if (mw.on) g.fillRect(mw.x - 3.5, mw.y - 4.5, 7, 9);
     for (const b of bats) { const f = Math.sin(b.ph); g.save(); g.translate(b.x, b.y); g.scale(b.vx < 0 ? -1 : 1, 1); g.fillStyle = '#05060d'; U.ellipse(g, 0, 0, 5, 3); g.fill(); g.beginPath(); g.moveTo(-2, 0); g.lineTo(-10, -6 * f); g.lineTo(-14, -2 * f); g.lineTo(-8, 2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(2, 0); g.lineTo(10, -6 * f); g.lineTo(14, -2 * f); g.lineTo(8, 2); g.closePath(); g.fill(); g.restore(); }
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
+    drawRider(g, t); // in front of the hills: he never disappears behind a mountain
     for (const hd of hands) drawHand(g, hd.x, hd.y, hd.h, hd.s, hd.ph, t, hd.dir);
     if (zombie) drawZombie(g, zombie, t);
     g.fillStyle = '#1a1410'; for (const p of dirt) { U.circle(g, p.x, p.y, 2); g.fill(); }
@@ -195,5 +289,5 @@ Modes.graveyard = function (E) {
     bolt = { pts, t: 0 }; flash = 1; ghosts.push(newGhost(x, y)); if (ghosts.length > 7) ghosts.shift();
     E.say(x, y - 20, U.pick(['something woke up. it is grumpy.', 'who disturbs my eternal nap?', 'the dead would like a word']), 2.4);
   }
-  return { update, draw, click, resize() { makeBg(); init(); terrain.tick(); } };
+  return { dbg: () => ({ rider, summon(k) { if (k === 'horseman') riderT = 0; } }), update, draw, click, resize() { makeBg(); init(); terrain.tick(); } };
 };

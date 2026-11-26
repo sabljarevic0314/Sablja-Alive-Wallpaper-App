@@ -7,6 +7,7 @@
 // swimming through the sky. Up close: flying cars with light trails, a police spinner, an ad blimp, rain, a wet
 // street reflecting the neon, umbrella-carrying pedestrians, steam vents and a ramen stall.
 // Cursor = police drone with a searchlight, click = a glitch surge (the whole city stutters).
+// Big event: a citywide hack - blackout, then the city lights turn red and grinning evil smileys take over the boards.
 Modes.neon = function (E) {
   const TAU = U.TAU;
   const NEON = ['#ff2bd6', '#00e5ff', '#ffe600', '#7cff4f', '#ff5a3c', '#b56bff', '#ff3d7f', '#38ffd1'];
@@ -240,6 +241,7 @@ Modes.neon = function (E) {
   function update(dt) {
     if (bgKey !== E.w + 'x' + E.h) makeBg();
     terrain.tick(); const W = E.w, H = E.h, m = E.mouse, sy = streetY(); quipCool -= dt; surge = Math.max(0, surge - dt);
+    updHack(dt);
     for (const s of streams) { s.x += s.dir * s.sp * dt; if (s.x > W + 10) s.x = -10; if (s.x < -10) s.x = W + 10; }
     for (let i = 0; i < cars.length; i++) { const c = cars[i]; c.x += c.sp * dt; c.bob += dt; c.trail.push([c.x - c.dir * 22 * (0.6 + c.z * 0.7), c.y + Math.sin(c.bob * 2) * 2]); if (c.trail.length > 18) c.trail.shift(); if (c.x < -160 || c.x > W + 160) cars[i] = mkCar(false); }
     for (const p of rain) { p.y += p.v * dt; p.x -= p.v * 0.12 * dt; if (p.y > sy + 10) { if (p.z > 0.55) splash.push({ x: p.x, y: sy + 2 + Math.random() * 14, t: 0 }); p.y = -30; p.x = Math.random() * (W + 120); } }
@@ -312,6 +314,113 @@ Modes.neon = function (E) {
     g.restore();
   }
 
+  // ------------------------------------------------------------ big event: the citywide hack
+  // The city glitches and blacks out, and its lights come back bright red: grinning evil smileys take over the billboards
+  // and one big board on a building. Then another blackout and everything reboots.
+  const HK = { warn: 1.6, black: 2.8, on: 15, off: 16.2, end: 17.8 }; // seconds into the event
+  let hack = null, hackT = 90, evilSpr = null;
+  // what the intruder puts up on the screens (two short lines each); a different set of three every time
+  const TAUNTS = [['PASSWORD123?', 'REALLY?'], ['I SAW YOUR', 'SEARCH HISTORY'], ['47 TABS OPEN.', 'SEEK HELP.'], ['SMILE.', 'YOUR WEBCAM IS ON'], ['YOU SKIPPED', 'THE UPDATE. TWICE.'], ['I AGREED TO', 'THE TERMS FOR YOU'], ['final_v2_REAL.doc', 'WE NEED TO TALK'], ['YOUR ANTIVIRUS', 'SAYS HI. TO ME.']];
+  // an evil smiley as a NEON SIGN: bent glass tubes only (ring, slanted eyes, brows, a fanged grin), each drawn as a
+  // wide soft glow, a saturated tube and a hot white core
+  const evilFace = () => evilSpr || (evilSpr = U.sprite(256, (g) => {
+    const tubes = () => {
+      g.beginPath(); g.arc(0, 0, 98, 0, TAU); g.stroke();
+      for (const sd of [-1, 1]) {
+        g.beginPath(); g.moveTo(sd * 70, -62); g.lineTo(sd * 14, -34); g.stroke(); // brow, diving to the middle
+        g.beginPath(); g.moveTo(sd * 62, -40); g.lineTo(sd * 18, -18); g.quadraticCurveTo(sd * 38, 2, sd * 58, -12); g.closePath(); g.stroke(); // eye
+        g.beginPath(); g.moveTo(sd * 40, -22); g.lineTo(sd * 38, -14); g.stroke(); // pupil
+      }
+      g.beginPath(); g.moveTo(-72, 14); g.quadraticCurveTo(0, 44, 72, 14); g.quadraticCurveTo(52, 76, 0, 78); g.quadraticCurveTo(-52, 76, -72, 14); g.closePath(); g.stroke();
+      g.beginPath(); g.moveTo(-60, 34); for (const [x, y] of [[-44, 52], [-30, 42], [-15, 60], [0, 44], [15, 60], [30, 42], [44, 52], [60, 34]]) g.lineTo(x, y); g.stroke(); // fangs
+    };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, col] of [[22, 'rgba(255,10,40,.16)'], [13, 'rgba(255,20,50,.35)'], [7, '#ff1f3d'], [2.4, '#ffd9de']]) { g.strokeStyle = col; g.lineWidth = w; tubes(); }
+  }));
+  // the big board: the largest free stretch of building facade (or, failing that, a billboard on a rooftop)
+  function boardSpot() {
+    const sy = streetY(), clear = (x, y, w, h) => !E.icons.some((ic) => ic.grow > 0.05 && x < ic.cx + 50 && x + w > ic.cx - 50 && y < ic.cy + 74 && y + h > ic.cy - 42);
+    for (const bw of [400, 340, 290, 240, 190, 150].map((v) => v * U.clamp(E.h / 1392, 0.7, 1.4))) {
+      const bh = bw * 0.8; let best = null;
+      for (const tw of towers) for (let x = tw.x0 + 8; x <= tw.x1 - bw - 8; x += 20) for (let y = tw.top + 14; y <= sy - bh - 60; y += 20) {
+        if (x < 8 || x + bw > E.w - 8 || !clear(x, y, bw, bh)) continue;
+        const score = -Math.abs(y + bh / 2 - E.h * 0.45) - Math.abs(x + bw / 2 - E.w / 2) * 0.4;
+        if (!best || score > best.score) best = { x, y, w: bw, h: bh, score, roof: 0 };
+      }
+      if (best) return best;
+      for (const tw of towers) { const x = (tw.x0 + tw.x1 - bw) / 2, y = tw.top - bh - 40; if (x > 8 && x + bw < E.w - 8 && y > 20 && clear(x, y, bw, bh)) return { x, y, w: bw, h: bh, roof: tw.top }; }
+      for (const u of [0.5, 0.25, 0.75, 0.1, 0.9]) { const x = E.w * u - bw / 2, y = E.h * 0.28; if (x > 8 && x + bw < E.w - 8 && clear(x, y, bw, sy - y)) return { x, y, w: bw, h: bh, roof: sy }; }
+    }
+    return null;
+  }
+  // Only what is LIT turns red (windows, LEDs, neon, signs, lamps): an SVG filter picks every pixel whose brightest
+  // channel is high and repaints it red at the same brightness; dark walls, sky and smog keep the city's own colours.
+  function redFilter() {
+    if (!document.getElementById('neon-hack')) {
+      const only = (c) => [0, 1, 2].map(() => c).join(' ') + ' 0 0 0 1 0';
+      const box = document.createElement('div'); box.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      box.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"><filter id="neon-hack" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">'
+        + '<feColorMatrix in="SourceGraphic" values="' + only('1 0 0 0 0') + '" result="r"/><feColorMatrix in="SourceGraphic" values="' + only('0 1 0 0 0') + '" result="g"/><feColorMatrix in="SourceGraphic" values="' + only('0 0 1 0 0') + '" result="b"/>'
+        + '<feBlend in="r" in2="g" mode="lighten" result="rg"/><feBlend in="rg" in2="b" mode="lighten" result="max"/>'
+        + '<feColorMatrix in="max" values="1.15 0 0 0 0.04  0.07 0 0 0 0  0.12 0 0 0 0  0 0 0 0 1" result="red"/>'
+        + '<feColorMatrix in="max" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  4.5 0 0 0 -1.5" result="bright"/>'
+        + '<feColorMatrix in="SourceGraphic" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -6 6 0 0 -0.25" result="greenish"/><feMerge result="lit"><feMergeNode in="bright"/><feMergeNode in="greenish"/></feMerge>'
+        + '<feComposite in="red" in2="lit" operator="in" result="redlit"/><feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="redlit"/></feMerge></filter></svg>';
+      document.body.appendChild(box);
+    }
+    return 'url(#neon-hack)';
+  }
+  function updHack(dt) {
+    hackT -= dt;
+    if (!hack && hackT < 0) { hackT = U.rand(160, 240); const mix = TAUNTS.slice().sort(() => Math.random() - 0.5); hack = { t: 0, board: boardSpot(), seed: Math.random() * 99, taunts: mix.slice(0, 3) }; }
+    const k = hack; if (!k) return; const was = k.t; k.t += dt;
+    const crossed = (at) => was < at && k.t >= at;
+    if (k.t < HK.warn) surge = Math.max(surge, 0.2 + k.t / HK.warn * 0.6);
+    if (crossed(0.2) && cars.length) { const c = U.pick(cars); E.say(U.clamp(c.x, 80, E.w - 80), c.y - 16, 'uh... why is my dashboard laughing?', 1.6); }
+    const bx = k.board ? k.board.x + k.board.w / 2 : E.w / 2, by = k.board ? k.board.y + 20 : E.h * 0.3;
+    if (crossed(HK.black + 0.7)) E.say(bx, by, U.pick(['Relax. I only borrowed the whole city.', 'Your firewall was adorable.', 'Nice city. It would be a shame if someone themed it.']), 3.6);
+    if (crossed(HK.black + 5.5) && stall) E.say(stall.x, streetY() - 50, U.pick(['My toaster just called me a loser.', 'Do not pay the ransom, it only takes ramen.', 'Have we tried turning the CITY off and on?']), 3);
+    if (crossed(HK.black + 9)) E.say(bx, by, U.pick(['I will be back. I saved your password.', 'Same time tomorrow? :)']), 2.6);
+    if (crossed(HK.off)) surge = 1.1;
+    if (k.t > HK.end) { hack = null; surge = Math.max(surge, 0.4); }
+  }
+  function drawHack(g, t) {
+    const k = hack; if (!k) return; const W = E.w, H = E.h, h = k.t, face = evilFace();
+    if (h >= HK.black - 0.2 && h < HK.off) {
+      // the lights go red (the frame is filtered onto itself, so cars, rain and signs are all included)
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = redFilter(); g.drawImage(E.canvas, 0, 0); g.restore();
+      const pop = (i) => U.outBack(U.clamp((h - HK.black - (i % 7) * 0.12) / 0.35, 0, 1)); // screens fall one after another
+      const put = (x, y, size, i) => { const s = size * pop(i) * (1 + 0.04 * Math.sin(t * 5 + i)); if (s < 2) return; const jit = Math.sin(t * 1.7 + i * 5 + k.seed) > 0.96 ? Math.sin(t * 60) * 5 : 0; g.drawImage(face, x - s / 2 + jit, y - s / 2, s, s); };
+      const screen = (x, y, w, hh) => { g.fillStyle = '#12000a'; g.fillRect(x, y, w, hh); g.strokeStyle = '#ff1f2e'; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, hh - 2); };
+      billboards.forEach((b, i) => { screen(b.x, b.y, b.w, b.h); put(b.x + b.w / 2, b.y + b.h / 2, b.h * 1.14, i); });
+      g.font = '700 11px Consolas, "Courier New", monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
+      for (const tw of towers) for (const tk of tw.tickers || []) { g.save(); g.beginPath(); g.rect(tk.x, tk.y, tk.w, 16); g.clip(); screen(tk.x, tk.y, tk.w, 16); g.fillStyle = '#ff4650'; const msg = k.taunts.map((l) => l.join(' ')).join('   >:)   ') + '   >:)   ', mw = g.measureText(msg).width, off = (t * 60) % mw; for (let x = tk.x - off; x < tk.x + tk.w; x += mw) g.fillText(msg, x, tk.y + 8); g.restore(); }
+      const B = k.board;
+      if (B) {
+        const cx = B.x + B.w / 2, ih = B.h * 0.66;
+        if (B.roof) { g.strokeStyle = '#2b2642'; g.lineWidth = 5; g.beginPath(); for (const u of [0.18, 0.82]) { g.moveTo(B.x + B.w * u, B.y + B.h); g.lineTo(B.x + B.w * u, B.roof); } g.moveTo(B.x + B.w * 0.18, B.roof); g.lineTo(B.x + B.w * 0.82, B.y + B.h); g.stroke(); }
+        g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, cx, B.y + B.h / 2, B.w * 0.85, 'rgba(255,20,40,A)', 0.3); g.restore();
+        g.fillStyle = '#1d1736'; g.fillRect(B.x - 8, B.y - 8, B.w + 16, B.h + 16); screen(B.x, B.y, B.w, B.h); // bolted frame + screen
+        g.fillStyle = '#6a6488'; for (const [x, y] of [[B.x - 4, B.y - 4], [B.x + B.w + 4, B.y - 4], [B.x - 4, B.y + B.h + 4], [B.x + B.w + 4, B.y + B.h + 4]]) g.fillRect(x - 2, y - 2, 4, 4);
+        g.save(); g.beginPath(); g.rect(B.x + 3, B.y + 3, B.w - 6, B.h - 6); g.clip();
+        put(cx, B.y + ih / 2 + 4, ih * 1.2, 0);
+        { const each = (HK.off - HK.black - 0.4) / k.taunts.length, run = Math.max(0, h - HK.black - 0.4), lines = k.taunts[Math.min(k.taunts.length - 1, Math.floor(run / each))];
+          let chars = Math.floor((run % each) * 26); // typed out letter by letter
+          const font = (px) => { g.font = '900 ' + px + 'px Consolas, "Courier New", monospace'; };
+          let px = Math.round(B.w * 0.105); font(px); while (px > 10 && Math.max(...lines.map((l) => g.measureText(l).width)) > B.w - 22) font(--px);
+          g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#ff5a62';
+          lines.forEach((l, q) => { const part = l.slice(0, Math.max(0, chars)), x = cx - g.measureText(l).width / 2, y = B.y + B.h * 0.76 + q * B.h * 0.145; if (part) g.fillText(part, x, y); if (chars >= 0 && chars < l.length && Math.floor(t * 6) % 2) g.fillRect(x + g.measureText(part).width + 2, y - px / 2, px * 0.5, px); chars -= l.length; });
+        }
+        if (Math.sin(t * 2.3 + k.seed) > 0.85) { const v = (t * 3.7) % 1, sh = B.h * 0.07; g.drawImage(E.canvas, B.x * E.canvas.width / W, (B.y + v * (B.h - sh)) * E.canvas.width / W, B.w * E.canvas.width / W, sh * E.canvas.width / W, B.x + Math.sin(t * 21) * 14, B.y + v * (B.h - sh), B.w, sh); } // a picture tear
+        g.fillStyle = 'rgba(0,0,0,.25)'; for (let yy = B.y; yy < B.y + B.h; yy += 4) g.fillRect(B.x, yy, B.w, 1.4); // scan lines
+        g.restore();
+      }
+    }
+    // the two blackouts: into the hack, and into the reboot
+    const dark = Math.max(h < HK.black ? U.clamp((h - HK.warn) / 0.35, 0, 1) * U.clamp((HK.black - h) / 0.4, 0, 1) : 0, U.clamp((h - HK.off + 0.5) / 0.4, 0, 1) * U.clamp((HK.end - h) / 1.1, 0, 1));
+    if (dark > 0) { g.fillStyle = 'rgba(2,0,4,' + (dark * 0.96).toFixed(3) + ')'; g.fillRect(0, 0, W, H); }
+  }
+
   function draw(g) {
     const t = E.time, W = E.w, H = E.h, m = E.mouse, sy = streetY(), ty = trackY();
     g.drawImage(bg, 0, 0, W, H);
@@ -372,6 +481,7 @@ Modes.neon = function (E) {
     if (m.power > 0.05) { g.save(); g.globalAlpha = m.power; g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(drone.x, drone.y, drone.x, drone.y + 240); gr.addColorStop(0, 'rgba(210,230,255,.35)'); gr.addColorStop(1, 'rgba(210,230,255,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(drone.x - 4, drone.y + 6); g.lineTo(drone.x - 75, drone.y + 240); g.lineTo(drone.x + 75, drone.y + 240); g.lineTo(drone.x + 4, drone.y + 6); g.fill();
       const blink = Math.sin(t * 10) > 0; U.glow(g, drone.x - 16, drone.y, 12, blink ? 'rgba(255,40,60,A)' : 'rgba(40,120,255,A)', 0.9); g.globalCompositeOperation = 'source-over';
       g.translate(drone.x, drone.y); g.fillStyle = '#2b2f45'; g.beginPath(); g.roundRect(-12, -5, 24, 10, 4); g.fill(); g.strokeStyle = '#555c80'; g.lineWidth = 2; g.beginPath(); g.moveTo(-20, -8); g.lineTo(20, -8); g.stroke(); g.fillStyle = 'rgba(200,210,240,.5)'; for (const x of [-20, 20]) { U.ellipse(g, x, -9, 10 * Math.abs(Math.sin(t * 40)), 2); g.fill(); } g.restore(); }
+    drawHack(g, t);
     // glitch surge: the frame tears into offset RGB slices
     if (surge > 0) {
       const cv = E.canvas, sc = cv.width / W; g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -381,5 +491,5 @@ Modes.neon = function (E) {
     }
   }
   function click(x, y) { surge = 1.3; E.say(x, y, U.pick(['who unplugged the city?', 'have you tried turning it off and on again?', 'blackout speedrun: any%', 'reality.exe has stopped responding']), 2); }
-  return { update, draw, click, resize() { makeBg(); terrain.tick(); } };
+  return { dbg: () => ({ hack, billboards, towers, summon(k) { if (k === 'hack') hackT = 0; } }), update, draw, click, resize() { makeBg(); terrain.tick(); if (hack) hack.board = boardSpot(); } };
 };
