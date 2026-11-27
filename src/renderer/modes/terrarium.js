@@ -13,7 +13,7 @@ Modes.terrarium = function (E) {
   const TAU = U.TAU;
   let bg = null, bgKey = '', surf = [], decors = [], lines = [], tunnels = [], openings = [], plants = [], dish = null, webs = [], drops = [], branches = [], junctions = [], glows = [];
   let cork = null, bugs = [], rats = [], spiders = [], flies = [], crickets = [], pellets = [], crumbs = [], shells = [], hand = null, mist = null, fog = null, fogG = null, quipCool = 5, tinyT = 4, bigT = 45, version = -1, flyT = 6;
-  let frogs = [], snail = null, springs = [], spores = [], sporeT = 0, kittyWant = 0, kitty = null, prints = [], freeze = 0;
+  let frogs = [], snail = null, springs = [], spores = [], sporeT = 0, kittyWant = 0, kitty = null, prints = [], freeze = 0, motes = [], glassDrops = [];
   const FROG = [{ body: '#2f6fe0', light: '#7ab8ff', spot: '#0b1a3a', leg: '#1f4fb0', belly: '#9ac8ff', band: false }, { body: '#f2c418', light: '#fff07a', spot: '#121212', leg: '#1a1a1a', belly: '#fff2a0', band: true }, { body: '#e0402a', light: '#ff8a6a', spot: '#5a0c08', leg: '#2a4ad0', belly: '#ff9a80', band: false }];
   const SHELL = [['#1fae75', '#7dffcf'], ['#2e5fa8', '#8ac8ff'], ['#8e44ad', '#e0a0ff'], ['#c9a43a', '#fff0a0'], ['#c0392b', '#ff9a8a']];
   const sy = (x) => { const i = U.clamp(x / 8, 0, surf.length - 1.001), a = Math.floor(i); return surf.length ? U.lerp(surf[a], surf[a + 1] != null ? surf[a + 1] : surf[a], i - a) : E.h - 60; };
@@ -95,18 +95,10 @@ Modes.terrarium = function (E) {
     for (const ic of live) { const lim = ic.cy + 66 + 34; for (let i = 0; i < surf.length; i++) { const x = i * 8, d = Math.abs(x - ic.cx); if (d < 90) surf[i] = Math.max(surf[i], U.lerp(lim, surf[i], U.smooth(Math.max(0, d - 40) / 50))); } }
     for (let i = 0; i < surf.length; i++) surf[i] = Math.min(surf[i], H - 8);
     for (let k = 0; k < 3; k++) for (let i = 1; i < surf.length - 1; i++) surf[i] = Math.max(surf[i], (surf[i - 1] + surf[i] + surf[i + 1]) / 3);
-    // a moss cushion behind each group: a rounded panel per icon hanging down to a shared ledge under the bottom row
+    // a gnarled cork-bark & moss shelf under each icon group (keeps the glass & foliage open behind icons)
     decors = groupsOf(live).map((gp) => {
-      const lip = gp.y1 + 24, R = U.rng(((gp.seed * 1e6) | 0) + 7), x0d = Math.max(6, gp.x0 - 18), x1d = Math.min(W - 6, gp.x1 + 18);
-      // a cloud of overlapping discs: a big one round each icon, smaller ones running down to the ledge and along it,
-      // plus a few random bumps so no two cushions share an outline
-      const circles = [];
-      for (const ic of gp.icons) { circles.push([ic.cx + (R() - 0.5) * 8, ic.cy + 16 + (R() - 0.5) * 6, 72 + R() * 10]); if (lip - ic.cy > 120) circles.push([ic.cx + (R() - 0.5) * 16, lip - 26, 42 + R() * 10]); }
-      for (let x = x0d + 26; x < x1d - 20; x += 40 + R() * 20) circles.push([x, lip - 18 - R() * 10, 30 + R() * 14]);
-      for (let k = 0; k < 2 + gp.n / 2; k++) { const ic = gp.icons[(R() * gp.n) | 0], a = R() * U.TAU; circles.push([ic.cx + Math.cos(a) * 66, ic.cy + 16 + Math.sin(a) * 58, 24 + R() * 16]); }
-      for (const c of circles) { c[1] = Math.min(c[1], lip + 12 - c[2]); while (c[2] > 12 && E.icons.some((ic) => ic.grow > 0.05 && !gp.icons.includes(ic) && boxCirc(ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 66, c, 10))) c[2] *= 0.85; }
-      for (let i = circles.length - 1; i >= 0; i--) if (circles[i][2] <= 12) circles.splice(i, 1);
-      const d = { ...gp, kind: 'moss', lip, top: lip, bottom: lip + 16, x0d, x1d, circles, px0: Math.min(x0d, ...circles.map((c) => c[0] - c[2])), py0: Math.min(...circles.map((c) => c[1] - c[2])), px1: Math.max(x1d, ...circles.map((c) => c[0] + c[2])), py1: lip + 16 };
+      const lip = gp.y1 + 24, x0d = Math.max(6, gp.x0 - 20), x1d = Math.min(W - 6, gp.x1 + 20);
+      const d = { ...gp, kind: 'bark', lip, top: lip - 8, bottom: lip + 22, x0d, x1d, circles: [], px0: x0d, py0: lip - 12, px1: x1d, py1: lip + 28 };
       d.ground = d.bottom >= sy((x0d + x1d) / 2) - 12;
       return d;
     });
@@ -121,9 +113,9 @@ Modes.terrarium = function (E) {
       for (let k = 0; k <= 12; k++) { const u = k / 12; pts.push([U.lerp(a, b, u), d.lip + Math.pow(Math.abs(u - 0.5) * 2, 2.4) * 8]); }
       d.line = mk(pts, 'decor', { decor: d });
     }
-    // driftwood: branches rooted in the soil that prop up raised ledges (and one or two free-standing pieces).
+    // driftwood: branches rooted in the soil that prop up raised ledges (and free-standing climbing pieces).
     // The walk line runs along the branch's upper side, ordered left to right; junctions join it to the soil and ledge.
-    branches = []; junctions = []; const br = U.rng(23), maxB = Math.max(2, Math.round(W / 800));
+    branches = []; junctions = []; const br = U.rng(23), maxB = Math.max(3, Math.round(W / 560));
     const surfAt = (x) => lines.find((l) => l.kind === 'surface' && sAtX(l, x) != null);
     const curve = (xb, yb, cx, cy, xa, ya) => { const c = []; for (let i = 0; i <= 18; i++) { const u = i / 18, iu = 1 - u; c.push([iu * iu * xb + 2 * iu * u * cx + u * u * xa, iu * iu * yb + 2 * iu * u * cy + u * u * ya]); } return c; };
     const branchFree = (c, own, freeTop) => c.every(([x, y], i) => (i >= c.length - 3 && !freeTop) || (x > 14 && x < W - 14 && !iconBoxHit(x - 20, y - 46, x + 20, y + 16, 6) && !inPatch(x - 16, y - 16, x + 16, y + 22, 4, own) && !nearBranch(x, y, 56)));
@@ -141,7 +133,7 @@ Modes.terrarium = function (E) {
         if (yb - ya < 70 || Math.abs(xb - xa) < 30 || !walkable(xb) || !surfAt(xb)) continue;
         const c = curve(xb, yb, U.lerp(xb, xa, 0.25 + br() * 0.3), U.lerp(yb, ya, 0.45 + br() * 0.3), xa, ya);
         if (branchFree(c, d, false)) { addBranch(c, d); break; } } }
-    for (let k = 0; k < 80 && branches.length < Math.min(maxB, 2); k++) { const xb = 60 + br() * (W - 120), yb = sy(xb) + 6, lean = (br() < 0.5 ? -1 : 1) * (60 + br() * 120), xa = xb + lean, ya = yb - 150 - br() * 170;
+    for (let k = 0; k < 100 && branches.length < Math.min(maxB, 3); k++) { const xb = 60 + br() * (W - 120), yb = sy(xb) + 6, lean = (br() < 0.5 ? -1 : 1) * (60 + br() * 140), xa = xb + lean, ya = yb - 160 - br() * 200;
       if (xa < 30 || xa > W - 30 || ya < 60 || !walkable(xb) || !surfAt(xb)) continue;
       const c = curve(xb, yb, U.lerp(xb, xa, 0.35), U.lerp(yb, ya, 0.6), xa, ya); if (branchFree(c, null, true)) addBranch(c, null); }
     // tunnels in the dirt (rats): a long gallery with shafts up to openings on the surface
@@ -160,7 +152,7 @@ Modes.terrarium = function (E) {
     if (!dish) for (let x = W * 0.45; x > 90; x -= 12) { const y = sy(x); if (iconBoxHit(x - 62, y - 50, x + 62, y + 6, 6) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 40) || openings.some((o) => Math.abs(o.x - x) < 80) || nearBranch(x, y - 20, 75)) continue; dish = { x, y, w: 110 }; break; }
     // tall plants rooted in the substrate, in gaps clear of icons and decor (stems are walk lines too)
     plants = []; const pr = U.rng(77), KINDS = ['monstera', 'grass', 'brom', 'fern', 'nest', 'calathea'], HW = { monstera: 0.72, grass: 0.5, brom: 0.6, fern: 0.85, nest: 0.55, calathea: 0.55 };
-    for (let k = 0; k < 400 && plants.length < Math.max(5, Math.round(W / 230)); k++) {
+    for (let k = 0; k < 500 && plants.length < Math.max(7, Math.round(W / 180)); k++) {
       const x = 40 + pr() * (W - 80), y = sy(x), kind = KINDS[(plants.length + (pr() < 0.3 ? 1 : 0)) % KINDS.length]; let placed = null;
       for (const f of [1, 0.8, 0.64, 0.5]) { const h = (190 + pr() * 150) * f, w = h * HW[kind];
         if (iconBoxHit(x - w, y - h - 20, x + w, y, 8) || !walkable(x) || decors.some((d) => d.x1d > x - w - 6 && d.x0d < x + w + 6 && d.bottom > y - h - 10 && d.top - 50 < y) || (dish && Math.abs(dish.x - x) < w + 70) || openings.some((o) => Math.abs(o.x - x) < 40) || plants.some((p) => Math.abs(p.x - x) < (p.w + w) * 0.55) || branches.some((b) => b.c.some(([bx, by]) => Math.abs(bx - x) < w * 0.45 + 14 && by > y - h * 0.9))) continue;
@@ -194,11 +186,13 @@ Modes.terrarium = function (E) {
     glows = [];
     drawJungle(g, r);
     // hanging vines from the lid, only down columns that stay clear of icons and decor
-    for (let x = 30; x < W - 20; x += 70 + r() * 120) { let L = 60 + r() * 200; for (let y = 0; y < L; y += 10) if (iconBoxHit(x - 16, y, x + 16, y + 10, 6) || inPatch(x - 16, y, x + 16, y + 10, 12)) { L = y - 10; break; } if (L < 50) continue;
+    for (let x = 24; x < W - 20; x += 54 + r() * 88) { let L = 75 + r() * 250; for (let y = 0; y < L; y += 10) if (iconBoxHit(x - 16, y, x + 16, y + 10, 6) || inPatch(x - 16, y, x + 16, y + 10, 12)) { L = y - 10; break; } if (L < 48) continue;
       g.strokeStyle = '#3f6a30'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= L; y += 8) g.lineTo(x + Math.sin(y * 0.05 + x) * 5, y); g.stroke();
-      for (let y = 14; y < L; y += 15) { const lx = x + Math.sin(y * 0.05 + x) * 5, sd = Math.round(y / 15) % 2 ? 1 : -1; if (iconBoxHit(lx - 26, y - 10, lx + 26, y + 30, 6)) continue; putLeaf(g, 'heart', Math.round(y / 15) % 3 ? 'mid' : 'front', lx, y, sd * 2.3, 0.17 + ((y * 7) % 5) * 0.015); } }
-    // little epiphytes (air plants, orchid) on the wall, away from icons
-    for (let k = 0; k < W / 110; k++) { const x = 30 + r() * (W - 60), y = 40 + r() * (sy(x) - 160); if (iconBoxHit(x - 22, y - 26, x + 22, y + 10, 10) || inPatch(x - 22, y - 26, x + 22, y + 10, 14) || nearBranch(x, y, 34)) continue;
+      for (let y = 14; y < L; y += 14) { const lx = x + Math.sin(y * 0.05 + x) * 5, sd = Math.round(y / 14) % 2 ? 1 : -1; if (iconBoxHit(lx - 26, y - 10, lx + 26, y + 30, 6)) continue; putLeaf(g, 'heart', Math.round(y / 14) % 3 ? 'mid' : 'front', lx, y, sd * 2.3, 0.17 + ((y * 7) % 5) * 0.015); }
+      // occasional delicate orchid blossom near the tip of a vine
+      if (L > 110 && r() < 0.45) { const bx = x + Math.sin(L * 0.05 + x) * 5, by = L - 8; if (!iconBoxHit(bx - 12, by - 12, bx + 12, by + 12, 6)) { const col = r() < 0.5 ? '#ff9ad0' : '#f4eeff'; g.fillStyle = col; for (let q = 0; q < 5; q++) { U.ellipse(g, bx + Math.cos(q * 1.26) * 4.5, by + Math.sin(q * 1.26) * 4.5, 3.4, 2, q * 1.26); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, bx, by, 1.8); g.fill(); } } }
+    // little epiphytes (air plants, blooming orchids) on the wall, away from icons
+    for (let k = 0; k < W / 72; k++) { const x = 30 + r() * (W - 60), y = 40 + r() * (sy(x) - 140); if (iconBoxHit(x - 22, y - 26, x + 22, y + 10, 10) || inPatch(x - 22, y - 26, x + 22, y + 10, 14) || nearBranch(x, y, 34)) continue;
       if (r() < 0.5) { for (let q = 0; q < 9; q++) { const a = -Math.PI / 2 + (q - 4) * 0.32, L = 12 + r() * 10; g.strokeStyle = q % 2 ? '#9ac8a0' : '#b8e0b0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.4, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } g.fillStyle = '#ff6ab0'; U.ellipse(g, x, y - 14, 2.5, 6); g.fill(); }
       else { g.fillStyle = '#3f8a3e'; U.ellipse(g, x - 6, y, 9, 4, 0.4); g.fill(); U.ellipse(g, x + 6, y, 9, 4, -0.4); g.fill(); g.strokeStyle = '#4a7a30'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 14, x + 12, y - 18); g.stroke(); for (const [fx, fy] of [[x + 6, y - 14], [x + 12, y - 19]]) { g.fillStyle = '#f0f0ff'; for (let q = 0; q < 5; q++) { U.ellipse(g, fx + Math.cos(q * 1.26) * 3.5, fy + Math.sin(q * 1.26) * 3.5, 2.6, 1.6, q * 1.26); g.fill(); } g.fillStyle = '#d84a8a'; U.circle(g, fx, fy, 1.6); g.fill(); } } }
     // substrate cutaway: layers, pebbles, roots, tunnels
@@ -215,6 +209,25 @@ Modes.terrarium = function (E) {
     { let tx = null; for (let x = W * 0.12; x < W * 0.9; x += 30) { const y = sy(x); if (Math.abs(sy(x - 50) - y) > 10 || Math.abs(sy(x + 50) - y) > 10 || iconBoxHit(x - 60, y - 44, x + 60, y, 8) || (dish && Math.abs(dish.x - x) < 130) || openings.some((o) => Math.abs(o.x - x) < 80) || plants.some((p) => Math.abs(p.x - x) < 70) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 50) || branches.some((b) => Math.abs(b.foot[0] - x) < 90)) continue; tx = x; break; }
       if (tx != null) { const y = sy(tx) + 4, R = 20; g.fillStyle = '#5a3a22'; g.beginPath(); g.roundRect(tx - 52, y - R * 2, 104, R * 2, R); g.fill(); g.strokeStyle = 'rgba(30,18,8,.5)'; g.lineWidth = 1.2; for (let x = tx - 40; x < tx + 40; x += 10) { g.beginPath(); g.moveTo(x, y - R * 2 + 3); g.quadraticCurveTo(x + 3, y - R, x - 1, y - 3); g.stroke(); } g.fillStyle = '#1a100a'; U.ellipse(g, tx + 48, y - R, R * 0.55, R * 0.9); g.fill(); g.fillStyle = '#6aae4a'; for (let x = tx - 44; x < tx + 40; x += 5) { U.circle(g, x, y - R * 2 + 1, 2 + r() * 2); g.fill(); } cork = { x: tx, y }; } }
     for (const o of openings) { g.fillStyle = '#1e140c'; U.ellipse(g, o.x, o.y + 2, 12, 5); g.fill(); g.fillStyle = '#e8c87a'; for (let k = 0; k < 8; k++) { U.ellipse(g, o.x + 18 + r() * 16, o.y - 1 - r() * 3, 2, 1.2, r()); g.fill(); } }
+    // mossy river-stone clusters + a half-buried terracotta pot shard on the substrate
+    for (let k = 0; k < Math.max(2, Math.round(W / 420)); k++) {
+      const rx = 50 + r() * (W - 100), ry = sy(rx) + 2;
+      if (iconBoxHit(rx - 30, ry - 34, rx + 30, ry, 8) || (dish && Math.abs(dish.x - rx) < 85) || openings.some((o) => Math.abs(o.x - rx) < 46)) continue;
+      if (k === 0) { // weathered terracotta pot shard half-buried in the soil
+        g.save(); g.translate(rx, ry); g.rotate(-0.28);
+        g.fillStyle = '#a85332'; g.beginPath(); g.moveTo(-26, 2); g.lineTo(-22, -22); g.lineTo(18, -18); g.lineTo(24, 2); g.closePath(); g.fill();
+        g.fillStyle = '#c46842'; g.fillRect(-24, -24, 44, 5);
+        g.fillStyle = 'rgba(40,16,8,.35)'; g.beginPath(); g.moveTo(4, -19); g.lineTo(18, -18); g.lineTo(24, 2); g.lineTo(10, 2); g.closePath(); g.fill();
+        g.fillStyle = '#5da440'; for (let q = -16; q <= 10; q += 6) { U.circle(g, q, -23, 2.5 + r() * 1.5); g.fill(); }
+        g.restore();
+      } else { // smooth mossy river stones
+        for (const [ox, oy, rw, rh, col] of [[0, -6, 20, 12, '#6d6b66'], [16, -3, 13, 8, '#838079'], [-15, -2, 11, 7, '#5c5a56']]) {
+          g.fillStyle = col; U.ellipse(g, rx + ox, ry + oy, rw, rh, (r() - 0.5) * 0.2); g.fill();
+          g.fillStyle = 'rgba(255,255,255,.14)'; U.ellipse(g, rx + ox - rw * 0.25, ry + oy - rh * 0.3, rw * 0.5, rh * 0.35, -0.2); g.fill();
+        }
+        g.fillStyle = '#5ea642'; for (let q = -12; q <= 12; q += 5) { U.circle(g, rx + q, ry - 15 + Math.abs(q) * 0.2, 2.8 + r() * 1.8); g.fill(); }
+      }
+    }
     // water dish
     if (dish) { const { x, y, w } = dish; g.fillStyle = 'rgba(0,0,0,.25)'; U.ellipse(g, x, y + 2, w / 2 + 4, 6); g.fill(); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(x - w / 2, y - 18); g.lineTo(x + w / 2, y - 18); g.lineTo(x + w / 2 - 10, y); g.lineTo(x - w / 2 + 10, y); g.closePath(); g.fill(); g.fillStyle = '#8aaaba'; g.fillRect(x - w / 2 - 2, y - 20, w + 4, 4); g.fillStyle = '#3a9ad0'; g.fillRect(x - w / 2 + 4, y - 16, w - 8, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - w / 2 + 12, y - 16, 20, 1.5); }
     // driftwood, then the moss cushions (a ledge hides the top of the branch that props it up)
@@ -324,51 +337,134 @@ Modes.terrarium = function (E) {
       if (dish && Math.abs(dish.x - x) < dish.w / 2 + 6) continue;
       const a = (r() - 0.5) * 0.7; strap(g, x, y, a, h, 1.4 + r() * 1.4, a * 0.8 + (r() - 0.5) * 0.4, ['#4f8a36', '#6aae46', '#8acb5a', '#3e7a2e', '#a0c860'][(r() * 5) | 0], null); }
   }
-  // a cushion of moss growing on the cork behind an icon group, with a fat ledge along the bottom
+  // a gnarled cork-bark shelf under an icon group: textured bark body, velvety emerald moss cap along the top,
+  // hanging Spanish moss, creeping fig vines, selaginella sprigs, bracket fungi and glowing mushrooms.
   function drawPatch(g, d) {
-    const R = U.rng(((d.seed * 1e6) | 0) + 31), { x0d, x1d, lip } = d, path = new Path2D();
-    for (const [x, y, r] of d.circles) { path.moveTo(x + r, y); path.arc(x, y, r, 0, U.TAU); }
-    path.roundRect(x0d, lip - 8, x1d - x0d, 24, 12);
-    const inside = (x, y, m) => d.circles.some((c) => Math.hypot(x - c[0], y - c[1]) < c[2] - m) || (x > x0d + m && x < x1d - m && y > lip - 8 + m && y < lip + 16 - m);
-    const sagAt = (x) => Math.pow(Math.abs(U.clamp((x - x0d) / (x1d - x0d), 0, 1) - 0.5) * 2, 2.4) * 8;
-    // contact shadow on the cork, then the dark moss base with a fine cushion texture
-    g.save(); g.translate(6, 9); g.fillStyle = 'rgba(14,8,2,.42)'; g.fill(path); g.restore();
-    const base = g.createLinearGradient(0, d.py0, 0, d.py1); base.addColorStop(0, '#3a622c'); base.addColorStop(1, '#22391b'); g.fillStyle = base; g.fill(path);
-    g.save(); g.clip(path);
-    const W2 = d.px1 - d.px0, H2 = d.py1 - d.py0;
-    for (let k = 0; k < W2 * H2 / 45; k++) { const x = d.px0 + R() * W2, y = d.py0 + R() * H2; g.fillStyle = ['rgba(74,124,52,.5)', 'rgba(36,62,28,.55)', 'rgba(96,146,62,.35)', 'rgba(28,46,22,.5)'][(R() * 4) | 0]; U.circle(g, x, y, 1.5 + R() * 4.5); g.fill(); }
-    g.fillStyle = 'rgba(170,220,130,.32)'; for (let k = 0; k < W2 * H2 / 380; k++) { const x = d.px0 + R() * W2, y = d.py0 + R() * H2; for (let q = 0; q < 5; q++) g.fillRect(x + Math.cos(q * 1.26) * 2.2, y + Math.sin(q * 1.26) * 2.2, 1.3, 1.3); }
-    // each disc is a dome: lit from the lamp above, shaded underneath
-    for (const [x, y, r] of d.circles) { const lt = g.createRadialGradient(x - r * 0.2, y - r * 0.45, r * 0.1, x, y, r * 1.05); lt.addColorStop(0, 'rgba(190,240,140,.16)'); lt.addColorStop(0.7, 'rgba(190,240,140,0)'); lt.addColorStop(1, 'rgba(10,20,6,.18)'); g.fillStyle = lt; U.circle(g, x, y, r); g.fill(); }
+    const R = U.rng(((d.seed * 1e6) | 0) + 31), { x0d, x1d, lip } = d, W2 = x1d - x0d;
+    const sagAt = (x) => Math.pow(Math.abs(U.clamp((x - x0d) / Math.max(1, W2), 0, 1) - 0.5) * 2, 2.4) * 8;
+    // build organic gnarled bark slab outline
+    const nPts = Math.max(8, Math.round(W2 / 18)), topPts = [], botPts = [];
+    for (let i = 0; i <= nPts; i++) {
+      const u = i / nPts, x = U.lerp(x0d, x1d, u), sag = sagAt(x);
+      const thick = 16 + Math.sin(u * Math.PI) * 10 + (R() - 0.5) * 5;
+      topPts.push([x, lip + sag + (R() - 0.5) * 2]);
+      botPts.push([x, lip + sag + thick]);
+    }
+    const bark = new Path2D();
+    bark.moveTo(x0d - 4, lip + sagAt(x0d) + 7);
+    for (const [x, y] of topPts) bark.lineTo(x, y);
+    bark.lineTo(x1d + 4, lip + sagAt(x1d) + 7);
+    for (let i = botPts.length - 1; i >= 0; i--) bark.lineTo(botPts[i][0], botPts[i][1]);
+    bark.closePath();
+
+    // soft shadow under the shelf
+    g.save(); g.translate(4, 7); g.fillStyle = 'rgba(10,6,2,.38)'; g.fill(bark); g.restore();
+    // bark base gradient (warm cork brown -> deep damp umber)
+    const gr = g.createLinearGradient(0, lip, 0, lip + 32);
+    gr.addColorStop(0, '#7c5738'); gr.addColorStop(0.45, '#593b24'); gr.addColorStop(1, '#342013');
+    g.fillStyle = gr; g.fill(bark);
+
+    // bark grain, ridges & knots clipped inside the shelf
+    g.save(); g.clip(bark);
+    g.lineCap = 'round';
+    for (let k = 0; k < Math.max(6, Math.round(W2 / 16)); k++) {
+      const x0 = x0d + R() * W2, y0 = lip + 4 + R() * 20, len = 18 + R() * 38;
+      g.strokeStyle = R() < 0.5 ? 'rgba(30,16,8,.48)' : 'rgba(180,140,98,.24)';
+      g.lineWidth = 1 + R() * 1.8;
+      g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(x0 + len * 0.5, y0 + (R() - 0.5) * 5, x0 + len, y0 + (R() - 0.5) * 3); g.stroke();
+    }
+    for (let k = 0; k < Math.max(1, Math.round(W2 / 110)); k++) {
+      const kx = U.lerp(x0d + 24, x1d - 24, R()), ky = lip + 12 + sagAt(kx) + (R() - 0.5) * 4;
+      g.fillStyle = 'rgba(28,15,8,.55)'; U.ellipse(g, kx, ky, 5 + R() * 3, 2.5 + R() * 1.5, (R() - 0.5) * 0.3); g.fill();
+    }
+    // damp dark underside edge
+    g.strokeStyle = 'rgba(16,8,3,.55)'; g.lineWidth = 4; g.stroke(bark);
     g.restore();
-    // lumpy rim: little moss balls all round the outline, brightest on top
-    for (const [cx, cy, r] of d.circles) for (let a = 0; a < U.TAU; a += 5 / r) { const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, top = Math.sin(a) < -0.35;
-      if (inside(x, y, 2) || iconBoxHit(x - 2, y - 2, x + 2, y + 2, 0)) continue;
-      g.fillStyle = top ? ['#5fa244', '#6ab84a', '#7cc456'][(R() * 3) | 0] : ['#3f7a30', '#4f8a3a', '#5a9a40'][(R() * 3) | 0]; U.circle(g, x + (R() - 0.5) * 3, y + (R() - 0.5) * 3, 2.5 + R() * 3.8); g.fill();
-      if (top && R() < 0.5) { g.fillStyle = 'rgba(200,240,150,.5)'; U.circle(g, x - 1, y - 2, 1.4); g.fill(); } }
-    // creeping fig wandering off the cushion onto the cork
-    const ccx = (d.px0 + d.px1) / 2, ccy = (d.py0 + d.py1) / 2;
-    for (let k = 0; k < Math.min(8, 3 + d.n / 3); k++) { const q = d.circles[(R() * d.circles.length) | 0], a0 = R() * U.TAU, st = [q[0] + Math.cos(a0) * q[2], q[1] + Math.sin(a0) * q[2]]; if (inside(st[0], st[1], 2)) continue;
-      let x = st[0], y = st[1], ang = a0 + (R() - 0.5) * 0.8; const pts = [[x, y]];
-      for (let s = 0, n = 6 + R() * 12; s < n; s++) { ang += (R() - 0.5) * 0.9; const nx = x + Math.cos(ang) * 8, ny = y + Math.sin(ang) * 8; if (iconBoxHit(nx - 6, ny - 6, nx + 6, ny + 6, 4) || inPatch(nx - 1, ny - 1, nx + 1, ny + 1, 0) || ny > sy(nx) - 8 || ny < 14 || nx < 6 || nx > E.w - 6) break; x = nx; y = ny; pts.push([x, y]); }
-      if (pts.length < 3) continue; g.strokeStyle = '#46682c'; g.lineWidth = 1.3; U.poly(g, pts, false); g.stroke();
-      pts.forEach(([px, py], i) => { if (!i) return; const a = Math.atan2(py - pts[i - 1][1], px - pts[i - 1][0]) + (i % 2 ? 1.2 : -1.2), lx = px + Math.cos(a) * 4, ly = py + Math.sin(a) * 4; g.fillStyle = i % 3 ? '#4f8f3a' : '#64a848'; U.ellipse(g, lx, ly, 3.6, 2.9, a); g.fill(); g.fillStyle = 'rgba(210,250,170,.35)'; U.circle(g, lx - 0.8, ly - 0.8, 0.9); g.fill(); }); }
-    // the ledge: a fat roll of cushion moss, lit on top
-    for (let x = x0d + 2; x <= x1d - 2; x += 4) { g.fillStyle = ['#3f7a30', '#4a8a36', '#356a2a'][(R() * 3) | 0]; U.circle(g, x, lip + 8 + sagAt(x) + R() * 3, 7 + R() * 4); g.fill(); }
-    for (let x = x0d + 4; x <= x1d - 4; x += 3) { g.fillStyle = ['#6ab84a', '#7cc456', '#8fd060', '#5fa244'][(R() * 4) | 0]; U.circle(g, x, lip + 2.5 + sagAt(x) + R() * 2 + Math.sin(x * 0.07) * 1.2, 2.5 + R() * 2.5); g.fill(); }
-    g.fillStyle = 'rgba(10,20,6,.35)'; for (let x = x0d + 6; x <= x1d - 6; x += 5) { U.circle(g, x, lip + 15 + sagAt(x) + R() * 2, 3 + R() * 2); g.fill(); }
-    // spore capsules on hair-thin stalks
-    for (let x = x0d + 12; x < x1d - 12; x += 6 + R() * 12) { if (R() < 0.4) continue; const y = lip + sagAt(x), h = 6 + R() * 7; g.strokeStyle = '#b8743a'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x, y + 1); g.quadraticCurveTo(x + 1.5, y - h * 0.6, x + 1, y - h); g.stroke(); g.fillStyle = R() < 0.5 ? '#8a4a2a' : '#c88a48'; U.ellipse(g, x + 1.5, y - h - 1.5, 1.3, 2.3, 0.3); g.fill(); }
-    // moss dripping off the underside
-    for (let x = x0d + 8; x < x1d - 8; x += 4 + R() * 8) { const y0 = lip + 15 + sagAt(x); let L = 6 + R() * R() * 50; while (L > 6 && (iconBoxHit(x - 4, y0, x + 4, y0 + L, 4) || inPatch(x - 2, y0 + 6, x + 2, y0 + L, 0, d) || y0 + L > sy(x) - 4)) L *= 0.7; if (L <= 6) continue;
-      g.strokeStyle = R() < 0.5 ? 'rgba(160,190,118,.9)' : 'rgba(112,152,82,.9)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y0); for (let y = 4; y <= L; y += 4) g.lineTo(x + Math.sin(y * 0.35 + x) * 1.6, y0 + y); g.stroke();
-      if (L > 18) { g.lineWidth = 0.8; for (let y = 8; y < L; y += 7) { const sx = x + Math.sin(y * 0.35 + x) * 1.6; g.beginPath(); g.moveTo(sx, y0 + y); g.lineTo(sx + (y % 14 ? 3 : -3), y0 + y + 4); g.stroke(); } } }
-    // selaginella sprigs fanning out of both ends
-    for (const [ex, sd] of [[x0d + 4, -1], [x1d - 4, 1]]) for (let q = 0; q < 4; q++) { const a = sd * (0.55 + q * 0.32), L = 16 + R() * 16, bend = sd * 0.5, y = lip + 6; if (!strapFree(ex, y, a, L, bend, 4)) continue;
-      const P = strap(g, ex, y, a, L, 1.1, bend, '#4a8a36', null); for (let k = 1; k < P.length - 1; k++) { const [px, py, an] = P[k]; for (const s2 of [-1, 1]) { g.fillStyle = (k + s2) % 2 ? '#6ab84a' : '#58a040'; g.save(); g.translate(px, py); g.rotate(an + s2 * 1.2); U.ellipse(g, 0, -2.4, 1.4, 2.6); g.fill(); g.restore(); } } }
-    // a little cluster of glowing mushrooms on the ledge face
-    for (let k = 0, n = 1 + ((R() * Math.min(3, 1 + d.n / 3)) | 0); k < n; k++) { const x = U.lerp(x0d + 16, x1d - 16, R()), y = lip + 13 + sagAt(x);
-      for (let q = 0; q < 2 + ((R() * 3) | 0); q++) { const mx = x + q * 5 - 4, h = 4 + R() * 6, cr = 2.4 + R() * 2; g.fillStyle = '#e8f0d8'; g.fillRect(mx - 0.6, y - h, 1.2, h); g.fillStyle = '#c8f8e0'; g.beginPath(); g.arc(mx, y - h, cr, Math.PI, 0); g.fill(); g.fillStyle = 'rgba(60,160,120,.6)'; g.fillRect(mx - cr * 0.7, y - h - 0.4, cr * 1.4, 0.8); glows.push([mx, y - h - 1]); } }
+
+    // tiny orange/tan bracket fungi tucked onto the bark face
+    for (let k = 0; k < Math.max(1, Math.round(W2 / 160)); k++) {
+      const fx = U.lerp(x0d + 24, x1d - 24, R()), fy = lip + 17 + sagAt(fx);
+      for (let q = 0; q < 3; q++) { g.fillStyle = ['#e89838', '#f4c05a', '#c96f28'][q]; g.beginPath(); g.ellipse(fx + (q - 1) * 5, fy + q * 3, 8 - q * 1.8, 3.2, 0, 0, Math.PI); g.fill(); }
+    }
+
+    // velvety emerald moss cap along the top rim of the bark (lit from the tank lamp above)
+    for (let x = x0d + 1; x <= x1d - 1; x += 4.5) {
+      const y = lip + sagAt(x) + 3 + R() * 2.5;
+      g.fillStyle = ['#356e28', '#448432', '#2d5c22'][(R() * 3) | 0];
+      U.ellipse(g, x, y, 5.5 + R() * 3, 3.8 + R() * 2.2, (R() - 0.5) * 0.3); g.fill();
+    }
+    for (let x = x0d + 3; x <= x1d - 3; x += 3.5) {
+      const y = lip + sagAt(x) + 0.5 + R() * 1.8 + Math.sin(x * 0.08) * 1;
+      g.fillStyle = ['#68b848', '#7ecc56', '#92d864', '#58a03e'][(R() * 4) | 0];
+      U.circle(g, x, y, 2 + R() * 2.2); g.fill();
+    }
+    // tiny sunlit dew highlights on the moss rim
+    g.fillStyle = 'rgba(220,255,175,.55)';
+    for (let x = x0d + 8; x < x1d - 8; x += 10 + R() * 14) { U.circle(g, x, lip + sagAt(x) - 0.5, 1 + R() * 0.8); g.fill(); }
+
+    // spore capsules on hair-thin stalks rising from the moss rim
+    for (let x = x0d + 12; x < x1d - 12; x += 7 + R() * 14) {
+      if (R() < 0.45) continue;
+      const y = lip + sagAt(x), h = 5 + R() * 6;
+      g.strokeStyle = '#b8743a'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x, y + 1); g.quadraticCurveTo(x + 1.5, y - h * 0.6, x + 1, y - h); g.stroke();
+      g.fillStyle = R() < 0.5 ? '#8a4a2a' : '#c88a48'; U.ellipse(g, x + 1.5, y - h - 1.4, 1.2, 2.1, 0.3); g.fill();
+    }
+
+    // hanging Spanish moss curtains draping off the underside of the bark
+    for (let x = x0d + 8; x < x1d - 8; x += 5 + R() * 9) {
+      const y0 = lip + 20 + sagAt(x);
+      let L = 8 + R() * R() * 54;
+      while (L > 6 && (iconBoxHit(x - 4, y0, x + 4, y0 + L, 4) || inPatch(x - 2, y0 + 6, x + 2, y0 + L, 0, d) || y0 + L > sy(x) - 4)) L *= 0.7;
+      if (L <= 6) continue;
+      g.strokeStyle = R() < 0.5 ? 'rgba(155,192,115,.88)' : 'rgba(108,150,78,.88)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(x, y0);
+      for (let y = 4; y <= L; y += 4) g.lineTo(x + Math.sin(y * 0.34 + x) * 1.7, y0 + y);
+      g.stroke();
+      if (L > 18) {
+        g.lineWidth = 0.8;
+        for (let y = 8; y < L; y += 7) { const sx = x + Math.sin(y * 0.34 + x) * 1.7; g.beginPath(); g.moveTo(sx, y0 + y); g.lineTo(sx + (y % 14 ? 3 : -3), y0 + y + 4); g.stroke(); }
+      }
+    }
+
+    // creeping fig vines trailing gently off the sides/underside
+    for (let k = 0; k < Math.min(4, 1 + Math.round(W2 / 140)); k++) {
+      let x = U.lerp(x0d + 12, x1d - 12, R()), y = lip + 18 + sagAt(x), ang = Math.PI * 0.5 + (R() - 0.5) * 0.8;
+      const pts = [[x, y]];
+      for (let s = 0, n = 5 + R() * 8; s < n; s++) {
+        ang += (R() - 0.5) * 0.7;
+        const nx = x + Math.cos(ang) * 7, ny = y + Math.sin(ang) * 7;
+        if (iconBoxHit(nx - 6, ny - 6, nx + 6, ny + 6, 4) || inPatch(nx - 1, ny - 1, nx + 1, ny + 1, 0, d) || ny > sy(nx) - 8 || nx < 6 || nx > E.w - 6) break;
+        x = nx; y = ny; pts.push([x, y]);
+      }
+      if (pts.length < 3) continue;
+      g.strokeStyle = '#3f6228'; g.lineWidth = 1.3; U.poly(g, pts, false); g.stroke();
+      pts.forEach(([px, py], i) => {
+        if (!i) return;
+        const a = Math.atan2(py - pts[i - 1][1], px - pts[i - 1][0]) + (i % 2 ? 1.15 : -1.15);
+        const lx = px + Math.cos(a) * 4, ly = py + Math.sin(a) * 4;
+        g.fillStyle = i % 3 ? '#4f8f3a' : '#68ad4a'; U.ellipse(g, lx, ly, 3.6, 2.6, a); g.fill();
+      });
+    }
+
+    // selaginella fern sprigs fanning out of both ends of the bark shelf
+    for (const [ex, sd] of [[x0d + 3, -1], [x1d - 3, 1]]) for (let q = 0; q < 4; q++) {
+      const a = sd * (0.55 + q * 0.32), L = 16 + R() * 16, bend = sd * 0.5, y = lip + 8;
+      if (!strapFree(ex, y, a, L, bend, 4)) continue;
+      const P = strap(g, ex, y, a, L, 1.1, bend, '#4a8a36', null);
+      for (let k = 1; k < P.length - 1; k++) { const [px, py, an] = P[k]; for (const s2 of [-1, 1]) { g.fillStyle = (k + s2) % 2 ? '#6ab84a' : '#58a040'; g.save(); g.translate(px, py); g.rotate(an + s2 * 1.2); U.ellipse(g, 0, -2.4, 1.4, 2.6); g.fill(); g.restore(); } }
+    }
+
+    // glowing mushrooms nestled on the bark shelf edge
+    for (let k = 0, n = 1 + ((R() * Math.min(3, 1 + d.n / 3)) | 0); k < n; k++) {
+      const x = U.lerp(x0d + 16, x1d - 16, R()), y = lip + 12 + sagAt(x);
+      for (let q = 0; q < 2 + ((R() * 3) | 0); q++) {
+        const mx = x + q * 5 - 4, h = 4 + R() * 6, cr = 2.4 + R() * 2;
+        g.fillStyle = '#e8f0d8'; g.fillRect(mx - 0.6, y - h, 1.2, h);
+        g.fillStyle = '#c8f8e0'; g.beginPath(); g.arc(mx, y - h, cr, Math.PI, 0); g.fill();
+        g.fillStyle = 'rgba(60,160,120,.6)'; g.fillRect(mx - cr * 0.7, y - h - 0.4, cr * 1.4, 0.8);
+        glows.push([mx, y - h - 1]);
+      }
+    }
   }
   // a piece of driftwood: tapering silvery wood, grain, knots, moss, a side twig with an air plant, roots in the soil
   function drawBranch(g, b) {
@@ -426,7 +522,7 @@ Modes.terrarium = function (E) {
       const wl = walkLines(); if (!wl.length) bugs = []; for (const b of bugs) { const pool = b.kind === 'stick' || b.kind === 'mantis' ? lines.filter((l) => l.kind === 'stem') : wl.filter((l) => l.kind !== 'branch'); b.line = pool.length ? U.pick(pool) : wl[0]; b.s = U.rand(5, Math.max(6, b.line.len - 5)); b.state = 'walk'; b.fall = null; }
       for (const r of rats) { r.t = tunnels.length ? U.pick(tunnels) : null; r.s = r.t ? U.rand(0, r.t.len) : 0; }
     } else {
-      bugs = []; ['beetle', 'beetle', 'beetle', 'beetle', 'pill', 'pill', 'pill', 'iso', 'stick', 'mantis'].forEach((k, i) => { if ((k === 'mantis' || k === 'stick') && !lines.some((l) => l.kind === 'stem')) k = 'beetle'; const nb = mkBug(k, i); if (nb) bugs.push(nb); });
+      bugs = []; ['beetle', 'beetle', 'beetle', 'beetle', 'beetle', 'pill', 'pill', 'pill', 'iso', 'iso', 'stick', 'mantis'].forEach((k, i) => { if ((k === 'mantis' || k === 'stick') && !lines.some((l) => l.kind === 'stem')) k = 'beetle'; const nb = mkBug(k, i); if (nb) bugs.push(nb); });
       rats = tunnels.length ? Array.from({ length: Math.min(4, tunnels.length * 2) }, (_, i) => ({ t: tunnels[i % tunnels.length], s: U.rand(0, tunnels[i % tunnels.length].len), dir: i % 2 ? 1 : -1, sp: U.rand(55, 80), state: 'run', wait: 0, col: ['#8a8a92', '#c8b8a8', '#5a4a3a', '#e8e0d8'][i % 4], said: 0 })) : [];
     }
     // the stick insect prefers driftwood when there is some
@@ -434,7 +530,7 @@ Modes.terrarium = function (E) {
     // frogs, springtails and the glass snail are re-seated whenever the layout changes
     const fl = walkLines().filter((l) => l.kind !== 'branch' && l.len > 60);
     if (!fl.length) frogs = [];
-    else { const nF = E.w > 1700 ? 3 : 2; if (frogs.length !== nF) frogs = Array.from({ length: nF }, (_, i) => ({ col: FROG[i % FROG.length], dir: i % 2 ? -1 : 1, said: 0, croak: 0, ph: Math.random() * 6, soakCd: 15 + i * 25 }));
+    else { const nF = E.w > 1600 ? 4 : 3; if (frogs.length !== nF) frogs = Array.from({ length: nF }, (_, i) => ({ col: FROG[i % FROG.length], dir: i % 2 ? -1 : 1, said: 0, croak: 0, ph: Math.random() * 6, soakCd: 15 + i * 25 }));
       for (const f of frogs) { f.line = U.pick(fl); f.s = U.rand(10, f.line.len - 10); f.state = 'sit'; f.hop = null; f.tg = null; f.wantDish = null; f.t = U.rand(1, 4); } }
     const sl = walkLines(); springs = sl.length ? Array.from({ length: Math.round(E.w / 40) }, () => { const l = U.pick(sl); return { line: l, s: Math.random() * l.len, t: Math.random() * 3, hop: null }; }) : [];
     const sp = snailPath(); snail = sp ? { ...sp, y: snail && snail.x === sp.x ? U.clamp(snail.y, sp.yt, sp.yb) : U.lerp(sp.yb, sp.yt, 0.2 + Math.random() * 0.5), dir: snail ? snail.dir : -1, state: 'crawl', t: 0, trail: snail && snail.x === sp.x ? snail.trail : [], ext: 1, said: 0, wob: 0 } : null;
@@ -537,6 +633,11 @@ Modes.terrarium = function (E) {
     // spore bursts from the glowing mushrooms; they settle before reaching an icon
     if (sporeT > 0) { sporeT -= dt; for (let k = 0; k < 3; k++) if (glows.length && spores.length < 220 && Math.random() < dt * 22) { const [gx, gy] = U.pick(glows); spores.push({ x: gx + U.rand(-3, 3), y: gy - 2, vx: U.rand(-6, 6), vy: -U.rand(10, 26), t: 0, life: U.rand(5, 10), ph: Math.random() * 6 }); } }
     for (let i = spores.length - 1; i >= 0; i--) { const p = spores[i]; p.t += dt; p.x += (p.vx + Math.sin(p.t * 1.5 + p.ph) * 10) * dt; p.y += p.vy * dt; if (iconBoxHit(p.x - 3, p.y - 3, p.x + 3, p.y + 3, 22)) p.life = Math.min(p.life, p.t + 0.25); if (p.t > p.life || p.y < 10 || iconBoxHit(p.x - 3, p.y - 3, p.x + 3, p.y + 3, 8)) spores.splice(i, 1); }
+    // warm floating dust/pollen motes catching the tank lamp + occasional condensation droplets trickling down the glass
+    if (!motes.length) motes = Array.from({ length: Math.max(18, Math.round(E.w / 65)) }, () => ({ x: Math.random() * E.w, y: Math.random() * (E.h - 100), vx: U.rand(-5, 5), vy: U.rand(-3, 4), r: U.rand(0.9, 2.2), ph: Math.random() * TAU, glow: Math.random() < 0.25 }));
+    for (const mo of motes) { mo.x += (mo.vx + Math.sin(E.time * 0.6 + mo.ph) * 5) * dt; mo.y += (mo.vy + Math.cos(E.time * 0.5 + mo.ph) * 3) * dt; if (mo.x < 6) mo.x = E.w - 6; if (mo.x > E.w - 6) mo.x = 6; if (mo.y < 14) mo.y = E.h - 110; if (mo.y > E.h - 100) mo.y = 16; }
+    if (glassDrops.length < 5 && Math.random() < dt * 0.35) { const gx = 20 + Math.random() * (E.w - 40); if (!iconBoxHit(gx - 8, 12, gx + 8, 90, 6)) glassDrops.push({ x: gx, y: 12 + Math.random() * 60, vy: U.rand(12, 26), r: U.rand(1.8, 3.2), trail: [] }); }
+    for (let i = glassDrops.length - 1; i >= 0; i--) { const gd = glassDrops[i]; gd.y += gd.vy * dt; gd.x += Math.sin(gd.y * 0.06) * 4 * dt; gd.vy = Math.min(48, gd.vy + 6 * dt); if (!gd.trail.length || gd.y - gd.trail[gd.trail.length - 1][1] > 5) gd.trail.push([gd.x, gd.y]); if (gd.trail.length > 18) gd.trail.shift(); if (gd.y > sy(gd.x) - 8) glassDrops.splice(i, 1); }
     if (mist) { mist.t += dt; if (mist.t > mist.dur + 14) mist = null; }
     if (fog) { const tgt = mist && mist.t < mist.dur ? 0.3 : 0; fog.a += (tgt - fog.a) * Math.min(1, dt * (tgt > fog.a ? 0.6 : 0.12)); fogG.globalCompositeOperation = 'source-over'; fogG.fillStyle = `rgba(235,240,245,${dt * 0.2})`; fogG.fillRect(0, 0, fog.width, fog.height); if (lens) { fogG.globalCompositeOperation = 'destination-out'; fogG.beginPath(); fogG.arc(lens.x / 8, lens.y / 8, 7, 0, TAU); fogG.fill(); } if (!mist && fog.a < 0.005) { fog.width = 0; fog = null; } }
   }
@@ -641,7 +742,10 @@ Modes.terrarium = function (E) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
     if (kitty || prints.length) drawKitty(g, t); // the house cat is OUTSIDE, behind the back glass: drawn before the tank contents, which hide it
+    if (snail) drawSnail(g, snail, t); // the snail crawls on the back glass BEHIND the leaves, branches and shelves
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
+    // warm sunlit dust/pollen motes floating in the air
+    for (const mo of motes) { const a = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.4 + mo.ph)); if (mo.glow) U.glow(g, mo.x, mo.y, mo.r * 5, 'rgba(220,255,190,A)', a * 0.7); g.fillStyle = `rgba(255,250,215,${a})`; U.circle(g, mo.x, mo.y, mo.r); g.fill(); }
     for (let i = 0; i < glows.length; i++) { const [x, y] = glows[i]; U.glow(g, x, y, 11, 'rgba(140,255,200,A)', (0.2 + 0.09 * Math.sin(t * 1.2 + i * 1.7)) * (sporeT > 0 ? 2.2 : 1)); }
     for (const w of webs) drawWeb(g, w);
     for (const s of spiders) { if (!s.web && s.state !== 'idle') { g.strokeStyle = 'rgba(235,240,250,.6)'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(s.x, 6); g.lineTo(s.x, s.y); g.stroke(); } if (s.web || s.state !== 'idle') drawSpider(g, s, t); }
@@ -656,7 +760,12 @@ Modes.terrarium = function (E) {
     for (const p of spores) { const a = Math.min(1, p.t * 2, (p.life - p.t) * 1.5); U.glow(g, p.x, p.y, 7, 'rgba(170,255,215,A)', a * 0.8); g.fillStyle = `rgba(230,255,240,${a})`; U.circle(g, p.x, p.y, 1.1); g.fill(); }
     for (const c of crumbs) { const p = at(c.line, c.s); g.fillStyle = '#e8c87a'; U.circle(g, p.x, p.y - 2.5, 3); g.fill(); }
     if (hand) { const u = hand.t < 1 ? U.outCubic(hand.t) : hand.t > hand.dur - 1 ? U.outCubic(hand.dur - hand.t) : 1, y = -260 + u * 300, x = hand.x; g.save(); g.translate(x, y); g.scale(1.7, 1.7); g.rotate(-0.25 + (hand.t > 1.2 && hand.t < 2.6 ? Math.sin(hand.t * 6) * 0.08 : 0)); g.fillStyle = '#3a5a8a'; g.fillRect(-26, -120, 52, 90); g.fillStyle = '#f0c8a0'; g.beginPath(); g.roundRect(-24, -34, 48, 44, 14); g.fill(); g.fillStyle = '#e8b890'; for (let k = 0; k < 4; k++) { g.beginPath(); g.roundRect(-22 + k * 12, 4, 10, 18, 5); g.fill(); } g.fillStyle = '#e0e8ee'; g.beginPath(); g.moveTo(20, -10); g.lineTo(46, 0); g.lineTo(46, 20); g.lineTo(24, 16); g.closePath(); g.fill(); g.restore(); }
-    if (snail) drawSnail(g, snail, t);
+    // subtle condensation droplets trickling down the front glass
+    for (const gd of glassDrops) {
+      if (gd.trail.length > 1) { g.strokeStyle = 'rgba(225,245,240,.18)'; g.lineWidth = gd.r * 0.7; g.lineCap = 'round'; U.poly(g, gd.trail, false); g.stroke(); }
+      g.fillStyle = 'rgba(220,245,240,.42)'; U.ellipse(g, gd.x, gd.y, gd.r * 0.85, gd.r * 1.25); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.78)'; U.circle(g, gd.x - gd.r * 0.3, gd.y - gd.r * 0.35, gd.r * 0.32); g.fill();
+    }
     // misting rain + fogged glass
     if (mist && mist.t < mist.dur) { g.strokeStyle = 'rgba(200,225,255,.45)'; g.lineWidth = 1; for (let k = 0; k < 90; k++) { const x = ((k * 97.3 + t * 40) % E.w), y = ((k * 53.1 + t * 380) % E.h); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1.5, y + 9); g.stroke(); } for (const x of [10, E.w - 10]) { g.fillStyle = 'rgba(220,235,255,.25)'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + (x < 50 ? 160 : -160), 90); g.lineTo(x + (x < 50 ? 100 : -100), 120); g.closePath(); g.fill(); } }
     if (fog && fog.a > 0.005) { g.save(); g.globalAlpha = fog.a; g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, E.w, E.h); g.restore(); g.fillStyle = `rgba(210,230,250,${fog.a * 1.4})`; for (let k = 0; k < 40; k++) { const x = (k * 131.7) % E.w, y = ((k * 71.3 + t * (6 + (k % 5) * 3)) % E.h); U.ellipse(g, x, y, 1.6, 2.6); g.fill(); } }

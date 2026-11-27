@@ -3,3 +3,4 @@ dist/
 build/
 *.log
 tools/tester/last-smoke-report.md
+tools/tester/shots/

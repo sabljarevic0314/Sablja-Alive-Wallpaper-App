@@ -104,7 +104,8 @@ Modes.cats = function (E) {
   function drawCat(g, c) {
     const F = c.f, sleeping = c.state === 'sleep', sp = Math.hypot(c.vx, c.vy), S = 1.55; g.save(); g.translate(c.x, c.y); g.scale(1.28, 1.28); // cats 28% bigger
     const pounce = c.pounce > 0 ? Math.sin(c.pounce * Math.PI) : 0;
-    if (pounce > 0) { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 6, 12, 26, 12); g.fill(); g.translate(0, -pounce * 14); g.scale(1 + pounce * 0.2, 1 + pounce * 0.2); } else { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 3, 6, sleeping ? 22 : 28, sleeping ? 18 : 12); g.fill(); }
+    const stride = sleeping ? 0 : Math.sin(c.ph * 2) * Math.min(1, sp / 120) * 0.045;
+    if (pounce > 0) { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 6, 12, 26, 12); g.fill(); g.translate(0, -pounce * 16); g.scale(1 + pounce * 0.24, 1 + pounce * 0.14); } else { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 3, 6, sleeping ? 22 : 28, sleeping ? 18 : 12); g.fill(); g.scale(1 + stride, 1 - stride); }
     g.rotate(c.a); g.scale(S, S); if (c.puff > 0) { const pf = 1 + 0.22 * Math.min(1, c.puff * 2); g.scale(pf, pf); }
     if (sleeping) { // curled up seen from above: a round loaf bent into a C, head tucked into the curl with the chin on
       // the folded front paws, a hip bump at the back, the tail wrapped round to cover the nose; the flank rises and falls

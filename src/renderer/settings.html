@@ -4,69 +4,347 @@
 <meta charset="utf-8">
 <title>Sablja Alive Wallpaper</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg0: #09111f;
+    --bg1: #0f1e36;
+    --card: rgba(255, 255, 255, 0.055);
+    --card-hover: rgba(255, 255, 255, 0.1);
+    --border: rgba(255, 255, 255, 0.1);
+    --accent: #ffe14d;
+    --accent-soft: rgba(255, 225, 77, 0.16);
+    --text: #eef5ff;
+    --muted: rgba(215, 230, 250, 0.68);
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px "Segoe UI", system-ui, sans-serif; color: #eaf4ff; background: linear-gradient(160deg, #0f2a52, #0a5a8a 55%, #0e8f9f); min-height: 100vh; padding: 22px 26px 30px; }
-  h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: .3px; }
-  .sub { opacity: .75; margin-bottom: 18px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 12px; }
-  .card { cursor: pointer; border-radius: 16px; padding: 14px 12px 12px; background: rgba(255,255,255,.1); border: 2px solid transparent; transition: .15s; }
-  .card:hover { background: rgba(255,255,255,.18); transform: translateY(-2px); }
-  .card.on { border-color: #ffe14d; background: rgba(255,225,77,.16); box-shadow: 0 0 22px rgba(255,225,77,.25); }
-  .card .e { font-size: 34px; } .card .n { font-weight: 700; margin: 4px 0 2px; } .card .d { font-size: 12px; opacity: .8; line-height: 1.35; }
-  .panel { margin-top: 20px; padding: 16px 18px; border-radius: 16px; background: rgba(0,0,0,.25); display: grid; gap: 14px; }
+  body {
+    margin: 0;
+    font: 13.5px/1.45 "Segoe UI", system-ui, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 600px at 10% -10%, #153a6b 0%, transparent 60%),
+                radial-gradient(900px 500px at 95% 0%, #0d4b5e 0%, transparent 55%),
+                linear-gradient(180deg, var(--bg1), var(--bg0));
+    min-height: 100vh;
+    padding: 20px 24px 28px;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 8px; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+    border: 1px solid var(--border); border-radius: 10px; padding: 7px 13px;
+    font: 600 12.5px "Segoe UI", system-ui, sans-serif; color: var(--text);
+    background: rgba(255, 255, 255, 0.08); transition: 0.15s;
+  }
+  .btn:hover { background: rgba(255, 255, 255, 0.16); transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, #ffd84d, #ffaa2b); color: #161b26; border-color: transparent; box-shadow: 0 4px 14px rgba(255, 195, 50, 0.28); }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.paused { background: rgba(255, 95, 95, 0.2); border-color: rgba(255, 110, 110, 0.45); color: #ffd4d4; }
+
+  .toolbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 12px; border-radius: 14px;
+    background: rgba(0, 0, 0, 0.26); border: 1px solid var(--border);
+  }
+  .tabs { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tab {
+    cursor: pointer; border: 1px solid transparent; border-radius: 8px; padding: 5px 11px;
+    font: 600 12.5px "Segoe UI", system-ui, sans-serif; color: var(--muted); background: transparent; transition: 0.15s;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,.07); }
+  .tab.on { color: #161b26; background: var(--accent); }
+  .search {
+    width: 210px; max-width: 100%; border-radius: 9px; border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06); color: var(--text); padding: 6px 11px;
+    font: 13px "Segoe UI", system-ui, sans-serif; outline: none;
+  }
+  .search:focus { border-color: var(--accent); background: rgba(255,255,255,0.1); }
+  .search::placeholder { color: rgba(215,230,250,0.45); }
+
+  .monitors {
+    display: none; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 9px 12px; border-radius: 12px;
+    background: rgba(255, 225, 77, 0.06); border: 1px solid rgba(255, 225, 77, 0.2);
+  }
+  .monitors.show { display: flex; }
+  .mon-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .mon-pill {
+    cursor: pointer; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px;
+    font: 600 12px "Segoe UI", system-ui, sans-serif; color: var(--text); background: rgba(255,255,255,0.06); transition: 0.15s;
+  }
+  .mon-pill.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .mon-pill small { opacity: 0.72; font-weight: 500; margin-left: 4px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 13px; }
+  .card {
+    position: relative; cursor: pointer; border-radius: 14px; overflow: hidden;
+    background: var(--card); border: 2px solid var(--border); transition: transform 0.16s, border-color 0.16s, box-shadow 0.16s, background 0.16s;
+    display: flex; flex-direction: column;
+  }
+  .card:hover { background: var(--card-hover); transform: translateY(-2px); border-color: rgba(255,255,255,0.24); }
+  .card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 6px 24px rgba(255, 225, 77, 0.2); }
+  .thumb-wrap { position: relative; aspect-ratio: 16 / 9; background: #0c1729; overflow: hidden; }
+  .thumb { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.28s ease; }
+  .card:hover .thumb { transform: scale(1.05); }
+  .thumb-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.22) 0%, transparent 45%, rgba(6,12,24,0.82) 100%); pointer-events: none; }
+  .badge {
+    position: absolute; left: 8px; top: 8px; padding: 2px 8px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+    background: var(--accent); color: #161b26; box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+  .fav {
+    position: absolute; right: 7px; top: 7px; width: 28px; height: 28px; border-radius: 999px;
+    border: 0; cursor: pointer; display: grid; place-items: center; font-size: 15px; line-height: 1;
+    background: rgba(8, 14, 26, 0.6); color: rgba(255,255,255,0.65); transition: 0.15s;
+  }
+  .fav:hover { background: rgba(8, 14, 26, 0.88); color: #fff; transform: scale(1.1); }
+  .fav.on { color: #ffe14d; background: rgba(8, 14, 26, 0.8); }
+  .title-bar { position: absolute; left: 10px; right: 10px; bottom: 7px; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; text-shadow: 0 1px 4px rgba(0,0,0,0.85); }
+  .card-body { padding: 9px 11px 11px; flex: 1; }
+  .d {
+    font-size: 12px; color: var(--muted); line-height: 1.38;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .empty { grid-column: 1 / -1; text-align: center; padding: 34px 16px; color: var(--muted); }
+
+  .section-title { margin: 22px 0 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
+  .panel {
+    padding: 16px 18px; border-radius: 16px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px 28px;
+  }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-  .row small { opacity: .65; display: block; }
-  input[type=range] { width: 200px; accent-color: #ffe14d; }
-  input[type=checkbox] { width: 20px; height: 20px; accent-color: #ffe14d; }
-  .val { min-width: 54px; text-align: right; opacity: .85; font-variant-numeric: tabular-nums; }
-  .keys { margin-top: 16px; opacity: .7; font-size: 12px; }
-  kbd { background: rgba(255,255,255,.18); border-radius: 5px; padding: 1px 6px; }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-  .kofi { display: inline-flex; align-items: center; gap: 8px; flex: none; cursor: pointer; border: 0; border-radius: 999px; padding: 9px 16px; font: 600 14px "Segoe UI", system-ui, sans-serif; color: #fff; background: #ff5e5b; box-shadow: 0 4px 14px rgba(255,94,91,.35); transition: .15s; }
-  .kofi:hover { background: #ff716e; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,94,91,.45); }
-  .kofi:focus-visible { outline: 2px solid #ffe14d; outline-offset: 2px; }
-  .support { margin-top: 20px; padding: 14px 18px; border-radius: 16px; background: rgba(255,94,91,.14); display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-  .support small { opacity: .75; display: block; }
+  .row small { color: var(--muted); display: block; font-size: 12px; }
+  input[type=range] { width: 130px; accent-color: var(--accent); cursor: pointer; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer; }
+  select {
+    background: rgba(15, 28, 50, 0.95); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 5px 9px; font: 13px "Segoe UI", system-ui, sans-serif; cursor: pointer;
+  }
+  .val { min-width: 48px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .ctrl { display: flex; gap: 9px; align-items: center; }
+
+  .footer {
+    margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    font-size: 12px; color: var(--muted);
+  }
+  kbd { background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.12); border-radius: 5px; padding: 1px 6px; color: var(--text); font-family: inherit; }
+  .kofi-link {
+    background: none; border: 0; color: #ff8a87; cursor: pointer; font: 600 12.5px "Segoe UI", system-ui, sans-serif;
+    padding: 4px 8px; border-radius: 8px; transition: 0.15s;
+  }
+  .kofi-link:hover { background: rgba(255, 94, 91, 0.14); color: #ffb3b0; }
 </style>
 </head>
 <body>
 <div class="top">
-  <div><h1>🌊 Sablja Alive Wallpaper</h1>
-  <div class="sub">Your desktop icons are the level. Pick a world.</div></div>
-  <button class="kofi" data-kofi title="Opens ko-fi.com/sabljarevic in your browser">☕ Support on Ko-fi</button>
+  <div>
+    <h1>🌊 Sablja Alive Wallpaper</h1>
+    <div class="sub">Your desktop icons are the level. Pick a world.</div>
+  </div>
+  <div class="actions">
+    <button class="btn primary" id="btnEvent" title="Play the current world's rare spectacle (Ctrl+Alt+Up)">✨ Big Event</button>
+    <button class="btn" id="btnNext" title="Next world (Ctrl+Alt+Right)">⏭ Next</button>
+    <button class="btn" id="btnPause" title="Pause or resume wallpaper rendering">⏸ Pause</button>
+  </div>
 </div>
+
+<div class="monitors" id="monitorsBar">
+  <div class="mon-pills" id="monPills"></div>
+  <label class="ctrl" style="cursor:pointer;font-size:12.5px">
+    <input type="checkbox" id="perMonitor"> Different world per monitor
+  </label>
+</div>
+
+<div class="toolbar">
+  <div class="tabs">
+    <button class="tab on" data-filter="all" id="tabAll">All Worlds</button>
+    <button class="tab" data-filter="fav" id="tabFav">★ Favorites (0)</button>
+  </div>
+  <input class="search" id="search" type="search" placeholder="Search worlds…">
+</div>
+
 <div class="grid" id="grid"></div>
+
+<div class="section-title">Performance &amp; Behavior</div>
 <div class="panel">
-  <div class="row"><div>Auto-rotate worlds<small>Cycle through all modes automatically</small></div><div style="display:flex;gap:10px;align-items:center"><input type="range" id="rot" min="1" max="60" step="1"><span class="val" id="rotv"></span><input type="checkbox" id="auto"></div></div>
-  <div class="row"><div>Frame rate<small>Lower = less CPU/GPU</small></div><select id="fps"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60">60 fps (smooth)</option><option value="120">120 fps (high-refresh screens)</option></select></div>
-  <div class="row"><div>Render quality<small>Resolution relative to the screen (lower = lighter)</small></div><div style="display:flex;gap:10px;align-items:center"><input type="range" id="scale" min="0.4" max="1" step="0.05"><span class="val" id="scalev"></span></div></div>
-  <div class="row"><div>Low power mode<small>Forces 15 fps and half resolution</small></div><input type="checkbox" id="lowPower"></div>
-  <div class="row"><div>Battery saver<small>Automatically lower fps and quality on battery</small></div><input type="checkbox" id="autoBattery"></div>
-  <div class="row"><div>Mouse interaction<small>Cursor and clicks on the desktop affect the world</small></div><input type="checkbox" id="mouse"></div>
-  <div class="row"><div>Jokes &amp; speech bubbles</div><input type="checkbox" id="humor"></div>
-  <div class="row"><div>Start with Windows</div><input type="checkbox" id="startup"></div>
+  <div class="row">
+    <div>Auto-rotate worlds<small>Cycle through worlds automatically</small></div>
+    <div class="ctrl"><input type="range" id="rot" min="1" max="60" step="1"><span class="val" id="rotv"></span><input type="checkbox" id="auto"></div>
+  </div>
+  <div class="row">
+    <div>Rotate favorites only<small>Only cycle your ★ starred worlds</small></div>
+    <input type="checkbox" id="rotFav">
+  </div>
+  <div class="row">
+    <div>Frame rate<small>Lower = less CPU/GPU</small></div>
+    <select id="fps"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60">60 fps (smooth)</option><option value="120">120 fps (high-refresh)</option></select>
+  </div>
+  <div class="row">
+    <div>Render quality<small>Resolution relative to screen</small></div>
+    <div class="ctrl"><input type="range" id="scale" min="0.4" max="1" step="0.05"><span class="val" id="scalev"></span></div>
+  </div>
+  <div class="row">
+    <div>Low power mode<small>Forces 15 fps and half resolution</small></div>
+    <input type="checkbox" id="lowPower">
+  </div>
+  <div class="row">
+    <div>Battery saver<small>Automatically lower fps &amp; quality on battery</small></div>
+    <input type="checkbox" id="autoBattery">
+  </div>
+  <div class="row">
+    <div>Mouse interaction<small>Cursor and clicks on desktop affect the world</small></div>
+    <input type="checkbox" id="mouse">
+  </div>
+  <div class="row">
+    <div>Jokes &amp; speech bubbles<small>Occasional quips from creatures</small></div>
+    <input type="checkbox" id="humor">
+  </div>
+  <div class="row">
+    <div>Start with Windows<small>Launch automatically when you log in</small></div>
+    <input type="checkbox" id="startup">
+  </div>
 </div>
-<div class="support"><div>Enjoying your living desktop?<small>Sablja Alive Wallpaper is made by one person. A coffee keeps new worlds coming.</small></div><button class="kofi" data-kofi>☕ Buy me a coffee</button></div>
-<div class="keys">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd> / <kbd>←</kbd> next / previous world &middot; Tray icon: click for this window, right-click for quick switching</div>
+
+<div class="footer">
+  <div>
+    Shortcuts: <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>→</kbd>/<kbd>←</kbd> switch world &middot;
+    <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>↑</kbd> big event &middot;
+    Tray icon: right-click for quick menu
+  </div>
+  <button class="kofi-link" id="kofiBtn" title="Opens ko-fi.com/sabljarevic in your browser">☕ Support the author on Ko-fi</button>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
-let S = {}, modes = [];
-function render() {
-  $('grid').innerHTML = '';
-  for (const m of modes) {
-    const d = document.createElement('div'); d.className = 'card' + (S.mode === m.id ? ' on' : '');
-    d.innerHTML = `<div class="e">${m.emoji}</div><div class="n">${m.name}</div><div class="d">${m.desc}</div>`;
-    d.onclick = () => wp.setMode(m.id); $('grid').appendChild(d);
-  }
-  $('auto').checked = S.autoRotate; $('rot').value = S.rotateMinutes; $('rotv').textContent = S.rotateMinutes + ' min';
-  $('fps').value = S.fps; $('lowPower').checked = S.lowPower; $('autoBattery').checked = S.autoBattery; $('scale').value = S.scale; $('scalev').textContent = Math.round(S.scale * 100) + '%';
-  $('mouse').checked = S.mouse; $('humor').checked = S.humor; $('startup').checked = S.startup;
+let S = {}, modes = [], displays = [], activeDisplay = null, filter = 'all', query = '';
+
+function currentModeForSelection() {
+  if (S.perMonitor && activeDisplay && S.monitorModes && S.monitorModes[activeDisplay]) return S.monitorModes[activeDisplay];
+  return S.mode;
 }
-const bind = (id, key, conv = (v) => v) => $(id).addEventListener('input', () => { const el = $(id); S[key] = conv(el.type === 'checkbox' ? el.checked : el.value); wp.updateSettings({ [key]: S[key] }); render(); });
-bind('auto', 'autoRotate'); bind('rot', 'rotateMinutes', Number); bind('fps', 'fps', Number); bind('scale', 'scale', Number); bind('lowPower', 'lowPower'); bind('autoBattery', 'autoBattery'); bind('mouse', 'mouse'); bind('humor', 'humor'); bind('startup', 'startup');
-for (const b of document.querySelectorAll('[data-kofi]')) b.onclick = () => wp.openKofi();
-wp.getInit().then((i) => { S = i.settings; modes = i.modes; render(); });
+
+function toggleFav(id, ev) {
+  ev.stopPropagation();
+  const favs = new Set(S.favorites || []);
+  if (favs.has(id)) favs.delete(id); else favs.add(id);
+  S.favorites = [...favs];
+  wp.updateSettings({ favorites: S.favorites });
+  render();
+}
+
+function renderMonitors() {
+  const bar = $('monitorsBar');
+  if (displays.length <= 1) { bar.classList.remove('show'); return; }
+  bar.classList.add('show');
+  $('perMonitor').checked = !!S.perMonitor;
+  if (!activeDisplay || !displays.some((d) => d.id === activeDisplay)) activeDisplay = displays[0].id;
+  const pills = $('monPills');
+  pills.innerHTML = '';
+  for (const d of displays) {
+    const mid = (S.perMonitor && S.monitorModes && S.monitorModes[d.id]) || S.mode;
+    const m = modes.find((x) => x.id === mid);
+    const b = document.createElement('button');
+    b.className = 'mon-pill' + (S.perMonitor && activeDisplay === d.id ? ' on' : '');
+    b.innerHTML = `${d.label}<small>${m ? m.emoji + ' ' + m.name : ''}</small>`;
+    b.onclick = () => {
+      if (!S.perMonitor) { S.perMonitor = true; wp.updateSettings({ perMonitor: true }); }
+      activeDisplay = d.id;
+      render();
+    };
+    pills.appendChild(b);
+  }
+}
+
+function render() {
+  const favSet = new Set(S.favorites || []);
+  $('tabAll').textContent = `All Worlds (${modes.length})`;
+  $('tabFav').textContent = `★ Favorites (${favSet.size})`;
+  $('tabAll').classList.toggle('on', filter === 'all');
+  $('tabFav').classList.toggle('on', filter === 'fav');
+
+  const btnP = $('btnPause');
+  btnP.textContent = S.userPaused ? '▶ Resume' : '⏸ Pause';
+  btnP.classList.toggle('paused', !!S.userPaused);
+
+  renderMonitors();
+
+  const activeId = currentModeForSelection();
+  const q = query.trim().toLowerCase();
+  const shown = modes.filter((m) => {
+    if (filter === 'fav' && !favSet.has(m.id)) return false;
+    if (q && !(m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q) || m.id.includes(q))) return false;
+    return true;
+  });
+
+  const grid = $('grid');
+  grid.innerHTML = '';
+  if (!shown.length) {
+    grid.innerHTML = `<div class="empty">${filter === 'fav' ? 'No favorite worlds yet. Click ★ on any world card to add it.' : 'No worlds match your search.'}</div>`;
+  } else {
+    for (const m of shown) {
+      const on = activeId === m.id;
+      const isFav = favSet.has(m.id);
+      const d = document.createElement('div');
+      d.className = 'card' + (on ? ' on' : '');
+      d.title = m.desc;
+      d.innerHTML = `
+        <div class="thumb-wrap">
+          <img class="thumb" src="../../assets/thumbs/${m.id}.webp" alt="${m.name}" loading="lazy" onerror="this.style.display='none'">
+          <div class="thumb-shade"></div>
+          ${on ? '<span class="badge">Active</span>' : ''}
+          <button class="fav ${isFav ? 'on' : ''}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">${isFav ? '★' : '☆'}</button>
+          <div class="title-bar"><span>${m.emoji}</span><span>${m.name}</span></div>
+        </div>
+        <div class="card-body"><div class="d">${m.desc}</div></div>`;
+      d.querySelector('.fav').onclick = (ev) => toggleFav(m.id, ev);
+      d.onclick = () => wp.setMode(m.id, S.perMonitor ? activeDisplay : undefined);
+      grid.appendChild(d);
+    }
+  }
+
+  $('auto').checked = !!S.autoRotate;
+  $('rot').value = S.rotateMinutes || 10;
+  $('rotv').textContent = (S.rotateMinutes || 10) + ' min';
+  $('rotFav').checked = !!S.rotateFavoritesOnly;
+  $('fps').value = S.fps || 60;
+  $('lowPower').checked = !!S.lowPower;
+  $('autoBattery').checked = !!S.autoBattery;
+  $('scale').value = S.scale || 0.75;
+  $('scalev').textContent = Math.round((S.scale || 0.75) * 100) + '%';
+  $('mouse').checked = !!S.mouse;
+  $('humor').checked = !!S.humor;
+  $('startup').checked = !!S.startup;
+}
+
+const bind = (id, key, conv = (v) => v) => $(id).addEventListener('input', () => {
+  const el = $(id);
+  S[key] = conv(el.type === 'checkbox' ? el.checked : el.value);
+  wp.updateSettings({ [key]: S[key] });
+  render();
+});
+bind('auto', 'autoRotate');
+bind('rot', 'rotateMinutes', Number);
+bind('rotFav', 'rotateFavoritesOnly');
+bind('fps', 'fps', Number);
+bind('scale', 'scale', Number);
+bind('lowPower', 'lowPower');
+bind('autoBattery', 'autoBattery');
+bind('mouse', 'mouse');
+bind('humor', 'humor');
+bind('startup', 'startup');
+bind('perMonitor', 'perMonitor');
+
+$('btnEvent').onclick = () => wp.triggerBigEvent();
+$('btnNext').onclick = () => wp.stepMode(1);
+$('btnPause').onclick = () => { S.userPaused = !S.userPaused; wp.updateSettings({ userPaused: S.userPaused }); render(); };
+$('kofiBtn').onclick = () => wp.openKofi();
+$('tabAll').onclick = () => { filter = 'all'; render(); };
+$('tabFav').onclick = () => { filter = 'fav'; render(); };
+$('search').addEventListener('input', (e) => { query = e.target.value; render(); });
+
+wp.getInit().then((i) => { S = i.settings; modes = i.modes; displays = i.displays || []; render(); });
 wp.onSettings((s) => { S = s; render(); });
 </script>
 </body>

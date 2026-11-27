@@ -11,6 +11,7 @@
     "build": "node tools/build.js",
     "installer": "node tools/installer.js",
     "tester": "node tools/serve-preview.js --open",
+    "thumbs": "electron tools/make-thumbs.js",
     "smoketest": "electron tools/tester/run-smoke.js"
   },
   "license": "SEE LICENSE IN LICENSE",
