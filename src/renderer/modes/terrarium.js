@@ -189,12 +189,40 @@ Modes.terrarium = function (E) {
     for (let x = 24; x < W - 20; x += 54 + r() * 88) { let L = 75 + r() * 250; for (let y = 0; y < L; y += 10) if (iconBoxHit(x - 16, y, x + 16, y + 10, 6) || inPatch(x - 16, y, x + 16, y + 10, 12)) { L = y - 10; break; } if (L < 48) continue;
       g.strokeStyle = '#3f6a30'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= L; y += 8) g.lineTo(x + Math.sin(y * 0.05 + x) * 5, y); g.stroke();
       for (let y = 14; y < L; y += 14) { const lx = x + Math.sin(y * 0.05 + x) * 5, sd = Math.round(y / 14) % 2 ? 1 : -1; if (iconBoxHit(lx - 26, y - 10, lx + 26, y + 30, 6)) continue; putLeaf(g, 'heart', Math.round(y / 14) % 3 ? 'mid' : 'front', lx, y, sd * 2.3, 0.17 + ((y * 7) % 5) * 0.015); }
-      // occasional delicate orchid blossom near the tip of a vine
-      if (L > 110 && r() < 0.45) { const bx = x + Math.sin(L * 0.05 + x) * 5, by = L - 8; if (!iconBoxHit(bx - 12, by - 12, bx + 12, by + 12, 6)) { const col = r() < 0.5 ? '#ff9ad0' : '#f4eeff'; g.fillStyle = col; for (let q = 0; q < 5; q++) { U.ellipse(g, bx + Math.cos(q * 1.26) * 4.5, by + Math.sin(q * 1.26) * 4.5, 3.4, 2, q * 1.26); g.fill(); } g.fillStyle = '#ffd23f'; U.circle(g, bx, by, 1.8); g.fill(); } } }
-    // little epiphytes (air plants, blooming orchids) on the wall, away from icons
-    for (let k = 0; k < W / 72; k++) { const x = 30 + r() * (W - 60), y = 40 + r() * (sy(x) - 140); if (iconBoxHit(x - 22, y - 26, x + 22, y + 10, 10) || inPatch(x - 22, y - 26, x + 22, y + 10, 14) || nearBranch(x, y, 34)) continue;
-      if (r() < 0.5) { for (let q = 0; q < 9; q++) { const a = -Math.PI / 2 + (q - 4) * 0.32, L = 12 + r() * 10; g.strokeStyle = q % 2 ? '#9ac8a0' : '#b8e0b0'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.4, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } g.fillStyle = '#ff6ab0'; U.ellipse(g, x, y - 14, 2.5, 6); g.fill(); }
-      else { g.fillStyle = '#3f8a3e'; U.ellipse(g, x - 6, y, 9, 4, 0.4); g.fill(); U.ellipse(g, x + 6, y, 9, 4, -0.4); g.fill(); g.strokeStyle = '#4a7a30'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 4, y - 14, x + 12, y - 18); g.stroke(); for (const [fx, fy] of [[x + 6, y - 14], [x + 12, y - 19]]) { g.fillStyle = '#f0f0ff'; for (let q = 0; q < 5; q++) { U.ellipse(g, fx + Math.cos(q * 1.26) * 3.5, fy + Math.sin(q * 1.26) * 3.5, 2.6, 1.6, q * 1.26); g.fill(); } g.fillStyle = '#d84a8a'; U.circle(g, fx, fy, 1.6); g.fill(); } } }
+      // hanging tropical pitcher plant (Nepenthes) or colorful orchid cluster near the tip of a vine
+      if (L > 100 && r() < 0.55) {
+        const bx = x + Math.sin(L * 0.05 + x) * 5, by = L;
+        if (!iconBoxHit(bx - 18, by - 12, bx + 18, by + 44, 6) && by + 42 < sy(bx) - 10) {
+          if (r() < 0.55) { // Nepenthes hanging pitcher
+            g.strokeStyle = '#4e7c34'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(bx, by - 4); g.quadraticCurveTo(bx + 10, by + 8, bx + 4, by + 26); g.stroke();
+            const pg = g.createLinearGradient(bx - 10, by + 6, bx + 12, by + 34);
+            pg.addColorStop(0, '#9bd050'); pg.addColorStop(0.55, '#c8603a'); pg.addColorStop(1, '#8c2824');
+            g.fillStyle = pg; g.beginPath(); g.moveTo(bx - 6, by + 10); g.bezierCurveTo(bx - 13, by + 20, bx - 10, by + 35, bx + 2, by + 35); g.bezierCurveTo(bx + 13, by + 35, bx + 13, by + 18, bx + 8, by + 10); g.closePath(); g.fill();
+            g.fillStyle = 'rgba(120,20,20,.45)'; for (let q = 0; q < 6; q++) { U.circle(g, bx - 4 + r() * 10, by + 15 + r() * 14, 1.3 + r() * 1.2); g.fill(); }
+            g.fillStyle = '#e04838'; U.ellipse(g, bx + 1, by + 10, 8.5, 3.2, -0.08); g.fill(); // peristome lip
+            g.fillStyle = '#3a0c10'; U.ellipse(g, bx + 1, by + 10.5, 5.5, 1.8, -0.08); g.fill();
+            g.fillStyle = '#9bd050'; U.ellipse(g, bx + 4, by + 4, 6.5, 2.8, -0.35); g.fill(); // pitcher lid
+          } else { // bright tropical orchid spray (3 blossoms)
+            const col = r() < 0.5 ? '#ff7ac8' : r() < 0.5 ? '#ffd447' : '#f5ecff';
+            for (let k = 0; k < 3; k++) {
+              const fx = bx + (k - 1) * 9, fy = by - 6 + k * 9;
+              g.fillStyle = col; for (let q = 0; q < 5; q++) { U.ellipse(g, fx + Math.cos(q * 1.26) * 5.2, fy + Math.sin(q * 1.26) * 5.2, 4, 2.3, q * 1.26); g.fill(); }
+              g.fillStyle = '#ff3b7a'; U.circle(g, fx, fy, 2.1); g.fill();
+            }
+          }
+        }
+      } }
+    // vibrant tropical epiphytes (air plants, blooming orchids, red anthuriums) on the wall, away from icons
+    for (let k = 0; k < W / 64; k++) { const x = 30 + r() * (W - 60), y = 40 + r() * (sy(x) - 130); if (iconBoxHit(x - 24, y - 28, x + 24, y + 12, 10) || inPatch(x - 24, y - 28, x + 24, y + 12, 14) || nearBranch(x, y, 32)) continue;
+      const pick = r();
+      if (pick < 0.35) { for (let q = 0; q < 9; q++) { const a = -Math.PI / 2 + (q - 4) * 0.32, L = 14 + r() * 12; g.strokeStyle = q % 2 ? '#9ac8a0' : '#b8e0b0'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * L * 0.5, y + Math.sin(a) * L * 0.4, x + Math.cos(a) * L, y + Math.sin(a) * L); g.stroke(); } g.fillStyle = '#ff5aa8'; U.ellipse(g, x, y - 16, 3.2, 7.5); g.fill(); }
+      else if (pick < 0.7) { g.fillStyle = '#3f8a3e'; U.ellipse(g, x - 7, y, 10, 4.5, 0.4); g.fill(); U.ellipse(g, x + 7, y, 10, 4.5, -0.4); g.fill(); g.strokeStyle = '#4a7a30'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 5, y - 16, x + 15, y - 22); g.stroke(); const col = r() < 0.5 ? '#ff8ad0' : '#fff0b8'; for (const [fx, fy] of [[x + 7, y - 15], [x + 15, y - 22]]) { g.fillStyle = col; for (let q = 0; q < 5; q++) { U.ellipse(g, fx + Math.cos(q * 1.26) * 4.5, fy + Math.sin(q * 1.26) * 4.5, 3.3, 2, q * 1.26); g.fill(); } g.fillStyle = '#d83878'; U.circle(g, fx, fy, 1.9); g.fill(); } }
+      else { // red/coral anthurium flower with golden spadix
+        g.fillStyle = '#2f7a34'; U.ellipse(g, x - 8, y + 4, 11, 5, 0.35); g.fill(); U.ellipse(g, x + 8, y + 4, 11, 5, -0.35); g.fill();
+        g.fillStyle = '#e83b4a'; g.beginPath(); g.moveTo(x, y + 2); g.bezierCurveTo(x - 14, y - 4, x - 12, y - 20, x, y - 22); g.bezierCurveTo(x + 12, y - 20, x + 14, y - 4, x, y + 2); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(255,220,220,.3)'; U.ellipse(g, x - 4, y - 12, 3, 5, -0.3); g.fill();
+        g.strokeStyle = '#ffe066'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 2, y - 17); g.stroke();
+      } }
     // substrate cutaway: layers, pebbles, roots, tunnels
     const layer = (off, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, sy(x) + off(x)); g.lineTo(W + 8, H + 2); g.closePath(); g.fill(); };
     layer(() => 0, '#3e2616'); layer((x) => (H - sy(x)) * 0.12, '#5a3a22'); layer((x) => (H - sy(x)) * 0.42 + Math.sin(x * 0.02) * 4, '#a8844a'); layer((x) => (H - sy(x)) * 0.5 + Math.sin(x * 0.02) * 4, '#c8a462'); layer((x) => (H - sy(x)) * 0.74 + Math.sin(x * 0.015 + 1) * 4, '#7a6a62'); layer((x) => (H - sy(x)) * 0.86 + Math.sin(x * 0.03) * 3, '#5a5056');
@@ -209,33 +237,47 @@ Modes.terrarium = function (E) {
     { let tx = null; for (let x = W * 0.12; x < W * 0.9; x += 30) { const y = sy(x); if (Math.abs(sy(x - 50) - y) > 10 || Math.abs(sy(x + 50) - y) > 10 || iconBoxHit(x - 60, y - 44, x + 60, y, 8) || (dish && Math.abs(dish.x - x) < 130) || openings.some((o) => Math.abs(o.x - x) < 80) || plants.some((p) => Math.abs(p.x - x) < 70) || decors.some((d) => d.x1d > x - 70 && d.x0d < x + 70 && d.bottom > y - 50) || branches.some((b) => Math.abs(b.foot[0] - x) < 90)) continue; tx = x; break; }
       if (tx != null) { const y = sy(tx) + 4, R = 20; g.fillStyle = '#5a3a22'; g.beginPath(); g.roundRect(tx - 52, y - R * 2, 104, R * 2, R); g.fill(); g.strokeStyle = 'rgba(30,18,8,.5)'; g.lineWidth = 1.2; for (let x = tx - 40; x < tx + 40; x += 10) { g.beginPath(); g.moveTo(x, y - R * 2 + 3); g.quadraticCurveTo(x + 3, y - R, x - 1, y - 3); g.stroke(); } g.fillStyle = '#1a100a'; U.ellipse(g, tx + 48, y - R, R * 0.55, R * 0.9); g.fill(); g.fillStyle = '#6aae4a'; for (let x = tx - 44; x < tx + 40; x += 5) { U.circle(g, x, y - R * 2 + 1, 2 + r() * 2); g.fill(); } cork = { x: tx, y }; } }
     for (const o of openings) { g.fillStyle = '#1e140c'; U.ellipse(g, o.x, o.y + 2, 12, 5); g.fill(); g.fillStyle = '#e8c87a'; for (let k = 0; k < 8; k++) { U.ellipse(g, o.x + 18 + r() * 16, o.y - 1 - r() * 3, 2, 1.2, r()); g.fill(); } }
-    // mossy river-stone clusters + a half-buried terracotta pot shard on the substrate
-    for (let k = 0; k < Math.max(2, Math.round(W / 420)); k++) {
-      const rx = 50 + r() * (W - 100), ry = sy(rx) + 2;
-      if (iconBoxHit(rx - 30, ry - 34, rx + 30, ry, 8) || (dish && Math.abs(dish.x - rx) < 85) || openings.some((o) => Math.abs(o.x - rx) < 46)) continue;
-      if (k === 0) { // weathered terracotta pot shard half-buried in the soil
-        g.save(); g.translate(rx, ry); g.rotate(-0.28);
-        g.fillStyle = '#a85332'; g.beginPath(); g.moveTo(-26, 2); g.lineTo(-22, -22); g.lineTo(18, -18); g.lineTo(24, 2); g.closePath(); g.fill();
-        g.fillStyle = '#c46842'; g.fillRect(-24, -24, 44, 5);
-        g.fillStyle = 'rgba(40,16,8,.35)'; g.beginPath(); g.moveTo(4, -19); g.lineTo(18, -18); g.lineTo(24, 2); g.lineTo(10, 2); g.closePath(); g.fill();
-        g.fillStyle = '#5da440'; for (let q = -16; q <= 10; q += 6) { U.circle(g, q, -23, 2.5 + r() * 1.5); g.fill(); }
-        g.restore();
-      } else { // smooth mossy river stones
-        for (const [ox, oy, rw, rh, col] of [[0, -6, 20, 12, '#6d6b66'], [16, -3, 13, 8, '#838079'], [-15, -2, 11, 7, '#5c5a56']]) {
-          g.fillStyle = col; U.ellipse(g, rx + ox, ry + oy, rw, rh, (r() - 0.5) * 0.2); g.fill();
-          g.fillStyle = 'rgba(255,255,255,.14)'; U.ellipse(g, rx + ox - rw * 0.25, ry + oy - rh * 0.3, rw * 0.5, rh * 0.35, -0.2); g.fill();
-        }
-        g.fillStyle = '#5ea642'; for (let q = -12; q <= 12; q += 5) { U.circle(g, rx + q, ry - 15 + Math.abs(q) * 0.2, 2.8 + r() * 1.8); g.fill(); }
-      }
-    }
     // water dish
     if (dish) { const { x, y, w } = dish; g.fillStyle = 'rgba(0,0,0,.25)'; U.ellipse(g, x, y + 2, w / 2 + 4, 6); g.fill(); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(x - w / 2, y - 18); g.lineTo(x + w / 2, y - 18); g.lineTo(x + w / 2 - 10, y); g.lineTo(x - w / 2 + 10, y); g.closePath(); g.fill(); g.fillStyle = '#8aaaba'; g.fillRect(x - w / 2 - 2, y - 20, w + 4, 4); g.fillStyle = '#3a9ad0'; g.fillRect(x - w / 2 + 4, y - 16, w - 8, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - w / 2 + 12, y - 16, 20, 1.5); }
-    // driftwood, then the moss cushions (a ledge hides the top of the branch that props it up)
+    // driftwood, then the bark shelves (a ledge hides the top of the branch that props it up)
     for (const b of branches) drawBranch(g, b);
     for (const d of decors) drawPatch(g, d);
-    // plants
+    // plants & foreground grass
     for (const p of plants) drawPlant(g, p, r);
     drawGrass(g, r);
+    // foreground vivarium hardscape drawn AFTER grass so it stands out cleanly: weathered terracotta pot, mossy river stones, bright toadstools
+    for (let k = 0; k < Math.max(3, Math.round(W / 380)); k++) {
+      let rx = null, ry = 0;
+      for (let t2 = 0; t2 < 24; t2++) {
+        const cx = 70 + r() * (W - 140), cy = sy(cx) + 3;
+        if (iconBoxHit(cx - 44, cy - 52, cx + 44, cy, 8) || (dish && Math.abs(dish.x - cx) < 95) || openings.some((o) => Math.abs(o.x - cx) < 50)) continue;
+        rx = cx; ry = cy; break;
+      }
+      if (rx == null) continue;
+      if (k === 0) { // tilted half-buried terracotta pot with moss & tiny fern spilling out
+        g.save(); g.translate(rx, ry); g.rotate(-0.26);
+        g.fillStyle = 'rgba(15,8,4,.32)'; U.ellipse(g, 4, 2, 42, 8); g.fill();
+        g.fillStyle = '#b45834'; g.beginPath(); g.moveTo(-38, 2); g.lineTo(-32, -34); g.lineTo(28, -28); g.lineTo(36, 2); g.closePath(); g.fill();
+        g.fillStyle = '#d27248'; g.beginPath(); g.roundRect(-36, -38, 66, 9, 3); g.fill();
+        g.fillStyle = '#2a160c'; U.ellipse(g, -3, -34, 26, 6); g.fill();
+        g.fillStyle = 'rgba(40,14,6,.3)'; g.beginPath(); g.moveTo(6, -30); g.lineTo(28, -28); g.lineTo(36, 2); g.lineTo(14, 2); g.closePath(); g.fill();
+        g.fillStyle = '#5eb042'; for (let q = -22; q <= 16; q += 6) { U.circle(g, q, -35 + (q % 2) * 2, 3.8 + r() * 2); g.fill(); }
+        g.restore();
+      } else { // mossy river-stone cairn with a tiny red-capped toadstool beside it
+        g.fillStyle = 'rgba(15,8,4,.3)'; U.ellipse(g, rx + 2, ry + 1, 38, 7); g.fill();
+        for (const [ox, oy, rw, rh, col] of [[0, -10, 28, 17, '#6f6d68'], [22, -5, 18, 11, '#87847c'], [-20, -4, 16, 10, '#5a5854']]) {
+          g.fillStyle = col; U.ellipse(g, rx + ox, ry + oy, rw, rh, (r() - 0.5) * 0.2); g.fill();
+          g.fillStyle = 'rgba(255,255,255,.16)'; U.ellipse(g, rx + ox - rw * 0.25, ry + oy - rh * 0.3, rw * 0.5, rh * 0.35, -0.2); g.fill();
+        }
+        g.fillStyle = '#62b244'; for (let q = -18; q <= 18; q += 6) { U.circle(g, rx + q, ry - 24 + Math.abs(q) * 0.22, 3.6 + r() * 2); g.fill(); }
+        // pair of cute red/orange toadstools tucked beside the rock
+        for (const [mx, mh, cr] of [[rx - 28, 15, 7], [rx - 20, 10, 5]]) {
+          g.fillStyle = '#f2e8d4'; g.fillRect(mx - 1.8, ry - mh, 3.6, mh);
+          g.fillStyle = '#e64935'; g.beginPath(); g.arc(mx, ry - mh, cr, Math.PI, 0); g.fill();
+          g.fillStyle = '#fff'; U.circle(g, mx - cr * 0.35, ry - mh - cr * 0.45, 1.3); g.fill(); U.circle(g, mx + cr * 0.25, ry - mh - cr * 0.6, 1.1); g.fill();
+        }
+      }
+    }
     // glass: lid rim + mesh, edges, soft diagonal reflections
     g.fillStyle = 'rgba(20,20,24,.85)'; g.fillRect(0, 0, W, 5); g.strokeStyle = 'rgba(200,200,210,.08)'; g.lineWidth = 1; for (let x = 0; x < W; x += 6) { g.beginPath(); g.moveTo(x, 5); g.lineTo(x, 12); g.stroke(); }
     g.fillStyle = 'rgba(20,20,24,.7)'; g.fillRect(0, 0, 4, H); g.fillRect(W - 4, 0, 4, H);
