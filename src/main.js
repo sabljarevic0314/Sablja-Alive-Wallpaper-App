@@ -26,7 +26,7 @@ if (!app.requestSingleInstanceLock()) { app.quit(); }
 const nat = process.platform === 'win32' ? require('./native') : null;
 
 // ------------------------------------------------------------------ settings
-const defaults = { mode: 'islands', autoRotate: false, rotateMinutes: 10, ver: 2, fps: 60, scale: 0.75, mouse: true, humor: true, startup: false, lowPower: false, autoBattery: true };
+const defaults = { mode: 'islands', perMonitor: false, monitorModes: {}, favorites: [], rotateFavoritesOnly: false, userPaused: false, autoRotate: false, rotateMinutes: 10, ver: 2, fps: 60, scale: 0.75, mouse: true, humor: true, startup: false, lowPower: false, autoBattery: true };
 let settingsFile; let settings = { ...defaults };
 function loadSettings() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
@@ -35,6 +35,9 @@ function loadSettings() {
   settings = { ...defaults, ...saved };
   if (!saved.ver || saved.ver < 2) { settings.fps = 60; settings.ver = 2; } // v2: 30fps looked choppy on high-refresh screens
   if (!MODES.some((m) => m.id === settings.mode)) settings.mode = defaults.mode;
+  if (!settings.monitorModes || typeof settings.monitorModes !== 'object') settings.monitorModes = {};
+  if (!Array.isArray(settings.favorites)) settings.favorites = [];
+  settings.favorites = settings.favorites.filter((id) => MODES.some((m) => m.id === id));
   settings.fps = [15, 20, 30, 60, 120].includes(settings.fps) ? settings.fps : 60;
   settings.scale = Math.min(1, Math.max(0.4, settings.scale));
 }
@@ -47,11 +50,17 @@ function log(...a) {
 
 // What the wallpaper windows actually use: low-power / battery saver clamp fps + resolution.
 let onBattery = false;
-function effective() {
+function modeForDisplay(displayId) {
+  const key = String(displayId);
+  if (settings.perMonitor && settings.monitorModes && MODES.some((m) => m.id === settings.monitorModes[key])) return settings.monitorModes[key];
+  return settings.mode;
+}
+function effective(displayId) {
   let { fps, scale } = settings;
   if (settings.autoBattery && onBattery) { fps = Math.min(fps, 30); scale = Math.min(scale, 0.6); }
   if (settings.lowPower) { fps = Math.min(fps, 15); scale = Math.min(scale, 0.5); }
-  return { ...settings, fps, scale };
+  const mode = displayId != null ? modeForDisplay(displayId) : settings.mode;
+  return { ...settings, mode, fps, scale };
 }
 
 // ------------------------------------------------------------------ pause state
@@ -61,7 +70,7 @@ let locked = false, asleep = false, paused = false;
 function recomputePause() {
   let all = wallpapers.size > 0, woke = false;
   for (const e of wallpapers.values()) {
-    const p = !!(e.covered || locked || asleep);
+    const p = !!(e.covered || locked || asleep || settings.userPaused);
     if (p !== e.paused) { e.paused = p; if (!p) woke = true; if (!e.win.isDestroyed()) e.win.webContents.send('paused', p); }
     if (!p) all = false;
   }
@@ -109,7 +118,18 @@ function rebuildWallpapers() {
 function sendAll(channel, payload) {
   for (const e of wallpapers.values()) if (!e.win.isDestroyed()) e.win.webContents.send(channel, payload);
 }
-const pushSettings = () => { sendAll('settings', effective()); if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', settings); };
+function displayList() {
+  const prim = screen.getPrimaryDisplay().id;
+  return screen.getAllDisplays().map((d, i) => ({
+    id: String(d.id),
+    label: `Monitor ${i + 1} (${d.bounds.width}×${d.bounds.height})${d.id === prim ? ' · Main' : ''}`,
+    primary: d.id === prim
+  }));
+}
+const pushSettings = () => {
+  for (const e of wallpapers.values()) if (!e.win.isDestroyed()) e.win.webContents.send('settings', effective(e.display.id));
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('settings', settings);
+};
 
 function iconsFor(entry) {
   const p = entry.phys, sf = entry.display.scaleFactor || 1;
@@ -161,8 +181,9 @@ function pollInput() {
       const p = e.phys, sf = e.display.scaleFactor || 1;
       const inside = c.x >= p.x && c.y >= p.y && c.x < p.x + p.width && c.y < p.y + p.height;
       const msg = { x: Math.round((c.x - p.x) / sf), y: Math.round((c.y - p.y) / sf), inside: inside && over, down: down && inside, click: click && inside };
-      const key = e.display.id + ':' + msg.x + ',' + msg.y + ',' + msg.inside + msg.down;
-      if (!msg.click && key === lastSent + e.display.id && false) continue;
+      const key = `${msg.x},${msg.y},${msg.inside ? 1 : 0},${msg.down ? 1 : 0}`;
+      if (!msg.click && key === e.lastInputKey) continue;
+      e.lastInputKey = key;
       if (msg.inside || e.mouseInside) e.win.webContents.send('input', msg);
       e.mouseInside = msg.inside;
     }
@@ -183,13 +204,36 @@ function pollCovered() {
 
 // ------------------------------------------------------------------ modes / rotation
 let rotateTimer = null;
-function setMode(id) {
+function setMode(id, displayId) {
   if (!MODES.some((m) => m.id === id)) return;
-  settings.mode = id; saveSettings(); pushSettings(); buildTray();
+  if (displayId != null && settings.perMonitor) {
+    settings.monitorModes = { ...settings.monitorModes, [String(displayId)]: id };
+  } else {
+    settings.mode = id;
+  }
+  saveSettings(); pushSettings(); buildTray();
+}
+function rotationPool() {
+  if (settings.rotateFavoritesOnly && settings.favorites && settings.favorites.length > 0) {
+    return MODES.filter((m) => settings.favorites.includes(m.id));
+  }
+  return MODES;
 }
 function stepMode(d) {
-  const i = MODES.findIndex((m) => m.id === settings.mode);
-  setMode(MODES[(i + d + MODES.length) % MODES.length].id);
+  const pool = rotationPool();
+  const i = pool.findIndex((m) => m.id === settings.mode);
+  const next = pool[(i < 0 ? 0 : (i + d + pool.length) % pool.length)].id;
+  settings.mode = next;
+  if (settings.perMonitor) {
+    const updated = { ...settings.monitorModes };
+    for (const e of wallpapers.values()) {
+      const k = String(e.display.id), cur = modeForDisplay(k);
+      const ci = pool.findIndex((m) => m.id === cur);
+      updated[k] = pool[(ci < 0 ? 0 : (ci + d + pool.length) % pool.length)].id;
+    }
+    settings.monitorModes = updated;
+  }
+  saveSettings(); pushSettings(); buildTray();
 }
 function applyRotation() {
   clearInterval(rotateTimer); rotateTimer = null;
@@ -198,7 +242,7 @@ function applyRotation() {
 function updateSettings(patch) {
   settings = { ...settings, ...patch }; saveSettings();
   try { app.setLoginItemSettings({ openAtLogin: !!settings.startup }); } catch { /* */ }
-  applyRotation(); pushSettings(); buildTray();
+  recomputePause(); applyRotation(); pushSettings(); buildTray();
 }
 
 // ------------------------------------------------------------------ tray + settings window (created on demand)
@@ -221,7 +265,9 @@ function buildTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     ...MODES.map((m) => ({ label: `${m.emoji}  ${m.name}`, type: 'radio', checked: settings.mode === m.id, click: () => setMode(m.id) })),
     { type: 'separator' },
+    { label: '✨  Trigger big event  (Ctrl+Alt+↑)', click: () => sendAll('big-event') },
     { label: 'Next mode  (Ctrl+Alt+→)', click: () => stepMode(1) },
+    { label: 'Pause wallpaper', type: 'checkbox', checked: !!settings.userPaused, click: (i) => updateSettings({ userPaused: i.checked }) },
     { label: 'Low power mode', type: 'checkbox', checked: settings.lowPower, click: (i) => updateSettings({ lowPower: i.checked }) },
     { label: 'Auto-rotate modes', type: 'checkbox', checked: settings.autoRotate, click: (i) => updateSettings({ autoRotate: i.checked }) },
     { label: 'Mouse interaction', type: 'checkbox', checked: settings.mouse, click: (i) => updateSettings({ mouse: i.checked }) },
@@ -235,7 +281,7 @@ function buildTray() {
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) { settingsWin.show(); settingsWin.focus(); return; }
   settingsWin = new BrowserWindow({
-    width: 760, height: 700, title: 'Sablja Alive Wallpaper', icon: path.join(__dirname, '..', 'assets', 'icon.png'), backgroundColor: '#0e1a2b', autoHideMenuBar: true,
+    width: 980, height: 780, minWidth: 700, minHeight: 540, title: 'Sablja Alive Wallpaper', icon: path.join(__dirname, '..', 'assets', 'icon.png'), backgroundColor: '#0b1322', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true }
   });
   settingsWin.setMenu(null);
@@ -253,8 +299,19 @@ function insetsFor(sender) {
   }
   return null;
 }
-ipcMain.handle('get-init', (e) => ({ settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(), modes: MODES, insets: insetsFor(e.sender) }));
-ipcMain.on('set-mode', (_e, id) => setMode(id));
+function displayIdFor(sender) {
+  for (const e of wallpapers.values()) if (!e.win.isDestroyed() && e.win.webContents === sender) return e.display.id;
+  return null;
+}
+ipcMain.handle('get-init', (e) => ({
+  settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(displayIdFor(e.sender)),
+  modes: MODES,
+  displays: displayList(),
+  insets: insetsFor(e.sender)
+}));
+ipcMain.on('set-mode', (_e, id, displayId) => setMode(id, displayId));
+ipcMain.on('step-mode', (_e, delta) => stepMode(Number(delta) || 1));
+ipcMain.on('trigger-big-event', () => sendAll('big-event'));
 ipcMain.on('update-settings', (_e, patch) => updateSettings(patch));
 ipcMain.on('open-kofi', openKofi); // fixed URL only: the page can't make the app open arbitrary links
 ipcMain.on('renderer-error', (_e, msg) => log('renderer error:', msg));

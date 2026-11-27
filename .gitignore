@@ -4,3 +4,4 @@ build/
 *.log
 .claude/
 tools/tester/last-smoke-report.md
+tools/tester/shots/

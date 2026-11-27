@@ -11,19 +11,44 @@
   const snap = document.createElement('canvas');
   const sg = snap.getContext('2d');
 
+  const MODE_META = {
+    islands: ['🏝️', 'Sea Islands', '#7cf3ff'], aquarium: ['🐠', 'Aquarium', '#68e8ff'], dark: ['👁️', 'Darkness', '#b8c4ff'],
+    sky: ['☁️', 'Sky Islands', '#fff2b2'], space: ['🪐', 'Space', '#a78bfa'], pond: ['🐸', 'Frog Pond', '#86efac'],
+    cats: ['🐱', 'Cat Laser', '#ff6b6b'], winter: ['⛄', 'Winter Night', '#bae6fd'], lava: ['🌋', 'Lava World', '#fb923c'],
+    ants: ['🐜', 'Ant Picnic', '#fde047'], neon: ['🌃', 'Neon City', '#22d3ee'], zen: ['🪷', 'Zen Garden', '#f9a8d4'],
+    dwarf: ['⛏️', 'Dwarf Hold', '#fbbf24'], village: ['🏘️', 'Medieval Village', '#fcd34d'], graveyard: ['🪦', 'Haunted Graveyard', '#c4b5fd'],
+    mushroom: ['🍄', 'Mushroom Forest', '#a7f3d0'], oasis: ['🐪', 'Desert Oasis', '#fde68a'], autumn: ['🍂', 'Autumn Treehouses', '#fdba74'],
+    castle: ['🏰', 'Mega Castle', '#e9d5ff'], terrarium: ['🪲', 'Terrarium', '#bef264']
+  };
+
   const E = {
     g, canvas, w: 0, h: 0, time: 0, dt: 0.016,
     icons: [],            // live + dying icons (see below)
     mouse: { x: -999, y: -999, rx: -999, ry: -999, vx: 0, vy: 0, power: 0, active: false, down: false },
-    settings: { mode: 'islands', fps: 30, scale: 0.75, mouse: true, humor: true },
+    settings: { mode: 'islands', fps: 60, scale: 0.75, mouse: true, humor: true },
     paused: false,
     bubbles: [],
+    bursts: [],
+    toast: null,
     modeId: null, mode: null,
     transition: 0,
     say(x, y, text, dur = 3.2, color = '#fff') {
       if (!E.settings.humor) return;
       if (E.bubbles.length > 6) return;
       E.bubbles.push({ x, y, text, t: 0, dur, color });
+    },
+    showToast(label, accent = '#ffe14d', dur = 2.4) {
+      E.toast = { label, accent, t: 0, dur };
+    },
+    spawnBurst(x, y, accent) {
+      if (E.bursts.length > 10) E.bursts.shift();
+      const col = accent || (MODE_META[E.modeId] && MODE_META[E.modeId][2]) || '#ffe14d';
+      const pts = [];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * U.TAU + Math.random() * 0.5;
+        pts.push({ a, sp: 42 + Math.random() * 48, sz: 1.8 + Math.random() * 1.8 });
+      }
+      E.bursts.push({ x, y, col, t: 0, dur: 0.55, pts });
     }
   };
   window.E = E;
@@ -64,7 +89,10 @@
     const ms = E.mouse;
     if (m.inside) { ms.rx = m.x; ms.ry = m.y; ms.active = true; } else ms.active = false;
     ms.down = !!m.down;
-    if (m.click && m.inside && E.mode && E.mode.click) E.mode.click(m.x, m.y);
+    if (m.click && m.inside) {
+      E.spawnBurst(m.x, m.y);
+      if (E.mode && E.mode.click) E.mode.click(m.x, m.y);
+    }
   }
   function updateMouse(dt) {
     const ms = E.mouse;
@@ -79,6 +107,7 @@
   // ------------------------------------------------------------ modes
   function setMode(id) {
     if (!Modes[id] || id === E.modeId) return;
+    const switched = !!E.mode;
     if (E.mode) {
       snap.width = canvas.width; snap.height = canvas.height;
       sg.drawImage(canvas, 0, 0);
@@ -90,8 +119,13 @@
     U.tracking = true;
     E.modeId = id;
     E.bubbles.length = 0;
+    E.bursts.length = 0;
     for (const ic of iconMap.values()) ic.s = ic.md[id] || (ic.md[id] = {});
     E.mode = Modes[id](E);
+    if (switched && MODE_META[id]) {
+      const [em, nm, acc] = MODE_META[id];
+      E.showToast(`${em}  ${nm}`, acc, 2.2);
+    }
   }
 
   function resize() {
@@ -113,19 +147,78 @@
   }
   window.addEventListener('resize', resize);
 
+  function drawBursts(dt) {
+    if (!E.bursts.length) return;
+    g.save();
+    for (let i = E.bursts.length - 1; i >= 0; i--) {
+      const b = E.bursts[i]; b.t += dt;
+      if (b.t >= b.dur) { E.bursts.splice(i, 1); continue; }
+      const p = b.t / b.dur, ease = U.outCubic(p), fade = 1 - p;
+      g.globalAlpha = fade * 0.72;
+      g.strokeStyle = b.col; g.lineWidth = Math.max(0.8, 2.4 * fade);
+      U.circle(g, b.x, b.y, 6 + ease * 36); g.stroke();
+      g.globalAlpha = fade * 0.45;
+      g.lineWidth = Math.max(0.6, 1.4 * fade);
+      U.circle(g, b.x, b.y, 3 + ease * 20); g.stroke();
+      g.fillStyle = b.col;
+      g.globalAlpha = fade * 0.85;
+      for (const pt of b.pts) {
+        const d = ease * pt.sp;
+        U.circle(g, b.x + Math.cos(pt.a) * d, b.y + Math.sin(pt.a) * d, Math.max(0.4, pt.sz * fade));
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+
+  function drawToast(dt) {
+    const o = E.toast; if (!o) return;
+    o.t += dt;
+    if (o.t >= o.dur) { E.toast = null; return; }
+    const enter = U.outBack(U.clamp(o.t / 0.28, 0, 1));
+    const exit = U.clamp((o.dur - o.t) / 0.35, 0, 1);
+    const alpha = Math.min(1, o.t * 6, exit);
+    g.save();
+    g.font = '600 14px "Segoe UI", system-ui, sans-serif';
+    const tw = g.measureText(o.label).width + 32, th = 34;
+    const x = (E.w - tw) / 2, y = (E.safeTop || 0) + 18 - (1 - enter) * 14;
+    g.globalAlpha = alpha * 0.92;
+    g.fillStyle = 'rgba(10, 18, 30, 0.78)';
+    g.beginPath(); g.roundRect(x, y + 3, tw, th, 999); g.fill();
+    g.fillStyle = 'rgba(14, 24, 40, 0.88)';
+    g.strokeStyle = o.accent || 'rgba(255,255,255,0.35)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.roundRect(x, y, tw, th, 999); g.fill(); g.stroke();
+    g.fillStyle = '#f5f9ff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(o.label, x + tw / 2, y + th / 2 + 0.5);
+    g.restore();
+  }
+
   function drawBubbles(dt) {
+    if (!E.bubbles.length) return;
     g.save();
     g.font = '600 13px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = E.bubbles.length - 1; i >= 0; i--) {
       const b = E.bubbles[i]; b.t += dt;
       if (b.t > b.dur) { E.bubbles.splice(i, 1); continue; }
-      const a = Math.min(1, b.t * 5, (b.dur - b.t) * 3);
-      const tw = g.measureText(b.text).width + 18, th = 24, x = U.clamp(b.x - tw / 2, 6, Math.max(6, E.w - tw - 6)), y = U.clamp(b.y - 34 - b.t * 6, 6 + (E.safeTop || 0), E.h - th - 10); // always fully on screen
-      g.globalAlpha = a * 0.95;
-      g.fillStyle = '#fffdf3'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 1.5;
-      g.beginPath(); g.roundRect(x, y, tw, th, 9); g.fill(); g.stroke();
-      const tx = U.clamp(b.x, x + 12, x + tw - 12); g.beginPath(); g.moveTo(tx - 5, y + th - 1); g.lineTo(tx, y + th + 7); g.lineTo(tx + 5, y + th - 1); g.fillStyle = '#fffdf3'; g.fill();
-      g.fillStyle = '#222'; g.fillText(b.text, x + tw / 2, y + th / 2 + 1);
+      const pop = U.outBack(U.clamp(b.t / 0.22, 0, 1));
+      const exit = U.clamp((b.dur - b.t) / 0.3, 0, 1);
+      const a = Math.min(1, b.t * 6, exit);
+      const sc = Math.max(0.05, pop * (0.85 + 0.15 * exit));
+      const tw = g.measureText(b.text).width + 20, th = 26;
+      const x = U.clamp(b.x - tw / 2, 6, Math.max(6, E.w - tw - 6));
+      const y = U.clamp(b.y - 36 - U.outCubic(U.clamp(b.t / b.dur, 0, 1)) * 10, 6 + (E.safeTop || 0), E.h - th - 12);
+      const tx = U.clamp(b.x, x + 12, x + tw - 12);
+      g.save();
+      g.translate(tx, y + th); g.scale(sc, sc); g.translate(-tx, -(y + th));
+      g.globalAlpha = a * 0.24;
+      g.fillStyle = '#000'; g.beginPath(); g.roundRect(x + 2, y + 4, tw, th, 10); g.fill();
+      g.globalAlpha = a * 0.96;
+      g.fillStyle = '#fffdf5'; g.strokeStyle = 'rgba(20,25,35,.45)'; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(x, y, tw, th, 10); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(tx - 5, y + th - 1); g.lineTo(tx, y + th + 7); g.lineTo(tx + 5, y + th - 1); g.fillStyle = '#fffdf5'; g.fill();
+      g.fillStyle = '#1e2430'; g.fillText(b.text, x + tw / 2, y + th / 2 + 0.5);
+      g.restore();
     }
     g.restore();
   }
@@ -173,7 +266,9 @@
       g.save();
       try { E.mode.update(dt); E.mode.draw(g); } catch (err) { console.error(err); reportOnce(err); }
       while (depth > 0) g.restore();
+      drawBursts(dt);
       drawBubbles(dt);
+      drawToast(dt);
       if (E.barBottom > 0) { // mirror the band above the taskbar into the strip behind it, dimmed
         const sc = canvas.width / E.w, bh = E.barBottom;
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -184,9 +279,12 @@
       }
     }
     if (E.transition > 0) {
-      E.transition = Math.max(0, E.transition - dt / 0.9);
+      E.transition = Math.max(0, E.transition - dt / 0.85);
+      const tSmooth = U.smooth(E.transition), z = 1 + (1 - tSmooth) * 0.025;
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-      g.globalAlpha = U.smooth(E.transition); g.drawImage(snap, 0, 0, canvas.width, canvas.height); g.restore();
+      g.globalAlpha = tSmooth;
+      g.translate(canvas.width / 2, canvas.height / 2); g.scale(z, z); g.translate(-canvas.width / 2, -canvas.height / 2);
+      g.drawImage(snap, 0, 0, canvas.width, canvas.height); g.restore();
       if (E.transition <= 0) { snap.width = 0; snap.height = 0; } // crossfade done: drop the full-screen snapshot
     }
   }
@@ -218,7 +316,14 @@
   const BIG = { ants: ['anteater'], autumn: ['storm'], cats: ['dog'], dwarf: ['troll'], graveyard: ['horseman'], islands: ['turtle'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'],
     winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], aquarium: [undefined], oasis: ['worm'], village: ['dragon'], neon: ['hack'] };
   const turn = {};
-  E.bigEvent = function () { const d = E.mode && E.mode.dbg && E.mode.dbg(), ks = BIG[E.modeId]; if (!d || !d.summon || !ks) return; const i = turn[E.modeId] || 0; turn[E.modeId] = i + 1; d.summon(ks[i % ks.length]); };
+  E.bigEvent = function () {
+    const d = E.mode && E.mode.dbg && E.mode.dbg(), ks = BIG[E.modeId];
+    if (!d || !d.summon || !ks) return;
+    const i = turn[E.modeId] || 0; turn[E.modeId] = i + 1;
+    d.summon(ks[i % ks.length]);
+    const meta = MODE_META[E.modeId];
+    E.showToast(`✨ Big Event — ${meta ? meta[1] : E.modeId}`, meta ? meta[2] : '#ffe14d', 2.4);
+  };
   E.setIcons = setIcons; E.setInput = setInput; E.applySettings = applySettings; E.setMode = setMode; E.updateIcons = updateIcons;
   // test hooks (tools/tester): advance one frame by hand, read/reset perf counters, wipe icons instantly
   E.frame = (dt) => { const t0 = performance.now(); frame(dt); return performance.now() - t0; };

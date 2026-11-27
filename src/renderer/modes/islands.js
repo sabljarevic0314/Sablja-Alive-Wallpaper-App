@@ -487,7 +487,16 @@ Modes.islands = function (E) {
     const t = E.time;
     g.drawImage(bg, 0, 0, E.w, E.h);
     g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.4; g.lineCap = 'round';
-    for (const m of marks) { const a = (Math.sin(t * m.sp + m.ph) + 1) / 2; if (a < 0.1) continue; g.globalAlpha = a * 0.5; g.beginPath(); g.arc(m.x + Math.sin(t * 0.1 + m.ph) * 6, m.y, m.len, Math.PI * 0.15, Math.PI * 0.85); g.stroke(); }
+    for (const m of marks) {
+      const a = (Math.sin(t * m.sp + m.ph) + 1) / 2; if (a < 0.1) continue;
+      const mx = m.x + Math.sin(t * 0.18 + m.ph) * 7, my = m.y + Math.cos(t * 0.12 + m.ph) * 2;
+      g.globalAlpha = a * 0.48; g.beginPath(); g.arc(mx, my, m.len, Math.PI * 0.15, Math.PI * 0.85); g.stroke();
+      if (a > 0.88) { // brief sunlit ocean diamond glint at wave crests
+        const s = (a - 0.88) * 32;
+        g.globalAlpha = (a - 0.88) * 7; g.fillStyle = '#fffef0';
+        g.beginPath(); g.moveTo(mx, my - s); g.lineTo(mx + s * 0.4, my); g.lineTo(mx, my + s); g.lineTo(mx - s * 0.4, my); g.closePath(); g.fill();
+      }
+    }
     g.globalAlpha = 1;
     for (const r of ripples) { g.strokeStyle = `rgba(255,255,255,${r.a * (1 - r.r / r.max)})`; g.lineWidth = 2; U.circle(g, r.x, r.y, r.r); g.stroke(); }
     // under the surface: fish school, mantas, a diving whale
@@ -503,7 +512,7 @@ Modes.islands = function (E) {
     for (const f of feats) {
       const k = U.outBack(U.clamp(f.ic.grow, 0, 1)); if (k < 0.05) continue;
       g.save(); g.translate(f.x, f.y); g.scale(k, k);
-      if (TREES[f.k]) { const [spr, h] = TREES[f.k]; g.rotate(Math.sin(t * 0.9 + f.ph) * (f.k === 'bush' ? 0.02 : 0.08) + f.ph); g.scale(f.sc, f.sc); g.drawImage(spr, -h, -h); }
+      if (TREES[f.k]) { const [spr, h] = TREES[f.k]; const wind = Math.sin(t * 0.7 + f.x * 0.004) * 0.06 + Math.sin(t * 1.45 + f.ph) * 0.04; g.rotate(wind * (f.k === 'bush' ? 0.35 : 1.1) + f.ph); const br = 1 + Math.sin(t * 1.1 + f.ph) * 0.025; g.scale(f.sc * br, f.sc / br); g.drawImage(spr, -h, -h); }
       else if (f.k === 'fire') { g.fillStyle = '#777'; for (let q = 0; q < 7; q++) { U.circle(g, Math.cos(q * 0.9) * 8, Math.sin(q * 0.9) * 8, 3); g.fill(); } const fl = 5 + Math.sin(t * 14 + f.ph) * 1.4; g.fillStyle = '#ff8a00'; U.circle(g, 0, 0, fl + 1.5); g.fill(); g.fillStyle = '#ffd400'; U.circle(g, 0, 0, fl - 1); g.fill(); for (let q = 0; q < 4; q++) { const p = (t * 0.5 + q / 4) % 1; g.fillStyle = `rgba(90,90,90,${0.35 * (1 - p)})`; U.circle(g, 4 + p * 14 + Math.sin(p * 6 + q) * 3, -4 - p * 22, 3 + p * 6); g.fill(); } }
       else if (f.k === 'seal') {
         g.rotate(f.out + Math.PI / 2); g.scale(1.3, 1.3); // head towards the sea

@@ -6,7 +6,7 @@
 // Cursor = a frost orb (crusts the lava it passes over, snuffs embers), click = eruption: lava bombs rain on that spot.
 Modes.lava = function (E) {
   const TAU = U.TAU;
-  let bg = null, clouds = null, volcCv = null, volcKey = '', crags = [], falls = [], cracks = [], lights = [], rivers = [], volc = null;
+  let bg = null, clouds = null, volcCv = null, volcKey = '', crags = [], falls = [], cracks = [], lights = [], rivers = [], volc = null, volcVisible = true;
   let embers = [], ash = [], plume = [], fount = [], bombs = [], sparks = [], scorch = [], plates = [], bubbles = [], frost = [], serpent = null, dragon = null;
   let bg2 = null, moonSpr = null, moonR = 60, moon = { x: 0, y: 0 };
   let isles = [], skyIsles = [], seaRocks = [], drips = [], slugs = [], magmites = [], fishes = [], golem = null, fishT = 8, golemT = 40;
@@ -81,11 +81,20 @@ Modes.lava = function (E) {
     volc = { x: bx, y: sy - Math.min(H * 0.52, 560), w: Math.min(W * 0.3, 600) }; buildVolcano();
     cracks = []; falls = []; lights = []; isles = [];
     { const q = U.rng(5); for (let i = 0; i < 9; i++) { const x = q() * W; if (crags.some((c) => { const ry = U.ridgeY(c.pts, x); return ry != null && ry < sy; })) continue; const w = 30 + q() * 60, h = 20 + q() * 46; g.fillStyle = '#140b0e'; g.beginPath(); g.moveTo(x - w, sy + 12); g.lineTo(x - w * 0.5, sy - h * 0.6); g.lineTo(x - w * 0.1, sy - h); g.lineTo(x + w * 0.3, sy - h * 0.7); g.lineTo(x + w * 0.8, sy - h * 0.3); g.lineTo(x + w, sy + 12); g.closePath(); g.fill(); g.strokeStyle = 'rgba(255,140,60,.5)'; g.lineWidth = 1.5; g.stroke(); const lg = g.createLinearGradient(0, sy - h, 0, sy + 10); lg.addColorStop(0, 'rgba(255,100,30,0)'); lg.addColorStop(1, 'rgba(255,110,30,.6)'); g.fillStyle = lg; g.fill(); } }
-    const biggest = crags.reduce((a, c) => (!a || c.icons.length > a.icons.length ? c : a), null);
-    // one icon crag is a volcano with a crater: the second-biggest group (the biggest keeps the dark tower), or the only one
-    // ... whose crater is actually on screen (icons right at the top edge would push it out of view)
-    const byN = crags.slice().sort((a, b) => b.icons.length - a.icons.length), cand = byN.length > 1 ? byN.filter((c) => c !== biggest) : byN;
-    const vc = cand.find((c) => c.y0 >= 150) || cand.slice().sort((a, b) => b.y0 - a.y0)[0];
+    // Determine which crags are tucked inside a taller mountain (those become floating lava rocks, never volcanoes).
+    for (const c of crags) { const sm = U.summit(c.pts); c.inner = crags.some((o) => o !== c && inPoly(o.pts, sm[0], sm[1] - 4)); }
+    const outer = crags.filter((c) => !c.inner);
+    const biggest = outer.reduce((a, c) => (!a || c.icons.length > a.icons.length ? c : a), null);
+    // One OUTER icon crag becomes a volcano with a crater (never a hidden/inner floating platform, and never occluded
+    // behind another crag). Prefer the second-biggest outer group (biggest keeps the dark tower) with room for a crater.
+    const byN = outer.slice().sort((a, b) => b.icons.length - a.icons.length);
+    const cand = byN.length > 1 ? byN.filter((c) => c !== biggest) : byN;
+    const craterClear = (c) => {
+      const L = c.x0 - 52, R = c.x1 + 52, mid = (L + R) / 2, sh = c.y0 - 40, top = Math.max(26, Math.min(sh - 24, sh - 34 - 44 * c.k));
+      return !outer.some((o) => o !== c && (inPoly(o.pts, mid, top) || inPoly(o.pts, mid, top + 12)));
+    };
+    const clearCand = cand.filter(craterClear);
+    const vc = clearCand.find((c) => c.y0 >= 150) || clearCand.slice().sort((a, b) => b.y0 - a.y0)[0] || null;
     crater = null; vRivers = [];
     if (vc) {
       const L = vc.x0 - 52, R = vc.x1 + 52, mid = (L + R) / 2, sh = vc.y0 - 40, top = Math.max(26, Math.min(sh - 24, sh - 34 - 44 * vc.k)), cw = Math.max(46, (R - L) * 0.26), Hh = E.h + 12, sp = (Hh - sh) * 0.3;
@@ -93,9 +102,9 @@ Modes.lava = function (E) {
         [mid - cw * 0.55, top + 14], [mid, top + 18], [mid + cw * 0.55, top + 14], [mid + cw, top], [mid + cw + 16, top + 9], [R - (R - L) * 0.1, top + 34], [R, sh], [R + sp * 0.28, U.lerp(Hh, sh, 0.78)], [R + sp * 0.62, U.lerp(Hh, sh, 0.42)], [R + sp, Hh]];
       vc.volcano = true; crater = { x: mid, y: top + 9, w: cw };
     }
-    for (const c of crags) { const sm = U.summit(c.pts); c.inner = crags.some((o) => o !== c && inPoly(o.pts, sm[0], sm[1] - 4)); }
-    const outer = crags.filter((c) => !c.inner), all = (ctx) => { ctx.beginPath(); for (const c of outer) { c.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); } };
+    const all = (ctx) => { ctx.beginPath(); for (const c of outer) { c.pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); } };
     const inAny = (x, y) => outer.some((c) => inPoly(c.pts, x, y));
+    volcVisible = !!(volc && !inAny(volc.x, volc.y + 8));
     // Each crag is painted on its own, back to front, with a hot glowing rim, so where crags overlap you can see
     // exactly where one ends and the next begins (they used to melt into one dark mass).
     outer.forEach((c, i) => {
@@ -249,11 +258,11 @@ Modes.lava = function (E) {
     for (let i = drips.length - 1; i >= 0; i--) { const d = drips[i]; d.vy += 520 * dt; d.y += d.vy * dt; if (d.y > sy) { for (let k = 0; k < 4; k++) sparks.push({ x: d.x, y: sy, vx: U.rand(-40, 40), vy: -U.rand(40, 110), t: 0.4 }); drips.splice(i, 1); } }
     eruptT -= dt; if (eruptT < 0) { eruptT = U.rand(28, 50); erupting = 4.5; if (volc && quipCool < 0) { E.say(volc.x, volc.y - 40, U.pick(['scheduled eruption. we apologise for the inconvenience.', 'the mountain had a lot to get off its chest', 'forecast: 1200 °C with a chance of boulders', 'dormant? I was just resting my eyes', 'is it hot in here or is that your GPU?']), 3); quipCool = 8; } }
     erupting = Math.max(0, erupting - dt);
-    craterT -= dt; if (crater && craterT < 0) { craterT = erupting > 0 ? 0.06 : 0.3; plume.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y, r: U.rand(10, 18), vx: U.rand(3, 10), vy: -U.rand(22, 40) * (erupting > 0 ? 2 : 1), t: 0 }); }
-    if (erupting > 0 && crater) for (let k = 0; k < 3; k++) fount.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y + 4, vx: U.rand(-90, 90), vy: -U.rand(200, 430), t: 0 });
-    plumeT -= dt; if (volc && plumeT < 0) { plumeT = erupting > 0 ? 0.05 : 0.22; plume.push({ x: volc.x + U.rand(-14, 14), y: volc.y, r: U.rand(14, 24), vx: U.rand(4, 14), vy: -U.rand(26, 46) * (erupting > 0 ? 2 : 1), t: 0 }); }
+    craterT -= dt; if (crater && craterT < 0) { craterT = erupting > 0 ? 0.06 : 0.3; plume.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y, r: U.rand(10, 18), vx: U.rand(3, 10), vy: -U.rand(22, 40) * (erupting > 0 ? 2 : 1), t: 0, front: true }); }
+    if (erupting > 0 && crater) for (let k = 0; k < 3; k++) fount.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y + 4, vx: U.rand(-90, 90), vy: -U.rand(200, 430), t: 0, behind: false });
+    plumeT -= dt; if (volc && volcVisible && plumeT < 0) { plumeT = erupting > 0 ? 0.05 : 0.22; plume.push({ x: volc.x + U.rand(-14, 14), y: volc.y, r: U.rand(14, 24), vx: U.rand(4, 14), vy: -U.rand(26, 46) * (erupting > 0 ? 2 : 1), t: 0, front: false }); }
     for (let i = plume.length - 1; i >= 0; i--) { const p = plume[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - dt * 0.15; p.r += dt * 9; if (p.t > 11 || p.y < -100) plume.splice(i, 1); }
-    if (erupting > 0 && volc) for (let k = 0; k < 4; k++) fount.push({ x: volc.x + U.rand(-10, 10), y: volc.y + 4, vx: U.rand(-110, 110), vy: -U.rand(220, 520), t: 0 });
+    if (erupting > 0 && volc && volcVisible) for (let k = 0; k < 4; k++) fount.push({ x: volc.x + U.rand(-10, 10), y: volc.y + 4, vx: U.rand(-110, 110), vy: -U.rand(220, 520), t: 0, behind: true });
     for (let i = fount.length - 1; i >= 0; i--) { const f = fount[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 330 * dt; if (f.t > 3.2 || f.y > sy) fount.splice(i, 1); }
     for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t += dt; if (b.t < 0) continue; const u = b.t / b.dur; if (u >= 1) { for (let k = 0; k < 22; k++) { const a = Math.random() * TAU, v = U.rand(40, 220); sparks.push({ x: b.x1, y: b.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, t: 0 }); } scorch.push({ x: b.x1, y: b.y1, t: 0 }); bombs.splice(i, 1); continue; } b.x = U.lerp(b.x0, b.x1, u); b.y = U.lerp(b.y0, b.y1, u) - Math.sin(u * Math.PI) * b.h; }
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 400 * dt; if (s.t > 1.2) sparks.splice(i, 1); }
@@ -328,7 +337,7 @@ Modes.lava = function (E) {
     g.drawImage(bg, 0, 0, W, H);
     const ox = (t * 7) % 1600; g.globalAlpha = 0.95; for (let x = -ox; x < W; x += 1600) g.drawImage(clouds, x, -40, 1600, 340); const ox2 = (t * 3) % 1600; g.globalAlpha = 0.55; for (let x = -ox2 - 700; x < W; x += 1600) g.drawImage(clouds, x, H * 0.12, 1600, 300); g.globalAlpha = 1;
     if (moonSpr) { const s = Math.ceil(moonR * 7.2); g.drawImage(moonSpr, moon.x - s / 2, moon.y - s / 2, s, s); }
-    for (const p of plume) { const a = U.clamp(1 - p.t / 11, 0, 1); g.fillStyle = `rgba(40,22,26,${0.55 * a})`; U.circle(g, p.x, p.y, p.r); g.fill(); }
+    for (const p of plume) if (!p.front) { const a = U.clamp(1 - p.t / 11, 0, 1); g.fillStyle = `rgba(40,22,26,${0.55 * a})`; U.circle(g, p.x, p.y, p.r); g.fill(); }
     if (volcCv) g.drawImage(volcCv, 0, 0, W, H);
     if (volc) {
       g.save(); g.globalCompositeOperation = 'lighter';
@@ -337,9 +346,11 @@ Modes.lava = function (E) {
       for (const ln of rivers) { g.strokeStyle = `rgba(255,120,30,${0.35 + Math.sin(t * 1.7 + ln[0][0]) * 0.12})`; g.lineWidth = 7; U.poly(g, ln, false); g.stroke(); }
       g.restore();
     }
+    g.fillStyle = 'rgba(255,170,60,.9)'; for (const f2 of fount) if (f2.behind) g.fillRect(f2.x - 2, f2.y - 2, 4, 4);
     for (const si of skyIsles) { const by = si.y + Math.sin(t * 0.8 + si.ph) * 6; g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, si.x, by + si.spr.d * 0.7, si.spr.w * 1.1, 'rgba(255,90,30,A)', 0.22); g.restore(); g.drawImage(si.spr.c, si.x - si.spr.w - 20, by - 22); }
     g.fillStyle = '#ffb347'; for (const d of drips) if (d.behind) g.fillRect(d.x - 1.3, d.y - 4, 2.6, 6);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
+    for (const p of plume) if (p.front) { const a = U.clamp(1 - p.t / 11, 0, 1); g.fillStyle = `rgba(40,22,26,${0.55 * a})`; U.circle(g, p.x, p.y, p.r); g.fill(); }
     for (const is of isles) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, is.x, is.y, 26 + Math.sin(t * 3 + is.x) * 4, 'rgba(255,140,40,A)', 0.6); g.restore(); }
     for (const d of drips) if (!d.behind) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, d.x, d.y, 9, 'rgba(255,140,40,A)', 0.7); g.restore(); g.fillStyle = '#ffd36b'; U.ellipse(g, d.x, d.y, 2.2, 3.6); g.fill(); }
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -371,7 +382,7 @@ Modes.lava = function (E) {
       for (const u of [0.02, 0.98]) if (Math.abs(head - u) < 0.12 || (u > 0.5 && head > 0.95 && head < 1.25)) { const x = P(u)[0]; g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, x, sy, 50, 'rgba(255,180,60,A)', 0.6); g.restore(); if (Math.random() < 0.6) sparks.push({ x: x + U.rand(-10, 10), y: sy, vx: U.rand(-60, 60), vy: -U.rand(90, 220), t: 0 }); } }
     for (const sc of scorch) { const a = U.clamp(1 - sc.t / 6, 0, 1); g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, sc.x, sc.y, 40, 'rgba(255,120,30,A)', 0.6 * a); g.restore(); }
     for (const b of bombs) if (b.t >= 0) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, b.x, b.y, 26, 'rgba(255,140,40,A)', 0.9); g.restore(); g.fillStyle = '#ffe08a'; U.circle(g, b.x, b.y, 5); g.fill(); g.fillStyle = 'rgba(40,20,20,.35)'; U.circle(g, b.x - 10, b.y + 4, 7); g.fill(); }
-    g.fillStyle = 'rgba(255,170,60,.9)'; for (const f2 of fount) g.fillRect(f2.x - 2, f2.y - 2, 4, 4);
+    g.fillStyle = 'rgba(255,170,60,.9)'; for (const f2 of fount) if (!f2.behind) g.fillRect(f2.x - 2, f2.y - 2, 4, 4);
     g.fillStyle = '#ffc45a'; for (const s of sparks) { g.globalAlpha = U.clamp(1 - s.t / 1.2, 0, 1); g.fillRect(s.x - 1.2, s.y - 1.2, 2.6, 2.6); } g.globalAlpha = 1;
     drawCritters(g, sy, wave);
     if (dragon) drawDragon(g, dragon);
@@ -381,8 +392,15 @@ Modes.lava = function (E) {
   }
 
   function click(x, y) {
-    erupting = 3.5; const src = crater || volc; if (!src) return;
-    for (let i = 0; i < 4; i++) bombs.push({ x0: src.x, y0: src.y, x1: x + U.rand(-50, 50), y1: y + U.rand(-30, 30), h: U.rand(220, 360), t: -i * 0.35, dur: U.rand(1.4, 1.9), x: src.x, y: src.y });
+    erupting = 3.5;
+    const sy = seaY();
+    const src = crater || (volcVisible ? volc : null);
+    for (let i = 0; i < 4; i++) {
+      const sx = src ? src.x : U.clamp(x + U.rand(-160, 160), 60, E.w - 60);
+      const sy0 = src ? src.y : sy;
+      bombs.push({ x0: sx, y0: sy0, x1: x + U.rand(-50, 50), y1: y + U.rand(-30, 30), h: U.rand(220, 360), t: -i * 0.35, dur: U.rand(1.4, 1.9), x: sx, y: sy0 });
+    }
+    if (!src) for (let k = 0; k < 14; k++) sparks.push({ x: U.clamp(x + U.rand(-40, 40), 40, E.w - 40), y: sy, vx: U.rand(-70, 70), vy: -U.rand(90, 220), t: 0.1 });
     E.say(x, y - 20, U.pick(['special delivery, extra crispy', 'you clicked. the volcano listened.', 'return to sender: one volcano', 'that is not how you defrost a desktop']), 2.2);
   }
   return { dbg: () => ({ crags, crater, summon(k) { if (k === 'erupt') eruptT = 0; if (k === 'golem') golemT = 0; if (k === 'fish') fishT = 0; if (k === 'serpent') serpT = 0; } }), update, draw, click, resize() { makeBg(); volcKey = ''; terrain.tick(); } };
