@@ -19,7 +19,7 @@ npm run build                            # packages dist\Sablja Alive Wallpaper-
 
 Then run `Test Wallpaper.bat --build` (rebuilds and launches the packaged exe; without `--build` it runs the live source). The packaged build shows up in
 **Task Manager as "Sablja Alive Wallpaper"** with its own icon (not "Electron"). `npm start` runs the dev build instead.
-A tray icon (blue circle, yellow ring) appears: right-click to switch worlds, double-click for settings. `Ctrl+Alt+→` / `←` cycles worlds.
+A tray icon (the Sablja cat peeking over the S) appears: right-click to switch worlds, double-click for settings. `Ctrl+Alt+→` / `←` cycles worlds.
 
 ## Merged units (no more stacked sprites)
 

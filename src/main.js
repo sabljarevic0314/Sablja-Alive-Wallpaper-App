@@ -241,7 +241,8 @@ function applyRotation() {
 }
 function updateSettings(patch) {
   settings = { ...settings, ...patch }; saveSettings();
-  try { app.setLoginItemSettings({ openAtLogin: !!settings.startup }); } catch { /* */ }
+  // only the packaged app may register: from source, execPath is a bare electron.exe
+  if (app.isPackaged) { try { app.setLoginItemSettings({ openAtLogin: !!settings.startup }); } catch { /* */ } }
   recomputePause(); applyRotation(); pushSettings(); buildTray();
 }
 
