@@ -7,7 +7,10 @@ Every icon becomes part of the world (an island, a treehouse, a giant mushroom, 
 
 ## Install
 
-Download **`SabljaAliveWallpaper-Setup.exe`** from the [latest release](../../releases/latest) and run it.
+**Sablja Alive Wallpaper** is available for **free (with an optional donation)** on:
+- **Microsoft Store** (search for *Sablja Alive Wallpaper*)
+- **itch.io**
+- **GitHub Releases** — download **`SabljaAliveWallpaper-Setup.exe`** (or **`SabljaAliveWallpaper.msix`**) from the [latest release](../../releases/latest) and run it.
 
 ## Run from source
 
@@ -154,4 +157,4 @@ npm run installer    # -> dist\SabljaAliveWallpaper-Setup.exe
 
 ## Licence
 
-Commercial software, sold on itch.io. One purchase covers all of your own computers; sharing or redistributing it is not allowed. Full terms in [LICENSE](LICENSE), which the installer also shows before installing.
+Proprietary software, available for **free with an optional donation** on **itch.io** and the **Microsoft Store**. Personal use on all of your own computers is permitted; reselling, sharing, or redistributing the software is not permitted. Full terms in [LICENSE](LICENSE), which the installer also shows before installing.
