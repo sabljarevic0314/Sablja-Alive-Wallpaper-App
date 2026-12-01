@@ -11,6 +11,7 @@ Every icon becomes part of the world (an island, a treehouse, a giant mushroom, 
 - **Microsoft Store** (search for *Sablja Alive Wallpaper*)
 - **itch.io**
 - **GitHub Releases** — download **`SabljaAliveWallpaper-Setup.exe`** (or **`SabljaAliveWallpaper.msix`**) from the [latest release](../../releases/latest) and run it.
+- **Microsoft Store** - https://apps.microsoft.com/detail/9NVF7TD24LMP
 
 ## Run from source
 
