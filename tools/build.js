@@ -8,6 +8,6 @@ packager({
   dir: path.join(__dirname, '..'), out: path.join(__dirname, '..', 'dist'), name: 'Sablja Alive Wallpaper', executableName: 'SabljaAliveWallpaper',
   platform: 'win32', arch: 'x64', overwrite: true, prune: true, asar: false, icon: path.join(__dirname, '..', 'build', 'icon.ico'),
   appCopyright: 'Sablja', appVersion: require('../package.json').version,
-  ignore: [/^\/dist($|\/)/, /^\/tools($|\/)/, /^\/\.claude($|\/)/, /^\/README\.md$/, /^\/[^/]+\.bat$/, /^\/build($|\/)/],
+  ignore: [/^\/dist($|\/)/, /^\/tools($|\/)/, /^\/\.claude($|\/)/, /^\/\.agents($|\/)/, /^\/(AGENTS|CLAUDE)\.md$/, /^\/README\.md$/, /^\/[^/]+\.bat$/, /^\/build($|\/)/],
   win32metadata: { CompanyName: 'Sablja', FileDescription: 'Sablja Alive Wallpaper', ProductName: 'Sablja Alive Wallpaper', InternalName: 'SabljaAliveWallpaper', OriginalFilename: 'SabljaAliveWallpaper.exe' }
 }).then((p) => console.log('built:', p.join(', '))).catch((e) => { console.error(e); process.exit(1); });
