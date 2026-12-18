@@ -1,17 +1,31 @@
 # Sablja Alive Wallpaper
 
-A live, top-down wallpaper for Windows that **reacts to your real desktop icons and your mouse**.
-Every icon becomes part of the world (an island, a treehouse, a giant mushroom, a planet...). Built with Electron.
+A live wallpaper for Windows that **reacts to your real desktop icons and your mouse**.
+Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a planet...). Built with Electron.
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/sabljarevic)
+
+## What's new in 2.0
+
+- New world: **Wizard's Library**
+- Redesigned worlds with richer backdrops, creatures and events
+- New cursors and click effects for each world
+- Updated world previews in Settings
+
+## Features
+
+- 19 animated worlds that react to your desktop icons and mouse
+- Multi-monitor support, with an optional different world per monitor
+- Favorite worlds and automatic rotation
+- Pauses when the desktop is covered, locked or asleep
+- Low power mode, Battery saver, adjustable frame rate and render quality
 
 ## Install
 
 **Sablja Alive Wallpaper** is available for **free (with an optional donation)** on:
-- **Microsoft Store** (search for *Sablja Alive Wallpaper*)
+- **[Microsoft Store](https://apps.microsoft.com/detail/9NVF7TD24LMP)**
 - **itch.io**
 - **GitHub Releases** — download **`SabljaAliveWallpaper-Setup.exe`** (or **`SabljaAliveWallpaper.msix`**) from the [latest release](../../releases/latest) and run it.
-- **Microsoft Store** - https://apps.microsoft.com/detail/9NVF7TD24LMP
 
 ## Run from source
 
@@ -28,34 +42,45 @@ A tray icon (the Sablja cat peeking over the S) appears: right-click to switch w
 ## Merged units (no more stacked sprites)
 
 Icons that sit close together (centres < ~135 px apart) are merged into ONE shape that hugs them (an oval, not a giant circle): one planetoid, one lily-pad
-raft, one sofa, one picnic blanket, one village... A lone icon is a small round version. Props (palms, beach stuff, cabins, frogs,
+raft, one sofa, one picnic blanket, one mountain... A lone icon is a small round version. Props (palms, beach stuff, cabins, frogs,
 food) are placed only on free spots, never on top of an icon or its label. Drag icons around and the shapes re-form live.
 
-## Worlds (18)
+## Worlds (19)
 
-Every world has a rare big event (a sea turtle, a sand worm, a citywide hack...). Press `Ctrl+Alt+Up` to play the current one right away.
+Every world has a rare big event. Press `Ctrl+Alt+Up` to play the current one right away, and `Ctrl+Alt+Left` / `Right` to switch worlds.
 
-| Mode | Icons are... | Cursor is... | Click |
-|------|--------------|--------------|-------|
-| 🐠 Aquarium | (side view) each icon group floats in a wobbly glass air bubble. Anemones with clownfish, octopus (changes colour, inks), moray eel, squid, hermit crab, seahorses, manta, turtle. Rock piles with caves: small fish bolt into them (eyes peeking out) when a big shark cruises past the glass. A whale shark or a humpback glides far behind, a research submarine with a searchlight passes in the distance | a finger on the glass (fish hide from it too) | drops fish food / pokes a bubble |
-| 👁️ Darkness | pools of moonlight on a dark forest floor (sometimes a cloud covers one). Drifting fog, falling leaves. Lurking eyes, a stalker that moves only in the dark, spiders, ghost girl, tentacles, pale hands from the edges, a crawler, a doll that turns its head, wet footprints that stop behind your cursor, scratch marks | a flashlight | camera flash: for a moment you see the tall things that were watching |
-| ☁️ Sky Islands | (side view) icons sit INSIDE fluffy shaded cumulus clouds; a few houses / windmills on top. Airships, banner plane, paper planes, sky whale, balloons | wind | lightning |
-| 🪐 Space | one perfectly round 3D-shaded planet per group, moons, satellites. Starfield, galaxies, pulsar, asteroid belt; quasars, comets, shuttle launches, space station, astronaut, a red convertible, UFOs | a black hole | supernova |
-| 🐸 Frog Pond | mossy boulders in a clear spring with lily pads; pebbled bed, koi, minnows, turtle and crayfish under the water; frogs, a mallard and ducklings, dragonfly, butterflies, day to moonlit night with fireflies, and a heron that wades in to fish | a fishing lure | pebble |
-| 🐱 Cat Laser | round plush donut cat beds; cats path around your icons (never over them or each other), nap on free cushions, chase yarn; a mouse that is faster than any cat sneaks out of the skirting and races home; a cat rides the robot vacuum | a laser pointer | zoomies |
-| ⛄ Winter Night | snowy mountains at polar dusk under a crescent moon, a night train crossing a viaduct over a mirror lake, a far castle and a visiting aurora; a group on a bigger mountain's flank stands on a floating icy platform with icicles and lanterns (plank bridges join close ones). A zigzag ski piste that runs all the way down to the valley, with skiers, gondolas, sliding penguins, glowing deer grazing in the village, a yeti who peeks out and waves, fireworks, shooting stars and a sleigh | leaves boot prints | builds a snowman |
-| 🌋 Lava World | obsidian crags in magma under a blood-orange moon; a group on a bigger crag's face stands on a floating lava rock. Rock islets drift in the sky dripping lava, jagged rocks jut out of the lava sea, lava slugs crawl, rock-shelled magmites drift, lava fish leap, a magma golem rises now and then; volcano, serpent, dragon | an ice orb that crusts lava (and offends slugs) | eruption |
-| 🐜 Ant Picnic | round gingham blankets with snacks; a big anthill with three entrances, fallen leaves, stones, flower clumps, tall grass, twigs and dropped snacks out on the grass. Ants raid it all, ladybugs, a bee, a party-crashing wasp, a grasshopper | a magnifying glass (cruel) | giant stomping shoe |
-| 🌃 Neon City | rain-soaked cyberpunk megacity: each icon group is a skyscraper (stepped, slanted, crowned or cantilevered) with window strips, neon trims, vertical katakana signs, a holo-billboard and a rooftop sign; wires with paper lanterns between towers. Smog lit from below, colossal arcologies, an elevated maglev, streams of air traffic, a giant hologram koi. Flying cars with light trails, a police spinner, an ad blimp, wet street reflections, umbrella pedestrians, steam vents, a ramen stall | a police drone | glitch surge (the city tears into RGB slices) |
-| 🪷 Zen Garden | mossy stone islands in raked sand with ripples around them; koi pond, cherry tree and falling petals, a monk raking lines | a rake that draws in the sand | drop a pebble |
-| 🪦 Haunted Graveyard | fenced grave plots with tombstones, dead trees, a crypt, glowing pumpkins; ghosts only show in lantern light, bats, crows. Zombie hands claw out of the graves, and now and then a whole zombie climbs out, shambles about and sinks back | a lantern | lightning + a ghost |
-| ⛏️ Dwarf Hold | a vast underground dwarf city: each icon group is a gold-trimmed hall (rune lintel, glowing rune strips, square pillars, chandeliers, banners) carved into a colossal stone pillar rising from a glowing abyss; rail tunnels span between them. A distant city of lit windows, a colossal carved king, a molten-gold fall, turning gears, braziers; dwarves, miners, minecarts, a lift, a dragon asleep on its hoard | a lantern that reveals hidden gems | cave-in (and a lucky gem) |
-| 🍄 Mushroom Forest | twilight fairy forest: each icon group sits on a giant mushroom cap (fly agaric, glowing violet, teal, amber, blue) on a tall stem. Misty trunks, hanging moss, fireflies, fairies with sparkle trails, snails leaving slime trails, a fox, a frog, goblins who skulk about and flee your lantern, a leshen stalking through the mist, spores, rain showers dripping off the caps | a lantern (fireflies gather) | spore puff |
-| 🐪 Desert Oasis | top-down dunes: each icon group is a palm oasis with a spring, reeds, lily pads, a Bedouin tent, rugs, pots and resting camels. Caravan trails link the oases and a camel caravan travels them; tumbleweeds, vultures, a lizard, mirages, sandstorms, a sand worm | a little cloud (the lizard loves its shade) | dust devil |
-| 🍂 Autumn Treehouses | a castle, mirror lake, village and farm fields behind; each icon group is a treehouse in a giant autumn tree (plank cabin, shingle roof, chimney, lit windows, lanterns, rope ladder), rope bridges between them. Falling leaves, squirrels, an owl in a hollow, a kid crossing the bridges, geese flying south, a hot-air balloon, a hedgehog | a gust of wind (leaves swirl) | shake the tree (leaves + an acorn the squirrels race for) |
-| 🏰 Mega Castle | (side cutaway) a huge magical castle on a cliff at night: each icon group is a room whose kind follows the group size (great hall with floating candles and long tables, library with swinging staircases and a rolling ladder, potions classroom with bubbling cauldrons, greenhouse, kitchens, owlery); the highest small room is the observatory with a domed tower, a low one becomes the dungeon. Rooms are joined by corridors, stair flights and switchback shafts (never through another room or an icon), with cone-roofed towers above. Robed students, a caretaker with a lantern, a cat, ghosts drifting through walls, portrait sitters visiting each other, owls, flying books, coloured cauldron smoke; now and then a dragon circles the towers, fireworks or a duel in the great hall | a wand with a light trail | spell burst |
-| 🪄 Wizard's Library | a star-dome library with an endless archive beyond the great window: apprentices climb leaning ladders, imps scramble up the shelves, wisps, orbs, brooms and flying books drift past, and enchanted furniture and spells take turns on the floor; every icon group gets a holder that fits it (alchemy towers, hearths, potion benches and arcades near the floor; balconies, grimoires, book stacks, crystal spires and broom racks higher up); now and then a star wyrm breaks through the astral gate, wrecks the holders and is shrunk into a jar before everything is repaired | a glowing wand light | a library quip |
-| 🪲 Terrarium | (side view into a glass tank) each icon group sits in a cushion of moss growing on the cork back wall, with a mossy ledge under it, dripping moss, creeping fig and glowing mushrooms; thick driftwood branches rise from the soil to prop up the ledges. Vines, orchids, air plants, ferns, bromeliads, bracket fungi, a water dish and a cork tube on a layered substrate with rat tunnels. Shiny beetles fight over crumbs and climb the driftwood between soil and ledges, pill bugs roll up and roll off ledges, dart frogs hop, croak to each other, soak in the dish and snap flies with their tongues, a snail crawls up the glass leaving a slime trail, springtails ping about, a glowing isopod, a stick insect, a mantis, rats nibbling seeds and grooming, spiders spinning webs and dropping on threads, flies; feeding time (crickets!), a beetle moulting, misting showers that fog the glass and glowing spore bursts | a magnifying glass (bugs freeze or scatter, the snail hides, frogs stare back, it wipes the fog) | drops a food pellet |
+| World | Your icons are in... | Cursor is... | Click |
+|------|------|------|------|
+| 🐠 Aquarium | glass air bubbles over a side-view reef with a broken galleon, a rock arch and a far volcano; octopus, eel, seahorses, squid, a scuba diver and now and then something huge in the deep | a finger on the glass | drop fish food |
+| 👁️ Darkness | patches of moonlight in a black forest; eyes, stalkers, rat swarms, a burrowing worm, thunderstorms and an abandoned campsite | a flashlight | camera flash |
+| ☁️ Sky Islands | inside fluffy clouds among floating isles, a world tree and a pagoda mountain; winged folk, cloud-sea fishers, airships, balloons and a storm serpent | wind | lightning |
+| 🪐 Space | round planets; an orbital ring station, quasars, comets, shuttles, UFOs and a planet-sized cosmic jellyfish | a black hole | supernova |
+| 🐸 Frog Pond | mossy boulders in a clear spring; lily pads, koi, a turtle, frogs, a mallard with ducklings and a heron that comes fishing | a fishing lure | pebble |
+| 🐱 Cat Laser | plush cat beds; cats chase the dot, one rides the robot vacuum, and sometimes the dog gets in | a laser pointer | zoomies |
+| ⛄ Winter Night | snowy summits at polar dusk; a train on a viaduct over a mirror lake, a ski piste, penguins, deer, a yeti, aurora and a sleigh | leaves boot prints | build a snowman |
+| 🌋 Lava World | obsidian crags and floating rocks over a magma sea; lava slugs, leaping lava fish, a magma golem, a serpent and a dragon | an ice orb | eruption |
+| 🐜 Ant Picnic | gingham picnic blankets; rival ant colonies, a wasp and a giant anteater | a magnifying glass | stomp |
+| 🌃 Neon City | neon-edged skyscrapers before a retrowave sun; flying traffic, a hologram koi and a busy shop street | a police drone | release paper lanterns |
+| 🪷 Zen Garden | misty karst pillars over a mirror lake at dusk; waterfalls, a pagoda, cherry blossoms, cranes and a koi that becomes a dragon | wind | temple bell |
+| 🪦 Haunted Graveyard | moonlit hills under a haunted mansion; ghosts, bats, crows, zombies and the Headless Horseman | a lantern | lightning |
+| ⛏️ Dwarf Hold | gold-trimmed halls carved into stone pillars; rail tunnels, a molten-gold fall, dwarves at work, a sleeping dragon and a magma demon | a lantern | cave-in |
+| 🍄 Mushroom Forest | giant glowing mushroom caps; goblins, a leshen, fireflies, fairies, snails, a fox and rain showers | a firefly lantern | spore puff |
+| 🏜️ Desert Oasis | oases in a twin-sun alien desert; haulers, lizard riders, traders, sand-sail skiffs, a riding colossus and sandstorms | a shade cloud | dust devil |
+| 🍂 Autumn Treehouses | treehouses in giant autumn trees, linked by rope bridges; kids, squirrels, geese, a hot-air balloon and stormy nights | wind | shake the tree |
+| 🏰 Mega Castle | rooms of a magical castle cutaway: great hall, library, potions class, observatory; students, ghosts, owls and a cat | a wand | spell burst |
+| 🪄 Wizard's Library | enchanted holders in a star-dome library (alchemy towers, hearths, grimoires, book stacks, crystal spires); apprentices, imps, flying books and now and then a forbidden tome breaking loose | a glowing wand light | a library quip |
+| 🪲 Terrarium | moss cushions on the cork wall of a glass tank; dart frogs, a snail, beetles, pill bugs, a mantis, spiders and the house cat peering in | a magnifying glass | food pellet |
+
+## System requirements
+
+| | Minimum | Recommended |
+|---|---|---|
+| OS | Windows 10 version 1809, 64-bit | Windows 11, 64-bit |
+| Processor | 64-bit dual-core, 2 GHz | Quad-core, 2.5 GHz or better |
+| Memory | 4 GB | 8 GB or more |
+| Graphics | DirectX 11 integrated | DirectX 12 integrated or dedicated |
+| Disk space | 500 MB | 500 MB |
+| Display | 1280x720 | 1920x1080 or higher |
 
 ## Performance (lightweight by design)
 
@@ -152,6 +177,7 @@ Needs Inno Setup 6.
 ```powershell
 npm run build        # packages the app
 npm run installer    # -> dist\SabljaAliveWallpaper-Setup.exe
+npm run msix         # -> dist\SabljaAliveWallpaper.msix (needs the Windows SDK)
 ```
 
 ## Licence
