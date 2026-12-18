@@ -131,9 +131,9 @@ exit /b 0
 
 :help
 echo Usage: Test Wallpaper.bat [world-id] [options]
-echo   world-id        islands, aquarium, dark, sky, space, pond, cats, winter,
-echo                   lava, ants, neon, zen, graveyard, village, dwarf,
-echo                   mushroom, oasis, autumn
+echo   world-id        aquarium, dark, sky, space, pond, cats, winter,
+echo                   lava, ants, neon, zen, graveyard, dwarf,
+echo                   mushroom, autumn
 echo   --build         rebuild dist\ first, then test the packaged exe
 echo   --windowed      normal window (does not attach behind desktop icons)
 echo   --selftest N    perf run, logs metrics, quits after N seconds (or --selftest=N)

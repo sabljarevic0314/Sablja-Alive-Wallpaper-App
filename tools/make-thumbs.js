@@ -25,6 +25,7 @@ app.whenReady().then(async () => {
     const worlds = only.length ? allWorlds.filter((w) => only.includes(w)) : allWorlds;
     for (const w of worlds) {
       const o = { layout: 'blocks', seconds: 14, size: '1280x720', icons: true, pretty: true, scale: 1, taskbar: 0 };
+      Object.assign(o, {}[w] || {}); // worlds that read better from another layout / time
       const dataUrl = await win.webContents.executeJavaScript(`(async () => {
         const png = await Lab.snapshot(${JSON.stringify(w)}, ${JSON.stringify(o)});
         const img = new Image();

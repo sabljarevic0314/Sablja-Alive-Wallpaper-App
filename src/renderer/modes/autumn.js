@@ -1,5 +1,6 @@
 'use strict';
-// AUTUMN TREEHOUSES - side view of a golden-hour autumn wood. Every icon group is ONE treehouse on a deck high in a
+// AUTUMN TREEHOUSES - side view of giant autumn trees above a golden-afternoon valley (castle, lake, village, farms;
+// art in ../autumn-art.js). Every icon group is ONE treehouse on a deck high in a
 // giant orange/red/gold tree, each in its own style (painted cottage, witch-hat tower, mossy dome, red gambrel barn,
 // lodge with a roof terrace) with lit windows, flower boxes, fairy lights, bunting and a rope ladder down to the floor. Neighbouring treehouses are joined by sagging rope bridges. Leaves
 // flutter down, squirrels race up the trunks, a kid crosses the bridges, geese fly south, a hot-air balloon drifts by,
@@ -9,8 +10,7 @@
 Modes.autumn = function (E) {
   const TAU = U.TAU;
   const LEAFC = ['#e8572a', '#f08a24', '#f6c445', '#c9342c', '#a0522d', '#d96f2f'];
-  const CANOPY = [['#d9531e', '#f08a24', '#b83a1c'], ['#e8a628', '#f6c445', '#c47a18'], ['#c0392b', '#e05a3a', '#8e2a20'], ['#d98a2a', '#b85a20', '#f2b440']];
-  let bg = null, bgKey = '', ground = null, houses = [], bridges = [], leaves = [], smoke = [], squirrels = [], geese = null, geeseT = 25, balloon = null, balloonT = 12, kid = null, kids = [], kidsV = -1, hog = null, acorns = [], quipCool = 6, storm = null, stormT = 70, rain = [];
+  let bg = null, anim = null, sails = [], lights = [], bgKey = '', ground = null, houses = [], bridges = [], leaves = [], smoke = [], squirrels = [], geese = null, geeseT = 25, balloon = null, balloonT = 12, kid = null, kids = [], kidsV = -1, hog = null, acorns = [], quipCool = 6, storm = null, stormT = 70, rain = [];
   const groundY = () => E.h - (E.safeBottom || 0) - 34;
   const leafSpr = LEAFC.map((c) => U.sprite(26, (g) => {
     g.fillStyle = c; g.beginPath(); const pts = [[0, -11], [3, -5], [9, -7], [6, -1], [11, 2], [5, 3], [6, 9], [0, 5], [-6, 9], [-5, 3], [-11, 2], [-6, -1], [-9, -7], [-3, -5]]; pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
@@ -23,23 +23,41 @@ Modes.autumn = function (E) {
     gr.addColorStop(0, 'rgba(26,12,3,.55)'); gr.addColorStop(0.55, 'rgba(26,12,3,.28)'); gr.addColorStop(1, 'rgba(26,12,3,0)');
     g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 62, 0, TAU); g.fill();
   });
+  // hedgehog body (side view, facing +x, feet at y=0), baked at 2x: layered spine coat, cream face, ear, a leaf caught
+  // in the spines. Legs and the twitching nose are drawn per frame.
+  const hogSpr = U.sprite(96, (g) => {
+    g.scale(2, 2);
+    g.fillStyle = '#7a5a40'; U.ellipse(g, -1, -5, 15, 5); g.fill(); // belly fur
+    // face: rounded cheek tapering to a pointed snout
+    g.fillStyle = '#d9b68c'; g.beginPath(); g.moveTo(1, -13); g.bezierCurveTo(8, -13.5, 13, -9, 17, -6.6); g.quadraticCurveTo(17.6, -5.2, 15.5, -4.6); g.bezierCurveTo(11, -3.2, 6, -1.6, 1, -2.4); g.closePath(); g.fill();
+    g.fillStyle = '#b48a60'; g.beginPath(); g.moveTo(15.5, -4.6); g.bezierCurveTo(11, -3.2, 6, -1.6, 1, -2.4); g.lineTo(2, -5); g.bezierCurveTo(7, -5, 11, -5.6, 15.5, -4.6); g.fill(); // jaw shade
+    g.strokeStyle = '#6a4a30'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(1, -13); g.bezierCurveTo(8, -13.5, 13, -9, 17, -6.6); g.quadraticCurveTo(17.6, -5.2, 15.5, -4.6); g.bezierCurveTo(11, -3.2, 6, -1.6, 1, -2.4); g.stroke();
+    // spine coat: jagged dome, spines sweeping back
+    const cx = -4, cy = -6.5, rx = 14, ry = 11.5, a0 = Math.PI * 1.02, a1 = Math.PI * 1.8, n = 22;
+    const coat = () => { g.beginPath(); g.moveTo(cx - rx + 1, -2.5); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * (i / n), o = i % 2 ? 3.2 : 0, sw = i % 2 ? -0.12 : 0; g.lineTo(cx + Math.cos(a + sw) * (rx + o), cy + Math.sin(a + sw) * (ry + o)); } g.lineTo(5.5, -3); g.quadraticCurveTo(-4, -1.2, cx - rx + 1, -2.5); g.closePath(); };
+    g.fillStyle = '#4b3424'; coat(); g.fill(); g.strokeStyle = '#2b1c12'; g.lineWidth = 0.9; coat(); g.stroke();
+    // inner spine layers: dark shafts with pale tips, angled back
+    const r = U.rng(31);
+    for (let L = 0; L < 3; L++) for (let i = 0; i < 16; i++) {
+      const a = a0 + 0.12 + (a1 - a0 - 0.2) * ((i + r() * 0.6) / 16), f = 0.45 + L * 0.2, x = cx + Math.cos(a) * rx * f, y = cy + Math.sin(a) * ry * f, d = a - 0.45, len = 3.6 + r() * 1.6;
+      g.strokeStyle = L === 2 ? '#6e4d33' : '#5c402b'; g.lineWidth = 1.1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(d) * len, y + Math.sin(d) * len); g.stroke();
+      g.strokeStyle = '#d6b58a'; g.lineWidth = 0.8; g.beginPath(); g.moveTo(x + Math.cos(d) * len * 0.7, y + Math.sin(d) * len * 0.7); g.lineTo(x + Math.cos(d) * len, y + Math.sin(d) * len); g.stroke();
+    }
+    // ear, eye
+    g.fillStyle = '#a07650'; U.circle(g, 4.6, -11.6, 1.9); g.fill(); g.fillStyle = '#5a3e2a'; U.circle(g, 4.8, -11.4, 0.9); g.fill();
+    g.fillStyle = '#1a120c'; U.circle(g, 10.2, -9.2, 1.3); g.fill(); g.fillStyle = '#fff'; U.circle(g, 10.6, -9.6, 0.45); g.fill();
+    // a fallen leaf caught on the spines
+    g.save(); g.translate(-7, -16.5); g.rotate(-0.5); g.drawImage(leafSpr[1], -6, -6, 12, 12); g.restore();
+  });
 
   // ------------------------------------------------------------ backdrop
   function makeBg() {
-    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, gy = groundY(), r = U.rng(41);
-    bg = U.cache(W, H, (g) => {
-      const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, '#6fa6d6'); sky.addColorStop(0.45, '#bcd3e0'); sky.addColorStop(0.75, '#f5d3a2'); sky.addColorStop(1, '#f2a76a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-      const sx = W * 0.8, sy = gy * 0.62; U.glow(g, sx, sy, Math.min(W, H) * 0.5, 'rgba(255,215,150,A)', 0.7); g.fillStyle = '#fff3d6'; U.circle(g, sx, sy, Math.min(W, H) * 0.045); g.fill();
-      // wispy clouds
-      for (let i = 0; i < 7; i++) { const x = r() * W, y = r() * gy * 0.45, w = 120 + r() * 220; g.fillStyle = 'rgba(255,240,225,.5)'; for (let k = 0; k < 5; k++) { U.ellipse(g, x + (k - 2) * w * 0.18, y + Math.sin(k) * 4, w * 0.2, 9 + r() * 6); g.fill(); } }
-      // far hills + tree lines in fading autumn colours
-      const layers = [['#c9a7b0', 0.55, 0.12], ['#c8856a', 0.66, 0.1], ['#a85a3c', 0.76, 0.08]];
-      for (const [col, base, amp] of layers) {
-        g.fillStyle = col; U.range(g, W, gy * base + gy * 0.2, gy * amp, (r() * 1e6) | 0, 140, H); g.fill();
-        for (let x = -20; x < W + 20; x += 14 + r() * 14) { const y = gy * base + gy * 0.2 - r() * gy * amp * 0.6, rr = 12 + r() * 16; g.fillStyle = col; U.circle(g, x, y, rr); g.fill(); g.fillStyle = 'rgba(255,220,170,.12)'; U.circle(g, x - rr * 0.3, y - rr * 0.3, rr * 0.6); g.fill(); }
-        const mist = g.createLinearGradient(0, gy * base, 0, gy); mist.addColorStop(0, 'rgba(250,215,180,0)'); mist.addColorStop(1, 'rgba(250,215,180,.35)'); g.fillStyle = mist; g.fillRect(0, gy * base, W, gy - gy * base);
-      }
-    });
+    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, gy = groundY();
+    if (bg) bg.width = bg.height = 0;
+    for (const c of sails) c.width = c.height = 0;
+    anim = { mills: [], rower: null };
+    bg = U.cache(W, H, (g) => { lights = AutumnArt.paint(g, W, H, gy, anim); });
+    sails = anim.mills.map((m) => AutumnArt.sailSprite(m.s, anim.rower.u));
     ground = U.cache(W, H - gy + 30, (g, w) => {
       const r2 = U.rng(5); g.translate(0, 30);
       const gr = g.createLinearGradient(0, -6, 0, H - gy); gr.addColorStop(0, '#8a6a2a'); gr.addColorStop(0.25, '#6e4a22'); gr.addColorStop(1, '#3e2814'); g.fillStyle = gr;
@@ -59,7 +77,7 @@ Modes.autumn = function (E) {
       const k = U.outCubic(U.clamp(Math.max(...c.icons.map((i) => i.grow)), 0, 1)), r = U.rng(c.seed);
       const doorSide = c.seed % 2 ? -1 : 1, annL = doorSide < 0 ? 50 : 40, annR = doorSide > 0 ? 50 : 40;
       const x0 = c.x0 - 50 - annL, x1 = c.x1 + 50 + annR, w = x1 - x0, y0 = c.y0 - 46, y1 = c.y1 + 76, roofH = U.clamp(w * 0.3, 52, 118);
-      return { c, k, x0, x1, w, y0, y1, mid: (x0 + x1) / 2, roofH, doorSide, tw: U.clamp(w * 0.26, 38, 96), lean: (r() - 0.5) * 40, pal: CANOPY[c.seed % CANOPY.length], seed: c.seed, chim: null, lanterns: [], gy, ladder: null };
+      return { c, k, x0, x1, w, y0, y1, mid: (x0 + x1) / 2, roofH, doorSide, tw: U.clamp(w * 0.26, 38, 96), lean: (r() - 0.5) * 40, pal: AutumnArt.LEAFSETS[c.seed % 5], seed: c.seed, chim: null, lanterns: [], gy, ladder: null };
     });
     for (const h of houses) {
       const { x0, x1, w, y0, y1, mid, roofH, tw, lean, pal, k } = h, r = U.rng(h.seed + 9), top = y0 - roofH;
@@ -73,17 +91,18 @@ Modes.autumn = function (E) {
       const g = h.cv.getContext('2d'); g.scale(S, S); g.translate(-bx0, -by0);
       g.save(); g.translate(mid, gy); g.scale(1, k); g.translate(-mid, -gy); // houses rise up with their tree
       // trunk from the floor up into the canopy
-      const tb = mid + lean; h.tb = tb; const tg = g.createLinearGradient(tb - tw, 0, tb + tw, 0); tg.addColorStop(0, '#3a2414'); tg.addColorStop(0.4, '#6a4428'); tg.addColorStop(1, '#2a180c'); g.fillStyle = tg;
+      const tb = mid + lean; h.tb = tb; h.trunk = (gy - y1 > 130) ? { tb, mid, top: top - 10, ytop: y1 + 24 } : null; const tg = g.createLinearGradient(tb - tw, 0, tb + tw, 0); tg.addColorStop(0, '#3a2414'); tg.addColorStop(0.4, '#6a4428'); tg.addColorStop(1, '#2a180c'); g.fillStyle = tg;
       g.beginPath(); g.moveTo(mid - tw * 0.35, top - 10); g.bezierCurveTo(mid - tw * 0.5, U.lerp(top, gy, 0.5), tb - tw * 0.5, gy - 60, tb - tw * 1.1, gy + 2); g.lineTo(tb + tw * 1.1, gy + 2); g.bezierCurveTo(tb + tw * 0.5, gy - 60, mid + tw * 0.5, U.lerp(top, gy, 0.5), mid + tw * 0.35, top - 10); g.closePath(); g.fill();
       g.strokeStyle = 'rgba(20,10,0,.35)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { const fx = (i / 5 - 0.5) * tw * 0.7; g.beginPath(); g.moveTo(mid + fx * 0.8, top); g.bezierCurveTo(mid + fx, U.lerp(top, gy, 0.4), tb + fx * 1.2 + (r() - 0.5) * 10, U.lerp(top, gy, 0.7), tb + fx * 1.8, gy); g.stroke(); }
       if (gy - y1 > 140) { g.fillStyle = '#1a0e06'; U.ellipse(g, tb + tw * 0.05, U.lerp(y1, gy, 0.45), tw * 0.13, tw * 0.18); g.fill(); h.hole = [tb + tw * 0.05, U.lerp(y1, gy, 0.45)]; } else h.hole = null;
       // branches fanning out under the canopy
       g.strokeStyle = '#4a2e18'; g.lineCap = 'round'; for (const sd of [-1, 1]) { g.lineWidth = tw * 0.22; g.beginPath(); g.moveTo(mid, top + 20); g.quadraticCurveTo(mid + sd * CR * 0.5, top - 10, mid + sd * CR * 1.15, top - 30); g.stroke(); g.lineWidth = tw * 0.14; g.beginPath(); g.moveTo(mid + sd * tw * 0.3, y0 + 10); g.quadraticCurveTo(mid + sd * CR * 0.8, y0 - 4, mid + sd * (w * 0.5 + 60), y0 - 40); g.stroke(); }
-      // foliage clumps
-      for (let i = 0; i < 26; i++) { const a = -Math.PI * (r() * 1.05 - 0.025), d = CR * (0.35 + r() * 0.85), x = mid + Math.cos(a) * d * 1.3, y = top + 10 + Math.sin(a) * d * 0.75, rr = CR * (0.28 + r() * 0.22); const col = pal[(r() * 3) | 0]; g.fillStyle = col; U.blob(g, x, y, rr, (r() * 1e6) | 0, 0.16, 18); g.fill(); g.fillStyle = 'rgba(255,230,160,.22)'; U.blob(g, x - rr * 0.25, y - rr * 0.3, rr * 0.55, (r() * 1e6) | 0, 0.2, 14); g.fill(); }
+      // foliage clumps (h.leaf remembers where they are, so squirrels only climb where they stay visible)
+      h.leaf = []; const leafy = (x, y, rr) => { h.leaf.push([x, y, rr]); AutumnArt.foliage(g, x, y, rr, pal, r); };
+      for (let i = 0; i < 26; i++) { const a = -Math.PI * (r() * 1.05 - 0.025), d = CR * (0.35 + r() * 0.85), x = mid + Math.cos(a) * d * 1.3, y = top + 10 + Math.sin(a) * d * 0.75, rr = CR * (0.28 + r() * 0.22); leafy(x, y, rr); }
       for (let i = 0; i < 50; i++) { const a = -Math.PI * r(), d = CR * (0.5 + r()), x = mid + Math.cos(a) * d * 1.3, y = top + 10 + Math.sin(a) * d * 0.75; g.save(); g.translate(x, y); g.rotate(r() * TAU); g.drawImage(leafSpr[(r() * 6) | 0], -7, -7, 14, 14); g.restore(); }
       // leafy clumps flanking the cabin + branches sprouting from tall trunks (reads as a tree even when the crown is off-screen)
-      const clump = (x, y, rr) => { for (let q = 0; q < 4; q++) { const bx = x + (r() - 0.5) * rr * 1.2, by = y + (r() - 0.5) * rr * 0.8, br = rr * (0.55 + r() * 0.35); g.fillStyle = pal[(r() * 3) | 0]; U.blob(g, bx, by, br, (r() * 1e6) | 0, 0.18, 16); g.fill(); g.fillStyle = 'rgba(255,230,160,.2)'; U.blob(g, bx - br * 0.25, by - br * 0.3, br * 0.5, (r() * 1e6) | 0, 0.2, 12); g.fill(); } for (let q = 0; q < 8; q++) { g.save(); g.translate(x + (r() - 0.5) * rr * 2.2, y + (r() - 0.5) * rr * 1.4); g.rotate(r() * TAU); g.drawImage(leafSpr[(r() * 6) | 0], -6, -6, 12, 12); g.restore(); } };
+      const clump = (x, y, rr) => { for (let q = 0; q < 4; q++) leafy(x + (r() - 0.5) * rr * 1.2, y + (r() - 0.5) * rr * 0.8, rr * (0.55 + r() * 0.35)); for (let q = 0; q < 8; q++) { g.save(); g.translate(x + (r() - 0.5) * rr * 2.2, y + (r() - 0.5) * rr * 1.4); g.rotate(r() * TAU); g.drawImage(leafSpr[(r() * 6) | 0], -6, -6, 12, 12); g.restore(); } };
       for (const sd of [-1, 1]) { const ex = sd < 0 ? x0 : x1; for (let q = 0; q < 2 + Math.round((y1 - y0) / 120); q++) clump(ex + sd * (14 + r() * CR * 0.35), U.lerp(y0 - 10, y1 - 30, r()), CR * (0.3 + r() * 0.15)); }
       if (gy - y1 > 200) for (const sd of [-1, 1]) { if (r() < 0.3) continue; const by = U.lerp(y1 + 40, gy - 80, 0.3 + r() * 0.4), bx = U.lerp(mid, tb, (by - top) / (gy - top)), ex = bx + sd * (tw * 0.6 + 50 + r() * 70), ey = by - 40 - r() * 30; g.strokeStyle = '#4a2e18'; g.lineWidth = tw * 0.12; g.beginPath(); g.moveTo(bx, by); g.quadraticCurveTo(bx + sd * tw * 0.6, by - 6, ex, ey); g.stroke(); clump(ex, ey - 6, 30 + r() * 16); }
       // deck + supports
@@ -190,6 +209,13 @@ Modes.autumn = function (E) {
       g.restore();
       h.deck = [dx0, dx1, y1];
     }
+    // how high each trunk can be climbed in plain sight: houses later in the list are nearer and paint over earlier ones
+    houses.forEach((h, i) => {
+      h.climb = 0; if (!h.trunk) return;
+      const nearer = houses.slice(i + 1), covered = (x, y) => nearer.some((n) => (x > n.x0 - 34 && x < n.x1 + 34 && y > n.y0 - n.roofH && y < n.y1 + 20) || n.leaf.some(([lx, ly, lr]) => (x - lx) ** 2 + (y - ly) ** 2 < (lr + 4) ** 2));
+      let top = h.gy; while (top - 6 >= h.trunk.ytop && !covered(trunkX(h, top - 6), top - 6) && !covered(trunkX(h, top - 26), top - 26)) top -= 6;
+      if (h.tb > 10 && h.tb < E.w - 10 && h.gy - top >= 60) h.climb = top;
+    });
     // rope bridges between neighbouring decks
     bridges = []; const sorted = houses.slice().sort((a, b) => a.mid - b.mid);
     for (let i = 0; i + 1 < sorted.length; i++) {
@@ -238,10 +264,13 @@ Modes.autumn = function (E) {
     // squirrels: dash along the floor, climb a ladder/trunk, sit on the deck, come back down
     for (const s of squirrels) {
       s.ph += dt * 14;
-      if (s.state === 'run') { const d = s.tx - s.x; s.dir = Math.sign(d) || 1; s.x += s.dir * 180 * dt; s.y = gy; if (Math.abs(d) < 6) { if (s.house && s.house.k > 0.9 && s.house.ladder) { s.state = 'up'; } else { s.state = 'sit'; s.wait = U.rand(1, 3); } } }
-      else if (s.state === 'up') { const h = s.house, top = h.gy - (h.gy - h.deck[2]) * h.k; s.y -= 110 * dt; if (s.y <= top) { s.y = top; s.state = 'sit'; s.wait = U.rand(3, 7); s.up = true; if (quipCool < 0 && Math.random() < 0.4) { E.say(s.x, s.y - 14, U.pick(['I buried 400 acorns. I remember 3.', 'this treehouse is mine now. squatter rights.', 'I am not hoarding. I am investing.']), 2); quipCool = 7; } } }
+      if (s.house && (s.up || s.state === 'up' || s.state === 'down') && (!houses.includes(s.house) || !s.house.climb || s.house.k < 0.9)) { s.y = gy; s.up = false; s.state = 'sit'; s.wait = 0.5; s.house = null; }
+      // arrive exactly: a step past the target made long frames (15 fps) flip back and forth forever
+      if (s.state === 'run') { const d = s.tx - s.x, step = 180 * dt; s.dir = Math.sign(d) || s.dir; s.y = gy; if (Math.abs(d) > step) s.x += s.dir * step; else { s.x = s.tx; if (s.house && s.house.k > 0.9 && s.house.climb && Math.abs(s.x - s.house.tb) < 8) { s.state = 'up'; } else { s.state = 'sit'; s.wait = U.rand(1, 3); } } }
+      else if (s.state === 'up') { const h = s.house, top = h.gy - (h.gy - h.climb) * h.k; s.y -= 110 * dt; if (s.y <= top) { s.y = top; s.state = 'sit'; s.wait = U.rand(3, 7); s.up = true; if (quipCool < 0 && Math.random() < 0.4) { E.say(s.x, s.y - 14, U.pick(['I buried 400 acorns. I remember 3.', 'this treehouse is mine now. squatter rights.', 'I am not hoarding. I am investing.']), 2); quipCool = 7; } } }
       else if (s.state === 'down') { s.y += 140 * dt; if (s.y >= gy) { s.y = gy; s.up = false; s.state = 'sit'; s.wait = 0.5; } }
-      else { s.wait -= dt; if (s.wait < 0) { if (s.up) s.state = 'down'; else { const acorn = acorns.find((a) => a.land); s.house = houses.length ? U.pick(houses) : null; s.tx = acorn ? acorn.x : s.house && s.house.ladder ? s.house.ladder : U.rand(20, W - 20); if (!s.house || !s.house.ladder) s.house = null; s.state = 'run'; } } }
+      else { s.wait -= dt; if (s.wait < 0) { if (s.up) s.state = 'down'; else { const acorn = acorns.find((a) => a.land); const trees = houses.filter((h) => h.climb && h.k > 0.9 && h !== s.house); s.house = trees.length && Math.random() < 0.8 ? U.pick(trees) : null; s.tx = acorn ? acorn.x : s.house ? s.house.tb : U.rand(20, W - 20); if (acorn) s.house = null; s.state = 'run'; } } }
+      if (s.house && (s.up || s.state === 'up' || s.state === 'down')) s.x = trunkX(s.house, s.house.gy - (s.house.gy - s.y) / s.house.k);
       for (let i = acorns.length - 1; i >= 0; i--) if (acorns[i].land && Math.abs(acorns[i].x - s.x) < 10 && Math.abs(s.y - gy) < 2) { acorns.splice(i, 1); if (quipCool < 0) { E.say(s.x, s.y - 14, U.pick(['finders keepers!', 'this acorn is spoken for']), 1.5); quipCool = 4; } }
     }
     for (const a of acorns) { if (a.land) continue; a.vy += 700 * dt; a.y += a.vy * dt; a.x += a.vx * dt; if (a.y > gy - 2) { a.y = gy - 2; a.land = true; } }
@@ -304,8 +333,10 @@ Modes.autumn = function (E) {
   }
   function drawStormSky(g, t) {
     const s = storm, W = E.w, H = E.h, gy = groundY();
-    // night sky over the golden backdrop (the trees and houses are drawn on top, then dimmed separately)
-    const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, `rgba(14,18,40,${0.88 * s.dark})`); sky.addColorStop(1, `rgba(30,34,58,${0.7 * s.dark})`); g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    // night sky over the afternoon backdrop (the trees and houses are drawn on top, then dimmed separately)
+    const sky = g.createLinearGradient(0, 0, 0, gy); sky.addColorStop(0, `rgba(14,18,40,${0.88 * s.dark})`); sky.addColorStop(0.55, `rgba(24,29,52,${0.76 * s.dark})`); sky.addColorStop(1, `rgba(30,34,58,${0.5 * s.dark})`); g.fillStyle = sky; g.fillRect(0, 0, W, gy);
+    // the village, farms and castle below light their windows (painted before the treehouses, so those cover them)
+    g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ffcf70'; for (const [x, y, rr] of lights) { U.glow(g, x, y, rr * 1.15, 'rgba(255,176,70,A)', 0.5 * s.dark); g.globalAlpha = 0.7 * s.dark; g.fillRect(x - rr * 0.18, y - rr * 0.2, rr * 0.36, rr * 0.42); g.globalAlpha = 1; } g.restore();
     if (s.flash > 0) { g.fillStyle = `rgba(200,210,255,${0.35 * s.flash * s.dark})`; g.fillRect(0, 0, W, gy); }
     if (s.bolt) { const a = s.bolt.t < 0.08 ? 1 : 1 - (s.bolt.t - 0.08) / 0.37, flick = Math.sin(s.bolt.t * 70) > -0.3 ? 1 : 0.4;
       g.save(); g.globalAlpha = Math.max(0, a) * flick * s.dark; g.lineJoin = 'round'; g.lineCap = 'round';
@@ -376,17 +407,31 @@ Modes.autumn = function (E) {
     g.restore();
   }
 
+  // centre line of the drawn trunk (same bezier as the trunk shape): x at world height y
+  function trunkX(h, y) { const T = h.trunk, y0 = h.gy, y3 = T.top, y2 = U.lerp(T.top, h.gy, 0.5), y1 = h.gy - 60; let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2, u = 1 - m, yy = u * u * u * y0 + 3 * u * u * m * y1 + 3 * u * m * m * y2 + m * m * m * y3; if (yy > y) lo = m; else hi = m; }
+    const t = (lo + hi) / 2, u = 1 - t; return u * u * u * T.tb + 3 * u * u * t * T.tb + 3 * u * t * t * T.mid + t * t * t * T.mid; }
   const onTree = (s) => (s.house && houses.includes(s.house) && (s.state === 'up' || s.state === 'down' || s.up) ? s.house : null);
   function drawSquirrel(g, s) {
-    const climb = s.state === 'up' || s.state === 'down'; g.save(); g.translate(s.x, s.y); if (climb) { g.rotate(s.state === 'up' ? -Math.PI / 2 : Math.PI / 2); } g.scale(climb ? 1 : s.dir, 1);
-    const hop = s.state === 'run' || climb ? Math.abs(Math.sin(s.ph)) * 4 : 0, tw = s.state === 'sit' ? Math.sin(E.time * 6) * 0.2 : 0;
+    const climb = s.state === 'up' || s.state === 'down' || (s.state === 'sit' && s.up); g.save(); g.translate(s.x, s.y); if (climb) { g.rotate(s.state === 'down' ? Math.PI / 2 : -Math.PI / 2); } g.scale(climb ? 1 : s.dir, 1);
+    const hop = s.state !== 'sit' ? Math.abs(Math.sin(s.ph)) * 4 : 0, tw = s.state === 'sit' ? Math.sin(E.time * 6) * 0.2 : 0;
     g.fillStyle = s.c; g.save(); g.translate(-8, -8 - hop); g.rotate(-0.4 + tw); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-14, -2, -16, -22, -4, -26); g.bezierCurveTo(4, -28, 2, -16, -4, -12); g.quadraticCurveTo(0, -4, 4, 2); g.fill(); g.restore();
     U.ellipse(g, 0, -6 - hop, 9, 6); g.fill(); U.circle(g, 8, -11 - hop, 5); g.fill(); g.beginPath(); g.moveTo(6, -15 - hop); g.lineTo(7, -20 - hop); g.lineTo(9, -15 - hop); g.fill();
     g.fillStyle = '#f2d8b0'; U.ellipse(g, 3, -4 - hop, 4, 3); g.fill(); g.fillStyle = '#111'; U.circle(g, 10, -12 - hop, 1.1); g.fill(); g.restore();
   }
+  // windmill sails turning and the rower crossing the lake, left to right, fading out before the near shore
+  const MILL_SPEED = [0.55, 0.3, 0.85];   // each mill catches its own wind, and gusts come and go out of step
+  function drawBackdropLife(g, t, W) {
+    const wind = storm ? 2.2 : 1;
+    anim.mills.forEach((m, i) => { const c = sails[i], d = c.width; g.save(); g.translate(m.x, m.y); g.rotate(0.35 + i * 1.3 + (t * MILL_SPEED[i % 3] + Math.sin(t * (0.09 + i * 0.05) + i * 2.3) * 1.6) * wind); g.drawImage(c, -d / 2, -d / 2, d, d); g.restore(); });
+    const r = anim.rower, span = r.x1 - r.x0, f = (t * 9 * r.u) % span, x = r.x0 + f, a = U.clamp((r.x1 - x) / (span * 0.1), 0, 1);
+    if (a <= 0) return;
+    g.save(); g.globalAlpha = a; AutumnArt.rower(g, x, r.y + Math.sin(t * 1.3) * 0.7 * r.u, r.u, (t / 2.6) % 1); g.restore();
+  }
   function draw(g) {
     const t = E.time, W = E.w, H = E.h, m = E.mouse, gy = groundY();
     g.drawImage(bg, 0, 0, W, H);
+    drawBackdropLife(g, t, W);
     const kidsOut = !storm || storm.dark < 0.35;
     if (storm) drawStormSky(g, t);
     // balloon + geese far in the sky
@@ -421,7 +466,13 @@ Modes.autumn = function (E) {
     for (const h of houses) { const s = h.tw * 1.9 * h.k; if (s < 4) continue; g.globalAlpha = 0.6 * h.k; g.drawImage(treeShadow, h.tb - s, gy - s, s * 2, s * 2); }
     g.globalAlpha = 1;
     // hedgehog
-    { const x = hog.x, y = gy + 2; g.save(); g.translate(x, y); g.scale(hog.dir, 1); g.fillStyle = '#5a4030'; g.beginPath(); g.arc(0, -6, 11, Math.PI, 0); g.fill(); g.strokeStyle = '#3a2818'; g.lineWidth = 1.4; for (let a = Math.PI + 0.2; a < TAU - 0.1; a += 0.28) { g.beginPath(); g.moveTo(Math.cos(a) * 8, -6 + Math.sin(a) * 8); g.lineTo(Math.cos(a) * 14, -6 + Math.sin(a) * 14); g.stroke(); } g.fillStyle = '#c8a07a'; U.ellipse(g, 11, -4, 5, 3.6); g.fill(); g.fillStyle = '#111'; U.circle(g, 16, -4, 1.2); g.fill(); g.drawImage(leafSpr[0], -6, -22, 10, 10); g.restore(); }
+    { const x = hog.x, y = gy + 2, walk = hog.wait <= 0, st = hog.ph * 13, bob = walk ? Math.abs(Math.sin(st)) * 0.7 : 0;
+      g.save(); g.translate(x, y); g.scale(hog.dir, 1);
+      g.globalAlpha = 0.45; g.drawImage(treeShadow, -20, -18, 40, 36); g.globalAlpha = 1;
+      g.fillStyle = '#3a271a'; for (let i = 0; i < 4; i++) { const lx = [-11, -6, 3, 8][i] + (walk ? Math.sin(st + (i % 2) * Math.PI) * 1.6 : 0); U.ellipse(g, lx, -1.4, 1.8, 2.2); g.fill(); }
+      g.translate(0, -bob); g.drawImage(hogSpr, -24, -24, 48, 48);
+      const sn = walk ? 0 : Math.sin(E.time * 17) * 0.5 * (Math.sin(E.time * 1.7) > 0 ? 1 : 0); // sniffs while it pauses
+      g.fillStyle = '#1a120c'; U.circle(g, 17.2 + sn, -6.1 + sn * 0.4, 1.5); g.fill(); g.restore(); }
     for (const a of acorns) { g.fillStyle = '#8a5a2a'; U.ellipse(g, a.x, a.y, 3.4, 4.2); g.fill(); g.fillStyle = '#5a3a1a'; U.ellipse(g, a.x, a.y - 3, 4, 2); g.fill(); }
     for (const s of squirrels) if (!onTree(s)) drawSquirrel(g, s);
     for (const l of leaves) { g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.scale(l.s * Math.cos(t * 2.5 + l.ph) * (l.land > 0 ? 0 : 1) + (l.land > 0 ? l.s : 0), l.s); if (l.land > 0) g.globalAlpha = Math.min(1, l.land); g.drawImage(leafSpr[l.c], -13, -13); g.restore(); }
@@ -437,5 +488,5 @@ Modes.autumn = function (E) {
     for (const s of squirrels) if (s.state === 'sit' && !s.up) s.wait = 0;
     E.say(best.mid, top, U.pick(['an acorn! squirrels, GO GO GO', 'leaf storm! autumn is having a moment', 'the tree did not consent to this']), 2);
   }
-  return { dbg: () => ({ houses, kids, storm, summon(k) { if (k === 'storm') stormT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); kidsV = -1; } };
+  return { dbg: () => ({ houses, kids, storm, squirrels, summon(k) { if (k === 'storm') stormT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); kidsV = -1; } };
 };

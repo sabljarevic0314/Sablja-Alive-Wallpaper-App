@@ -1,31 +1,23 @@
 'use strict';
 // WINTER NIGHT - side view. Every icon group is the snowy summit of its own mountain; your icons sit on the
-// moonlit snowfield. The sky is the star: an aurora rippling over stars and a big moon. A ski gondola rides a
+// dusk-lit snowfield. Behind: a crescent moon, far summits, a castle, a train on its viaduct over a mirror lake
+// (art in ../winter-art.js) and a visiting aurora. A ski gondola rides a
 // cable between neighbouring peaks, penguins belly-slide down the slopes, a sleigh crosses the sky, a cosy
-// village glows at the foot of the mountains. Cursor = a gust that swirls the snow, click = a snowball.
+// village glows at the foot of the mountains. Cursor = a red knitted mitten (snowflakes settle on it, a quick shake knocks them off), click = a snowball flies
+// in and splats there; three on the same patch of snow build a snowman (base, body, head, then hat, carrot and scarf).
 Modes.winter = function (E) {
   const TAU = U.TAU;
   let bankPts = [], pistePeak = null, hillHouses = [], magic = [], piste = null, lanterns = [], plats = [], bridges = [], yetiSpots = [], deerSpots = [], yeti = null, yetiT = 14, pisteSkiers = [], pisteT = 2, fireworks = [], fwT = 18, stars = [], starT = 5;
-  let bg = null, bgKey = '', aur = null, peaks = [], cables = [], flakes = [], near = [], sliders = [], village = [], smoke = [], balls = [], poofs = [], sleigh = null, quipCool = 6, slideT = 3;
+  let lake = null, tr = null, train = null, puffs = [], puffT = 0, glints = [], auroraAt = 0;
+  let bg = null, bgKey = '', aur = null, peaks = [], cables = [], flakes = [], near = [], sliders = [], village = [], smoke = [], balls = [], poofs = [], sleigh = null, quipCool = 6, slideT = 3, men = [];
+  const mit = { snow: 0, flecks: [], wave: 0 };
 
   function makeBg() {
     bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(11);
-    bg = U.cache(W, H, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#060b24'); gr.addColorStop(0.5, '#122a5a'); gr.addColorStop(0.85, '#2b4f8a'); gr.addColorStop(1, '#4a6fae'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < W * H / 1800; i++) { const s = r(); g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.7})`; g.fillRect(r() * W, r() * H * 0.8, s < 0.95 ? 1 : 2, s < 0.95 ? 1 : 2); }
-      // moon
-      const mx = W * 0.82, my = H * 0.16, mr = Math.min(W, H) * 0.055; U.glow(g, mx, my, mr * 5, 'rgba(190,215,255,A)', 0.35); g.fillStyle = '#f3f6ff'; U.circle(g, mx, my, mr); g.fill(); g.fillStyle = 'rgba(170,185,215,.35)'; for (const [dx, dy, rr] of [[-0.3, -0.2, 0.22], [0.25, 0.1, 0.16], [-0.05, 0.35, 0.12]]) { U.circle(g, mx + dx * mr, my + dy * mr, rr * mr); g.fill(); }
-      // far mountain range silhouettes (2 layers)
-      for (const [col, base, amp, seed] of [['#1c3566', 0.62, 0.22, 3], ['#243f75', 0.74, 0.16, 5]]) { const q = U.rng(seed); g.fillStyle = col; g.beginPath(); g.moveTo(0, H); let x = 0, y = H * base; g.lineTo(0, y); while (x < W) { x += 60 + q() * 120; y = H * base - q() * H * amp; g.lineTo(x, y); } g.lineTo(W, H); g.fill();
-        // snow caps on far range
-        g.fillStyle = 'rgba(200,215,245,.15)'; }
-      const hz = g.createLinearGradient(0, H * 0.6, 0, H); hz.addColorStop(0, 'rgba(120,150,210,0)'); hz.addColorStop(1, 'rgba(150,180,230,.25)'); g.fillStyle = hz; g.fillRect(0, H * 0.6, W, H * 0.4);
-    });
-    aur = U.cache(1400, 520, (g) => {
-      for (let pass = 0; pass < 2; pass++) { const col = pass ? '170,90,255' : '60,255,170';
-        for (let x = 0; x < 1400; x += 3) { const P = TAU / 1400, k = Math.sin(x * P + pass * 2) * 0.5 + Math.sin(x * P * 4 + pass) * 0.3 + 0.5, top = 80 + Math.sin(x * P * 2 + pass * 1.3) * 70 + pass * 50, len = 140 + k * 260;
-          const lg = g.createLinearGradient(0, top, 0, top + len); lg.addColorStop(0, `rgba(${col},0)`); lg.addColorStop(0.2, `rgba(${col},${0.55 * U.clamp(k, 0, 1)})`); lg.addColorStop(1, `rgba(${col},0)`); g.fillStyle = lg; g.fillRect(x, top, 3, len); } }
-    }, true);
+    bg = U.cache(W, H, (g) => { lake = WinterArt.paint(g, W, H); });
+    aur = aur || WinterArt.auroraTile();
+    tr = WinterArt.train(H); train = { x: W * 0.36, dir: 1, wait: 0 }; puffs = []; puffT = 0;
+    glints = Array.from({ length: Math.round(W / 24) }, () => { const f = r(); return { x: r() * W, y: lake.shore + 4 + f * (H - lake.shore - 90 * lake.u), w: (8 + r() * 36) * lake.u * (0.4 + f), ph: r() * 6, sp: 0.6 + r() * 1.4 }; });
     flakes = Array.from({ length: Math.round(W * H / 7000) }, () => ({ x: Math.random() * W, y: Math.random() * H, s: U.rand(0.8, 2), v: U.rand(14, 34), ph: Math.random() * 6 }));
     near = Array.from({ length: Math.round(W * H / 70000) }, () => ({ x: Math.random() * W, y: Math.random() * H, s: U.rand(2.5, 4.5), v: U.rand(50, 80), ph: Math.random() * 6 }));
     sleigh = { x: -400, y: H * 0.15, wait: 30, dir: 1 };
@@ -37,7 +29,7 @@ Modes.winter = function (E) {
     // silhouette points from left base to right base, passing around the icon group
     const H = E.h, r = U.rng(p.seed), pts = [];
     const L = p.x0 - 58, R = p.x1 + 58, top = p.y0 - 34 - 70 * p.k, mid = (L + R) / 2, sh = p.y0 - 10;
-    const spread = (H - sh) * 0.42;
+    const spread = (H - sh) * 0.3;
     pts.push([L - spread, H + 10]);
     for (let i = 1; i <= 4; i++) { const f = i / 5; pts.push([U.lerp(L - spread, L, f) + (r() - 0.5) * 30, U.lerp(H + 10, sh, f) + (r() - 0.5) * 24]); }
     pts.push([L, sh]); pts.push([U.lerp(L, mid, 0.5), U.lerp(sh, top, 0.6) + (r() - 0.5) * 10]); pts.push([mid + (r() - 0.5) * 30, top]); pts.push([U.lerp(mid, R, 0.5), U.lerp(top, sh, 0.4) + (r() - 0.5) * 10]); pts.push([R, sh]);
@@ -83,24 +75,29 @@ Modes.winter = function (E) {
     const mix = (a, b, k) => 'rgb(' + a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(',') + ')';
     const pine = (x, y, s, snowy) => {
       g.fillStyle = 'rgba(10,18,45,.35)'; U.ellipse(g, x + 3 * s, y + 1, 9 * s, 2.2 * s); g.fill();
-      g.fillStyle = '#3a2a20'; g.fillRect(x - 1.5 * s, y - 5 * s, 3 * s, 6 * s);
-      for (let k = 0; k < 3; k++) { const ty = y - 5 * s - k * 9 * s, w = (11 - k * 3) * s; g.fillStyle = k % 2 ? '#183058' : '#122648'; g.beginPath(); g.moveTo(x, ty - 14 * s); g.lineTo(x - w, ty); g.lineTo(x + w, ty); g.closePath(); g.fill();
-        if (snowy || k === 2) { g.fillStyle = 'rgba(225,235,255,.85)'; g.beginPath(); g.moveTo(x, ty - 14 * s); g.lineTo(x - w * 0.45, ty - 7 * s); g.lineTo(x + w * 0.2, ty - 8 * s); g.closePath(); g.fill(); } }
+      g.fillStyle = '#3a2430'; g.fillRect(x - 1.5 * s, y - 5 * s, 3 * s, 6 * s);
+      for (let k = 0; k < 3; k++) { const ty = y - 5 * s - k * 9 * s, w = (11 - k * 3) * s; g.fillStyle = k % 2 ? '#30295c' : '#241f4a'; g.beginPath(); g.moveTo(x, ty - 14 * s); g.lineTo(x - w, ty); g.lineTo(x + w, ty); g.closePath(); g.fill();
+        if (snowy || k === 2) { g.fillStyle = 'rgba(240,206,226,.85)'; g.beginPath(); g.moveTo(x, ty - 14 * s); g.lineTo(x - w * 0.45, ty - 7 * s); g.lineTo(x + w * 0.2, ty - 8 * s); g.closePath(); g.fill(); } }
     };
     solid.forEach((p, i) => {
       const depth = n > 1 ? i / (n - 1) : 1, haze = 1 - depth; // haze 1 = farthest
       const pts = p.pts, r = U.rng(p.seed + 1), sl = p.snowLine, mid = p.peak[0];
       // rock body
-      const rock = g.createLinearGradient(0, p.y0 - 120, 0, E.h); rock.addColorStop(0, mix([31, 44, 80], [70, 92, 140], haze * 0.75)); rock.addColorStop(1, mix([20, 28, 54], [52, 70, 112], haze * 0.75));
+      const rock = g.createLinearGradient(0, p.y0 - 120, 0, E.h); rock.addColorStop(0, mix([66, 52, 102], [116, 90, 142], haze * 0.75)); rock.addColorStop(1, mix([36, 30, 70], [84, 68, 116], haze * 0.75));
       g.fillStyle = rock; path(g, pts); g.fill();
       g.save(); path(g, pts); g.clip();
       // snow above the (ragged) snow line
       g.beginPath(); g.moveTo(-10, -10); g.lineTo(W + 10, -10); g.lineTo(W + 10, sl); for (let x = W + 10; x > -10; x -= 24) g.lineTo(x, sl + Math.sin(x * 0.05 + p.seed) * 14 + (r() - 0.5) * 18 + (Math.abs(x - (p.x0 + p.x1) / 2) * 0.12)); g.closePath();
-      const sg = g.createLinearGradient(0, p.y0 - 120, 0, sl + 40); sg.addColorStop(0, mix([196, 212, 244], [170, 186, 222], haze)); sg.addColorStop(1, mix([126, 148, 200], [120, 140, 190], haze)); g.fillStyle = sg; g.fill();
+      const sg = g.createLinearGradient(0, p.y0 - 120, 0, sl + 40); sg.addColorStop(0, mix([208, 174, 206], [190, 156, 192], haze)); sg.addColorStop(1, mix([126, 110, 170], [138, 114, 166], haze)); g.fillStyle = sg; g.fill();
       // rocky outcrops poking through the snow
-      for (let k = 0; k < 7; k++) { const x = U.lerp(p.x0 - 150, p.x1 + 150, r()), y = U.lerp(p.y0 + 40, sl + 60, r()), w2 = 10 + r() * 16, h2 = 7 + r() * 10; if (U.onIcon(E.icons, x, y, 22)) continue; g.fillStyle = mix([40, 58, 100], [72, 90, 134], haze); g.beginPath(); g.moveTo(x - w2, y + 3); g.lineTo(x - w2 * 0.3, y - h2); g.lineTo(x + w2 * 0.2, y - h2 * 0.7); g.lineTo(x + w2, y + 3); g.closePath(); g.fill(); g.fillStyle = 'rgba(225,235,255,.85)'; g.beginPath(); g.moveTo(x - w2 * 0.55, y - h2 * 0.6); g.lineTo(x - w2 * 0.3, y - h2 - 1); g.lineTo(x + w2 * 0.2, y - h2 * 0.75); g.lineTo(x + w2 * 0.05, y - h2 * 0.45); g.closePath(); g.fill(); }
-      // shadow side (moon is top-right): the left flank darkens towards its edge
-      const sh = g.createLinearGradient(pts[0][0], 0, mid, 0); sh.addColorStop(0, 'rgba(8,14,40,.42)'); sh.addColorStop(1, 'rgba(8,14,40,0)'); g.fillStyle = sh; g.fillRect(pts[0][0] - 10, 0, mid - pts[0][0] + 10, E.h);
+      for (let k = 0; k < 7; k++) { const x = U.lerp(p.x0 - 150, p.x1 + 150, r()), y = U.lerp(p.y0 + 40, sl + 60, r()), w2 = 10 + r() * 16, h2 = 7 + r() * 10; if (U.onIcon(E.icons, x, y, 22)) continue; g.fillStyle = mix([70, 56, 108], [104, 84, 134], haze); g.beginPath(); g.moveTo(x - w2, y + 3); g.lineTo(x - w2 * 0.3, y - h2); g.lineTo(x + w2 * 0.2, y - h2 * 0.7); g.lineTo(x + w2, y + 3); g.closePath(); g.fill(); g.fillStyle = 'rgba(250,215,218,.85)'; g.beginPath(); g.moveTo(x - w2 * 0.55, y - h2 * 0.6); g.lineTo(x - w2 * 0.3, y - h2 - 1); g.lineTo(x + w2 * 0.2, y - h2 * 0.75); g.lineTo(x + w2 * 0.05, y - h2 * 0.45); g.closePath(); g.fill(); }
+      // faceted like the far summits: dusk light from the left, the right face in shadow behind a crooked spine,
+      // with long snow tongues and rock gullies running down
+      { const fr = U.rng(p.seed + 13), pk = p.peak, top = pts.indexOf(pk), spine = [pk];
+        for (let k = 1; k <= 7; k++) { const f = k / 7; spine.push([mid + (pts[pts.length - 1][0] - mid) * 0.16 * f + (k % 2 ? -1 : 1) * (14 + fr() * 26), U.lerp(pk[1], E.h + 10, f)]); }
+        g.fillStyle = 'rgba(52,34,96,.34)'; g.beginPath(); pts.slice(top).concat(spine.slice().reverse()).forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+        for (let k = 0; k < 34; k++) { const x = U.lerp(pts[1][0], pts[pts.length - 2][0], fr()), rt = U.ridgeY(pts, x); if (rt == null) continue; const y = rt + 8 + fr() * 190, len = 24 + fr() * 62, side = x < mid ? -1 : 1;
+          g.fillStyle = side > 0 ? 'rgba(52,34,96,.3)' : k % 3 ? 'rgba(255,224,214,.3)' : 'rgba(80,58,122,.26)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + side * len * 0.5, y + len); g.lineTo(x + side * len * 0.14, y + len * 0.55); g.closePath(); g.fill(); } }
       // pine groves on about two mountains in three: clumps on the lower slopes, a few snowy pines higher up
       {
         const tr = U.rng(p.seed + 7), clumps = 4 + Math.round((p.x1 - p.x0) / 120) + (tr() < 0.5 ? 2 : 0);
@@ -113,21 +110,21 @@ Modes.winter = function (E) {
       g.restore();
       // contours: dark line round the whole silhouette, then a moonlit rim along the right-hand ridge
       g.lineJoin = 'round'; g.lineCap = 'round';
-      g.strokeStyle = 'rgba(6,12,34,.65)'; g.lineWidth = 3.5; g.beginPath(); pts.slice(1, -1).forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+      g.strokeStyle = 'rgba(40,26,72,.55)'; g.lineWidth = 2.5; g.beginPath(); pts.slice(1, -1).forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
       const top = pts.findIndex((q) => q === p.peak);
-      g.strokeStyle = `rgba(236,244,255,${0.9 - haze * 0.3})`; g.lineWidth = 2; g.beginPath(); for (let k = Math.max(1, top - 2); k < pts.length - 1; k++) { const [x, y] = pts[k]; if (y > sl + 40) break; k === Math.max(1, top - 2) ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
-      g.strokeStyle = 'rgba(180,200,240,.35)'; g.lineWidth = 1.5; g.beginPath(); for (let k = 1; k <= top; k++) { const [x, y] = pts[k]; k === 1 ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+      g.strokeStyle = `rgba(255,226,214,${0.95 - haze * 0.3})`; g.lineWidth = 2; g.beginPath(); for (let k = Math.min(pts.length - 2, top + 1); k >= 1; k--) { const [x, y] = pts[k]; if (y > sl + 40) break; k === Math.min(pts.length - 2, top + 1) ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
+      g.strokeStyle = 'rgba(210,170,215,.35)'; g.lineWidth = 1.5; g.beginPath(); for (let k = top; k < pts.length - 1; k++) { const [x, y] = pts[k]; k === top ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke();
     });
     g.save(); all(g); g.clip();
-    // one light model for the whole range: moonlight from the top-right, darker towards the valley floor
-    const ml = g.createRadialGradient(W * 0.82, H * 0.16, 0, W * 0.82, H * 0.16, Math.max(W, H) * 0.95); ml.addColorStop(0, 'rgba(230,240,255,.12)'); ml.addColorStop(1, 'rgba(10,20,60,.14)'); g.fillStyle = ml; g.fillRect(0, 0, W, H);
-    const vs = g.createLinearGradient(0, H * 0.4, 0, H); vs.addColorStop(0, 'rgba(10,20,50,0)'); vs.addColorStop(1, 'rgba(10,20,50,.3)'); g.fillStyle = vs; g.fillRect(0, H * 0.4, W, H * 0.6);
+    // one light model for the whole range: light from the moon's side (top-left), darker towards the valley floor
+    const ml = g.createRadialGradient(W * 0.23, H * 0.2, 0, W * 0.23, H * 0.2, Math.max(W, H) * 0.95); ml.addColorStop(0, 'rgba(255,228,215,.12)'); ml.addColorStop(1, 'rgba(34,16,62,.14)'); g.fillStyle = ml; g.fillRect(0, 0, W, H);
+    const vs = g.createLinearGradient(0, H * 0.4, 0, H); vs.addColorStop(0, 'rgba(32,20,60,0)'); vs.addColorStop(1, 'rgba(32,20,60,.3)'); g.fillStyle = vs; g.fillRect(0, H * 0.4, W, H * 0.6);
     g.restore();
     // pine forest standing ON the slope line of each real mountain (below the snow line), never on the flat rock face
     const visibleAt = (p, x, y) => !peaks.some((q) => q !== p && !q.inner && inPoly(q.pts, x, y - 3));
     for (const p of peaks) { if (p.inner) continue; const pts = p.pts, r = U.rng(p.seed + 2), sl = p.snowLine;
       for (let x = pts[0][0] + 6; x < pts[pts.length - 1][0] - 6; x += 9 + r() * 16) { const y = U.ridgeY(pts, x); if (y == null || y < sl || y > H - 8 || r() < 0.25) continue; if (!visibleAt(p, x, y) || U.onIcon(icons, x, y - 14, 10)) continue;
-        const s2 = 0.55 + r() * 0.6; g.fillStyle = '#122242'; g.beginPath(); g.moveTo(x, y - 34 * s2); g.lineTo(x - 11 * s2, y + 2); g.lineTo(x + 11 * s2, y + 2); g.fill(); g.fillStyle = 'rgba(200,215,245,.55)'; g.beginPath(); g.moveTo(x, y - 34 * s2); g.lineTo(x - 4 * s2, y - 22 * s2); g.lineTo(x + 4 * s2, y - 22 * s2); g.fill(); g.fillStyle = '#c8d6f2'; U.ellipse(g, x, y + 1, 9 * s2, 2.2); g.fill(); } }
+        const s2 = 0.55 + r() * 0.6; g.fillStyle = '#221d46'; g.beginPath(); g.moveTo(x, y - 34 * s2); g.lineTo(x - 11 * s2, y + 2); g.lineTo(x + 11 * s2, y + 2); g.fill(); g.fillStyle = 'rgba(235,200,225,.55)'; g.beginPath(); g.moveTo(x, y - 34 * s2); g.lineTo(x - 4 * s2, y - 22 * s2); g.lineTo(x + 4 * s2, y - 22 * s2); g.fill(); g.fillStyle = '#d7c0e0'; U.ellipse(g, x, y + 1, 9 * s2, 2.2); g.fill(); } }
     // groups sitting on a bigger mountain's flank get their own snowy foothill in front of it: cottages on the slopes,
     // a lantern-lit road winding down to the village, glowing ice crystals, a frost tree and drifting wisps
     lanterns = []; plats = []; hillHouses = []; magic = []; yetiSpots = []; bridges = [];
@@ -138,12 +135,12 @@ Modes.winter = function (E) {
       const pts = []; { const bz = (a, b, c, d, u) => { const iu = 1 - u; return iu * iu * iu * a + 3 * iu * iu * u * b + 3 * iu * u * u * c + u * u * u * d; }; for (let i = 0; i <= 20; i++) { const u = i / 20; pts.push([bz(L - sp, L - sp * 0.55, L - 30, mid, u), bz(H + 10, sh + 10, top + 6, top, u)]); } for (let i = 1; i <= 20; i++) { const u = i / 20; pts.push([bz(mid, R + 30, R + sp * 0.55, R + sp, u), bz(top, top + 6, sh + 10, H + 10, u)]); } }
       plats.push({ p, pts });
       g.fillStyle = 'rgba(8,14,40,.3)'; g.save(); g.translate(10, 6); hill(g); g.fill(); g.restore();
-      const sg = g.createLinearGradient(0, top, 0, valley); sg.addColorStop(0, '#aebfe2'); sg.addColorStop(0.5, '#93a8d6'); sg.addColorStop(1, '#6f86bc'); g.fillStyle = sg; hill(g); g.fill();
+      const sg = g.createLinearGradient(0, top, 0, valley); sg.addColorStop(0, '#bea0c8'); sg.addColorStop(0.5, '#9a84b8'); sg.addColorStop(1, '#6e609e'); g.fillStyle = sg; hill(g); g.fill();
       g.save(); hill(g); g.clip();
-      const shd = g.createLinearGradient(L - sp, 0, mid, 0); shd.addColorStop(0, 'rgba(20,30,70,.35)'); shd.addColorStop(1, 'rgba(20,30,70,0)'); g.fillStyle = shd; g.fillRect(L - sp, top, mid - L + sp, H);
+      const shd = g.createLinearGradient(mid, 0, R + sp, 0); shd.addColorStop(0, 'rgba(46,28,84,0)'); shd.addColorStop(1, 'rgba(46,28,84,.38)'); g.fillStyle = shd; g.fillRect(mid, top, R + sp - mid, H);
       g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; for (let k = 0; k < 6; k++) { const y = sh + 20 + k * 38; g.beginPath(); g.moveTo(L - sp, y + 20); g.quadraticCurveTo(mid, y - 12, R + sp, y + 20); g.stroke(); }
       g.restore();
-      g.strokeStyle = 'rgba(6,12,34,.55)'; g.lineWidth = 2.5; hill(g); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; g.beginPath(); for (let i = 20; i < 32; i++) i === 20 ? g.moveTo(pts[i][0], pts[i][1]) : g.lineTo(pts[i][0], pts[i][1]); g.stroke();
+      g.strokeStyle = 'rgba(40,26,72,.5)'; g.lineWidth = 2.5; hill(g); g.stroke(); g.strokeStyle = 'rgba(255,228,218,.9)'; g.lineWidth = 2; g.beginPath(); for (let i = 9; i < 22; i++) i === 9 ? g.moveTo(pts[i][0], pts[i][1]) : g.lineTo(pts[i][0], pts[i][1]); g.stroke();
       deferred.push(() => { const front = (x, y) => plats.some((q) => q.p !== p && q.p.y0 > p.y0 && inPoly(q.pts, x, y)), inHill = (x, y) => inPoly(pts, x, y) && !front(x, y), used = [], freeAt = (x, y, rad) => inHill(x, y + 2) && inHill(x - rad, y - 10) && inHill(x + rad, y - 10) && !U.onIcon(icons, x, y - 20, rad * 0.6 + 6) && !used.some((u) => Math.hypot(u.x - x, u.y - y) < u.rad + rad + 8) && y < valley - 20;
       // cottages on the slopes
       for (let i = 0, n = 0; i < 60 && n < 1 + Math.round((R - L) / 220); i++) { const x = U.lerp(L - sp * 0.5, R + sp * 0.5, r()), y = U.lerp(sh + 30, valley - 30, r()), w = 26 + r() * 12; if (!freeAt(x, y, w * 0.8)) continue; n++; used.push({ x, y, rad: w * 0.8 }); const v = { x, y, w, h: 18 + r() * 8, kind: ['cabin', 'chalet', 'aframe', 'two'][(r() * 4) | 0], roof: ['#7d2a25', '#2f4f7a', '#4a3a6a', '#3d5d36'][(r() * 4) | 0], chim: true }; house(g, v); hillHouses.push(v); }
@@ -250,14 +247,24 @@ Modes.winter = function (E) {
     if (bgKey !== E.w + 'x' + E.h) makeBg();
     terrain.tick(); const W = E.w, H = E.h, t = E.time, m = E.mouse; quipCool -= dt;
     for (const f of flakes) { f.y += f.v * dt; f.x += (Math.sin(t * 0.7 + f.ph) * 8 + 5) * dt; if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; } if (f.x > W + 4) f.x = -4; }
-    for (const f of near) { f.y += f.v * dt; f.x += (Math.sin(t * 0.9 + f.ph) * 16 + 12) * dt; if (m.power > 0.3) { const d = U.dist(f.x, f.y, m.x, m.y); if (d < 170 && d > 1) { const k = (1 - d / 170) * 220 * dt; f.x += ((f.y - m.y) / d) * k + ((f.x - m.x) / d) * k * 0.4; f.y -= ((f.x - m.x) / d) * k; } } if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } if (f.x > W + 6) f.x = -6; }
+    for (const f of near) { f.y += f.v * dt; f.x += (Math.sin(t * 0.9 + f.ph) * 16 + 12) * dt; if (m.power > 0.3 && mit.snow < 14 && Math.abs(f.x - m.x) < 12 && Math.abs(f.y - (m.y - 12)) < 8) { mit.flecks.push([U.rand(-8, 8), U.rand(-6, 4), f.s]); mit.snow++; f.y = -6; f.x = Math.random() * W; } if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; } if (f.x > W + 6) f.x = -6; }
+    // the train crosses the viaduct, leaves, and comes back from either side
+    if (train.wait > 0) train.wait -= dt;
+    else { train.x += train.dir * 48 * lake.u * dt; const front = train.x + (train.dir > 0 ? tr.chimney : tr.len - tr.chimney);
+      puffT -= dt; if (puffT < 0 && front > 0 && front < W) { puffT = 0.22; puffs.push({ x: front, y: lake.deck - tr.top, t: 0, r: U.rand(0.85, 1.2) }); }
+      if (quipCool < 0 && front > W * 0.3 && front < W * 0.7 && Math.random() < dt * 0.05) { quipCool = 9; E.say(front, lake.deck - 56 * lake.u, U.pick(['next stop: Recycle Bin', 'delayed by snow. and a yeti.', 'tickets, please. icons ride free.', 'choo. just the one. it is late.']), 2.6); }
+      if ((train.dir > 0 && train.x > W + 60) || (train.dir < 0 && train.x < -tr.w - 60)) { train.wait = U.rand(18, 40); train.dir = Math.random() < 0.5 ? 1 : -1; train.x = train.dir > 0 ? -tr.w - 20 : W + 20; } }
+    for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; p.x += 5 * dt; p.y -= 6 * lake.u * dt; if (p.t > 5) puffs.splice(i, 1); }
     for (const c of cables) { c.u += c.dir * dt * 0.035; if (c.u > 1 || c.u < 0) { c.dir *= -1; c.u = U.clamp(c.u, 0, 1); } }
     // penguins (and the odd skier) slide down the slopes
     slideT -= dt; const real = peaks.filter((q) => !q.inner); if (slideT < 0 && real.length) { slideT = U.rand(3, 7); const p = U.pick(real), side = Math.random() < 0.5 ? -1 : 1, path = slopePath(p, side), occ = p.occ || []; if (path.slice(0, Math.max(2, Math.ceil(path.length * 0.45))).every(([x, y]) => !hiddenBy(occ, x, y - 6))) sliders.push({ p, path, u: 0, sp: U.rand(0.06, 0.1), kind: Math.random() < 0.75 ? 'peng' : 'ski', dir: side, said: false }); }
     for (let i = sliders.length - 1; i >= 0; i--) { const s = sliders[i]; s.u += s.sp * dt; if (!s.said && s.u > 0.3 && quipCool < 0 && Math.random() < 0.2) { const q = along(s.path, s.u); E.say(q.x, q.y - 20, s.kind === 'peng' ? U.pick(['wrong pole. still committed.', 'penguins do not do brakes', 'belly: 1, friction: 0', 'tell Antarctica I made it']) : U.pick(['this is a black run? it said nap time', 'my knees filed a complaint', 'I have insurance. I think.']), 2); quipCool = 7; s.said = true; } if (s.u >= 1) sliders.splice(i, 1); }
     for (const v of village.concat(hillHouses)) if (v.cx != null && Math.random() < dt * 1.2) smoke.push({ x: v.cx, y: v.cy, t: 0 });
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += 6 * dt; s.y -= 10 * dt; if (s.t > 3) smoke.splice(i, 1); }
-    for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; const p = Math.min(1, b.t / 0.5); if (p >= 1) { for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, v = U.rand(30, 150); poofs.push({ x: b.x1, y: b.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0 }); } balls.splice(i, 1); } }
+    const sp = Math.hypot(m.vx, m.vy); if (sp > 900 && mit.snow) { for (const [fx, fy] of mit.flecks) poofs.push({ x: m.x + fx, y: m.y + fy, vx: U.rand(-60, 60) - m.vx * 0.05, vy: U.rand(-60, 10), t: 0 }); mit.snow = 0; mit.flecks = []; }
+    mit.wave = Math.max(0, mit.wave - dt * 3);
+    for (let i = men.length - 1; i >= 0; i--) { const s = men[i]; s.t += dt; s.pop = Math.max(0, s.pop - dt * 4); s.age += dt; if (s.age > 150) s.melt += dt / 6; if (s.melt >= 1 || terrain.version !== s.ver) men.splice(i, 1); }
+    for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; const p = Math.min(1, b.t / 0.5); if (p >= 1) { stack(b.x1, b.y1); for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, v = U.rand(30, 150); poofs.push({ x: b.x1, y: b.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0 }); } balls.splice(i, 1); } }
     for (let i = poofs.length - 1; i >= 0; i--) { const p = poofs[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; if (p.t > 0.8) poofs.splice(i, 1); }
     if (sleigh.wait > 0) sleigh.wait -= dt; else { sleigh.x += sleigh.dir * 150 * dt; if (quipCool < 0 && sleigh.x > W * 0.35 && sleigh.x < W * 0.65) { E.say(sleigh.x, sleigh.y - 20, U.pick(['naughty list: "New folder (7)"', 'Rudolph, the GPS said LEFT', 'checking which icons were nice', 'delivering updates. you will not like them.']), 3); quipCool = 9; } if (sleigh.x > W + 400 || sleigh.x < -400) { sleigh.dir = Math.random() < 0.5 ? 1 : -1; sleigh.x = sleigh.dir > 0 ? -380 : W + 380; sleigh.y = U.rand(H * 0.06, H * 0.3); sleigh.wait = U.rand(45, 90); } }
     // the yeti peeks out from behind a mountain, waves, and ducks back
@@ -332,10 +339,16 @@ Modes.winter = function (E) {
   function draw(g) {
     const t = E.time, W = E.w, H = E.h, m = E.mouse;
     g.drawImage(bg, 0, 0, W, H);
-    // aurora
-    g.save(); g.globalCompositeOperation = 'lighter'; const al = 0.42 + Math.sin(t * 0.23) * 0.12, ox = (t * 10) % 1400;
-    g.globalAlpha = al; for (let x = -ox; x < W; x += 1400) g.drawImage(aur, x, 0, 1400, H * 0.55);
-    g.globalAlpha = al * 0.5; const ox2 = (t * 4) % 1400; for (let x = -ox2 - 500; x < W; x += 1400) g.drawImage(aur, x, H * 0.05, 1400, H * 0.45); g.restore();
+    // the aurora visits now and then: fades in over the dusk sky, drifts, fades out
+    const al = U.clamp(Math.sin((t + auroraAt) * TAU / 150 - 1.4) * 1.1, 0, 1) * 0.6;
+    if (al > 0.01) { g.save(); g.globalCompositeOperation = 'lighter'; const ox = (t * 10) % 1400;
+      g.globalAlpha = al * (0.85 + Math.sin(t * 0.23) * 0.15); for (let x = -ox; x < W; x += 1400) g.drawImage(aur, x, 0, 1400, H * 0.5); g.restore(); }
+    // glints on the lake
+    g.fillStyle = '#ffd8c4'; for (const q of glints) { const a = Math.sin(t * q.sp + q.ph); if (a <= 0.1) continue; g.globalAlpha = a * 0.38; g.fillRect(q.x + Math.sin(t * 0.4 + q.ph) * 8, q.y, q.w * (0.5 + a * 0.5), 1.5); } g.globalAlpha = 1;
+    // the night train on the viaduct, and its reflection in the water
+    if (train.wait <= 0) { const run = (a) => { g.save(); g.globalAlpha = a; g.translate(train.x, 0); if (train.dir < 0) { g.translate(tr.w, 0); g.scale(-1, 1); } g.drawImage(tr.c, 0, lake.deck - tr.h + 1, tr.w, tr.h); g.restore(); };
+      run(1); g.save(); g.translate(0, lake.shore * (1 + 1 / 1.15)); g.scale(1, -1 / 1.15); run(0.3); g.restore(); }
+    g.fillStyle = '#facdcd'; for (const p of puffs) { g.globalAlpha = 0.5 * (1 - p.t / 5) * Math.min(1, p.t * 4); U.circle(g, p.x, p.y + Math.sin(p.t * 3 + p.r * 9) * 2, (3 + p.t * 3.4) * lake.u * p.r); g.fill(); } g.globalAlpha = 1;
     // shooting stars
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (const s of stars) { const a = Math.sin(s.t / 0.9 * Math.PI), len = 0.12; g.strokeStyle = `rgba(230,240,255,${0.8 * a})`; g.lineWidth = 2; g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(s.x - s.vx * len, s.y - s.vy * len); g.stroke(); U.glow(g, s.x, s.y, 8, 'rgba(220,235,255,A)', a); } g.restore();
 
@@ -360,12 +373,59 @@ Modes.winter = function (E) {
     for (const s of smoke) { g.fillStyle = `rgba(210,220,245,${0.4 * (1 - s.t / 3)})`; U.circle(g, s.x, s.y, 3 + s.t * 5); g.fill(); }
     // warm village glow
     g.save(); g.globalCompositeOperation = 'lighter'; for (const v of village.concat(hillHouses)) U.glow(g, v.x, v.y - v.h * 0.6, 30, 'rgba(255,170,80,A)', 0.25 + Math.sin(t * 3 + v.x) * 0.04); g.restore();
+    for (const s of men) drawMan(g, s, t);
     for (const b of balls) { const p = Math.min(1, b.t / 0.5), x = U.lerp(b.x0, b.x1, p), y = U.lerp(b.y0, b.y1, p) - Math.sin(p * Math.PI) * 60; g.fillStyle = '#fff'; U.circle(g, x, y, 6); g.fill(); }
     g.fillStyle = '#fff'; for (const p of poofs) { g.globalAlpha = Math.max(0, 1 - p.t / 0.8); U.circle(g, p.x, p.y, 2.2); g.fill(); } g.globalAlpha = 1;
     g.fillStyle = 'rgba(255,255,255,.8)'; for (const f of flakes) g.fillRect(f.x, f.y, f.s, f.s);
     g.fillStyle = 'rgba(255,255,255,.6)'; for (const f of near) { U.circle(g, f.x, f.y, f.s); g.fill(); }
-    if (m.power > 0.05) { g.strokeStyle = `rgba(230,240,255,${0.5 * m.power})`; g.lineWidth = 2; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(m.x, m.y, 8 + k * 7, t * 3 + k * 2, t * 3 + k * 2 + 2.6); g.stroke(); } }
+    if (m.power > 0.05 && !U.onIcon(E.icons, m.x, m.y, 0)) drawMitten(g, m, t);
   }
-  function click(x, y) { balls.push({ x0: x < E.w / 2 ? -10 : E.w + 10, y0: y + 120, x1: x, y1: y, t: 0 }); E.say(x, y, U.pick(['snowball diplomacy', 'nobody saw that. nobody.', 'that one had a rock in it. kidding.', 'winter is coming. it just arrived.']), 1.6); }
-  return { dbg: () => ({ peaks, cables, sliders, piste, summon(k) { if (k === 'yeti') yetiT = 0; if (k === 'fw') fwT = 0; } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
+  // ------------------------------------------------------------ snowmen and the mitten
+  function snowAt(x, y) { // a patch of open snow: a mountain face or the valley floor, never an icon, its platform or a village house
+    const floorY = E.h - (E.safeBottom || 0) - 40;
+    const onFace = peaks.some((q) => !q.inner && inPoly(q.pts, x, y) && inPoly(q.pts, x, y - 30)) && !plats.some((q) => inPoly(q.pts, x, y + 8) || inPoly(q.pts, x, y - 40));
+    const onFloor = y > floorY - 12 && y < floorY + 26;
+    if (!(onFace || onFloor) || x < 30 || x > E.w - 30) return false;
+    if ([[0, 0], [0, -24], [0, -48], [-16, -12], [16, -12]].some(([dx, dy]) => U.onIcon(E.icons, x + dx, y + dy, 16))) return false;
+    if (village.some((v) => Math.abs(v.x - x) < v.w / 2 + 22 && Math.abs(v.y - y) < 60) || hillHouses.some((v) => Math.abs(v.x - x) < 40 && Math.abs(v.y - y) < 50)) return false;
+    return true;
+  }
+  function stack(x, y) {
+    let s = men.find((q) => Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 46 && q.melt <= 0);
+    if (s) { if (s.stage < 4) { s.stage++; s.pop = 1; if (s.stage === 4 && quipCool < 1) { E.say(s.x, s.y - 56, U.pick(['he needs a name. I say Gerald.', 'finally, a coworker who never complains', 'he looks like my boss', 'perfect. ten out of ten.']), 2.4); quipCool = 5; } } return; }
+    if (!snowAt(x, y)) return;
+    if (men.length >= 4) men[0].melt = Math.max(men[0].melt, 0.01), men[0].age = 999;
+    men.push({ x, y: y + 4, stage: 1, pop: 1, t: 0, age: 0, melt: 0, ver: terrain.version, ph: Math.random() * TAU, dir: Math.random() < 0.5 ? -1 : 1 });
+  }
+  function ball(g, x, y, r) { g.fillStyle = '#f4f5ff'; U.circle(g, x, y, r); g.fill(); g.fillStyle = 'rgba(150,140,200,.45)'; g.beginPath(); g.arc(x, y, r, -0.3, Math.PI * 0.95); g.arc(x - r * 0.18, y - r * 0.22, r * 0.92, Math.PI * 0.95, -0.3, true); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; U.circle(g, x - r * 0.35, y - r * 0.4, r * 0.22); g.fill(); }
+  function drawMan(g, s, t) {
+    const k = 0.8 * (1 - s.melt * 0.6) * (1 + s.pop * 0.12), sq = 1 - s.melt * 0.35;
+    g.save(); g.translate(s.x, s.y); g.scale(k * s.dir, k * sq); g.globalAlpha = 1 - Math.max(0, s.melt - 0.6) / 0.4;
+    g.fillStyle = 'rgba(70,60,120,.28)'; U.ellipse(g, 3, 1, 18, 4); g.fill();
+    ball(g, 0, -12, 14);
+    if (s.stage >= 2) { ball(g, 0, -33, 10.5); g.fillStyle = '#2a2236'; for (const by of [-36, -31]) { U.circle(g, 0, by, 1.4); g.fill(); } }
+    if (s.stage >= 3) { ball(g, 0, -49, 7.8); g.fillStyle = '#2a2236'; U.circle(g, -2.6, -51, 1.2); g.fill(); U.circle(g, 2.8, -51, 1.2); g.fill(); g.beginPath(); g.arc(0.4, -48, 3, 0.3, Math.PI - 0.3); g.strokeStyle = '#2a2236'; g.lineWidth = 0.9; g.stroke(); }
+    if (s.stage >= 4) {
+      g.fillStyle = '#ff8a2a'; g.beginPath(); g.moveTo(1, -50); g.lineTo(9.5, -48.6); g.lineTo(1, -47.2); g.closePath(); g.fill();                       // carrot
+      g.fillStyle = '#c83a3a'; g.beginPath(); g.roundRect(-8, -43.5, 16, 4, 2); g.fill(); g.fillRect(3, -42, 3.6, 9); g.fillStyle = '#e8d8e0'; g.fillRect(3, -35.5, 3.6, 1.2); // scarf
+      g.fillStyle = '#2a2236'; g.fillRect(-8.5, -57.5, 17, 2.4); g.beginPath(); g.roundRect(-5.6, -67, 11.2, 10, 1.5); g.fill(); g.fillStyle = '#8a3a5a'; g.fillRect(-5.6, -59.6, 11.2, 2); // top hat
+      const wave = Math.sin(t * 6 + s.ph) * (Math.sin(t * 0.7 + s.ph) > 0.6 ? 0.5 : 0.08);
+      g.strokeStyle = '#5a3a2a'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-9, -35); g.lineTo(-21, -43); g.moveTo(-16, -40) ; g.lineTo(-18, -46);
+      g.moveTo(9, -35); g.lineTo(9 + Math.cos(-0.7 - wave) * 14, -35 + Math.sin(-0.7 - wave) * 14); g.stroke(); // stick arms, one waving now and then
+    }
+    g.restore();
+  }
+  function drawMitten(g, m, t) {
+    const sw = Math.sin(t * 2.2) * 0.06 + U.clamp(m.vx * 0.0006, -0.3, 0.3); g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.rotate(sw);
+    g.fillStyle = 'rgba(40,30,80,.25)'; g.beginPath(); g.ellipse(4, 6, 12, 15, 0, 0, TAU); g.fill();
+    g.fillStyle = '#b8323a'; g.beginPath(); g.moveTo(-9, 12); g.lineTo(-10, -4); g.quadraticCurveTo(-10, -17, 0, -17); g.quadraticCurveTo(10, -17, 10, -4); g.lineTo(9, 12); g.closePath(); g.fill(); // palm
+    g.beginPath(); g.ellipse(-11, 0, 4.2, 7, -0.5, 0, TAU); g.fill();                                                                                  // thumb
+    g.fillStyle = '#8e2430'; g.beginPath(); g.moveTo(3, -16); g.quadraticCurveTo(10, -14, 10, -4); g.lineTo(9, 12); g.lineTo(4, 12); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,220,220,.35)'; g.lineWidth = 1; g.beginPath(); for (const y of [-8, -2, 4]) { for (let x = -7; x < 7; x += 4) { g.moveTo(x, y); g.lineTo(x + 2, y + 2); g.lineTo(x + 4, y); } } g.stroke(); // knit
+    g.fillStyle = '#f2eef8'; g.beginPath(); g.roundRect(-10.5, 10, 21, 7, 3); g.fill(); g.fillStyle = 'rgba(150,140,200,.5)'; g.fillRect(-10.5, 14.5, 21, 2.5); // cuff
+    g.fillStyle = '#fff'; for (const [fx, fy, fs] of mit.flecks) { U.circle(g, fx, fy - 6, Math.max(1.2, fs * 0.6)); g.fill(); }                    // snow that settled on it
+    g.restore();
+  }
+  function click(x, y) { mit.wave = 1; balls.push({ x0: x < E.w / 2 ? -10 : E.w + 10, y0: y + 120, x1: x, y1: y, t: 0 }); if (quipCool < 0) quipCool = 6, E.say(x, y, U.pick(['snowball diplomacy', 'nobody saw that. nobody.', 'that one had a rock in it. kidding.', 'winter is coming. it just arrived.']), 1.6); }
+  return { dbg: () => ({ men, peaks, cables, sliders, piste, summon(k) { if (k === 'aurora') auroraAt = 50 - E.time; if (k === 'train') train = { x: -tr.w, dir: 1, wait: 0 }; if (k === 'yeti') yetiT = 0; if (k === 'fw') fwT = 0; } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

@@ -7,11 +7,19 @@
 // surfaces that lie below the icon labels (substrate, ledges, branches, plant stems, tunnels, webs and threads).
 // Life: shiny beetles, stick insects, a mantis, pill bugs that roll up, a glowing isopod, dart frogs that hop, croak,
 // soak in the dish and snap flies with their tongues, a snail crawling up the glass, springtails, rats in the tunnels,
-// spiders that spin webs and drop on threads, flies, spore bursts. Cursor = a magnifying glass, click = a food pellet.
+// spiders that spin webs and drop on threads, flies, spore bursts. Cursor = a magnifying glass, click = releases a live cricket
+// there: it drops to the nearest surface and hops about while frogs, the mantis and the beetles hunt it.
 // Big events: moulting, feeding time, misting, spore season and a curious house cat watching through the back glass.
 Modes.terrarium = function (E) {
   const TAU = U.TAU;
-  let bg = null, bgKey = '', surf = [], decors = [], lines = [], tunnels = [], openings = [], plants = [], dish = null, webs = [], drops = [], branches = [], junctions = [], glows = [];
+  // Orchid Rainforest art (terrarium-art.js): leaf species, wall epiphytes, cork ledges + trunks, floor plants, the waterfall
+  // outcrop and the chameleon / gecko / mantis / morphos. The older draw* functions below are the fallback if it is missing.
+  // day cycle (seconds, same rhythm as the pond): the lid lamp switches off at night, the room behind the glass is moonlit
+  const T_DAY = 210, T_DUSK = 45, T_NIGHT = 140, T_DAWN = 45, T_ALL = T_DAY + T_DUSK + T_NIGHT + T_DAWN; let cyc = 0;
+  function phase() { let c = cyc % T_ALL; if (c < T_DAY) return { n: 0, d: 0 }; c -= T_DAY; if (c < T_DUSK) { const u = c / T_DUSK; return { n: U.smooth(u), d: Math.sin(u * Math.PI) }; } c -= T_DUSK; if (c < T_NIGHT) return { n: 1, d: 0 }; const u = (c - T_NIGHT) / T_DAWN; return { n: 1 - U.smooth(u), d: Math.sin(u * Math.PI) }; }
+  const MX = window.TerrArt ? Object.assign({ v: 'A' }, window.TerrArt) : null;
+  const mapi = () => ({ E, U, v: MX.v, phase, sy, iconBoxHit, inPatch, nearBranch, decors, branches, plants, dish, openings, strap, strapFree, curveFree, putLeaf, leafFits, glows, lines, at });
+  let bgN = null, bg = null, bgKey = '', surf = [], decors = [], lines = [], tunnels = [], openings = [], plants = [], dish = null, webs = [], drops = [], branches = [], junctions = [], glows = [];
   let cork = null, bugs = [], rats = [], spiders = [], flies = [], crickets = [], pellets = [], crumbs = [], shells = [], hand = null, mist = null, fog = null, fogG = null, quipCool = 5, tinyT = 4, bigT = 45, version = -1, flyT = 6;
   let frogs = [], snail = null, springs = [], spores = [], sporeT = 0, kittyWant = 0, kitty = null, prints = [], freeze = 0, motes = [], glassDrops = [];
   const FROG = [{ body: '#2f6fe0', light: '#7ab8ff', spot: '#0b1a3a', leg: '#1f4fb0', belly: '#9ac8ff', band: false }, { body: '#f2c418', light: '#fff07a', spot: '#121212', leg: '#1a1a1a', belly: '#fff2a0', band: true }, { body: '#e0402a', light: '#ff8a6a', spot: '#5a0c08', leg: '#2a4ad0', belly: '#ff9a80', band: false }];
@@ -29,6 +37,48 @@ Modes.terrarium = function (E) {
   // The back of the tank is glass: behind it a cosy living room, out of focus (painted small, then scaled up so it is
   // soft): a sunny window with curtains, a bookshelf, a floor lamp, a framed picture, a sofa and a big houseplant.
   // Over it: a faint green tint of the glass, reflections, smudges, condensation along the top and the silicone seams.
+  // the same room at night (cross-faded in by the day cycle): moonlit window - deep sky, stars, the moon, hills - and the floor lamp
+  // switched on. Painted brighter than it shows: the night pass multiplies the whole frame down (lighter at the window and the lamp).
+  function makeNightBg() {
+    const W = E.w, H = E.h, r = U.rng(41), k = 1 / 10, room = document.createElement('canvas'); room.width = Math.ceil(W * k); room.height = Math.ceil(H * k);
+    const wx = W * 0.62, wy = H * 0.08, ww = W * 0.26, wh = H * 0.55, lx = W * 0.42;
+    { const g = room.getContext('2d'); g.scale(k, k);
+      const wall = g.createLinearGradient(0, 0, 0, H); wall.addColorStop(0, '#8a8098'); wall.addColorStop(0.6, '#7a7088'); wall.addColorStop(1, '#5a5266'); g.fillStyle = wall; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(255,255,255,.04)'; for (let x = 0; x < W; x += 120) g.fillRect(x, 0, 50, H);
+      // window: night sky, a far mountain range, near wooded hills, frame + cross, curtains
+      const sky = g.createLinearGradient(0, wy, 0, wy + wh); sky.addColorStop(0, '#3c5aa8'); sky.addColorStop(1, '#7a90d0'); g.fillStyle = '#a8a4b8'; g.fillRect(wx - 26, wy - 26, ww + 52, wh + 52); g.fillStyle = sky; g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = '#2e3c5e'; U.blob(g, wx + ww * 0.3, wy + wh * 0.95, ww * 0.35, 5, 0.1, 48); g.fill(); U.blob(g, wx + ww * 0.8, wy + wh, ww * 0.3, 6, 0.1, 48); g.fill(); // the same two hills as by day
+      g.fillStyle = '#a8a4b8'; g.fillRect(wx + ww / 2 - 8, wy, 16, wh); g.fillRect(wx, wy + wh / 2 - 8, ww, 16);
+      g.fillStyle = '#8a4450'; g.fillRect(wx - 110, wy - 50, 120, wh + 140); g.fillRect(wx + ww - 10, wy - 50, 120, wh + 140);
+      // bookshelf
+      const bx = W * 0.06, by = H * 0.12, bw = W * 0.22, bh = H * 0.75; g.fillStyle = '#6a5040'; g.fillRect(bx, by, bw, bh); g.fillStyle = '#3e2e24'; g.fillRect(bx + 14, by + 14, bw - 28, bh - 28);
+      for (let s2 = 0; s2 < 5; s2++) { const y0 = by + 14 + s2 * (bh - 28) / 5, sh = (bh - 28) / 5; g.fillStyle = '#6a5040'; g.fillRect(bx, y0 + sh - 10, bw, 12); let x = bx + 18; while (x < bx + bw - 40) { const w = 14 + r() * 22, h = sh * (0.55 + r() * 0.35); g.fillStyle = ['#a05a5a', '#4a6a98', '#b89a50', '#4a7a5a', '#7a5a90', '#b8b0a8', '#a8703a'][(r() * 7) | 0]; g.fillRect(x, y0 + sh - 10 - h, w, h); x += w + 3; if (r() < 0.1) x += 30; } }
+      // floor lamp ON: glowing shade, warm pool of light on the wall and floor
+      g.strokeStyle = '#3a302a'; g.lineWidth = 14; g.beginPath(); g.moveTo(lx, H * 0.95); g.lineTo(lx, H * 0.3); g.stroke();
+      const lg = g.createRadialGradient(lx, H * 0.28, 10, lx, H * 0.28, W * 0.3); lg.addColorStop(0, 'rgba(255,214,130,.85)'); lg.addColorStop(0.35, 'rgba(255,190,110,.35)'); lg.addColorStop(1, 'rgba(255,190,110,0)'); g.fillStyle = lg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fff0b8'; g.beginPath(); g.moveTo(lx - 90, H * 0.32); g.lineTo(lx + 90, H * 0.32); g.lineTo(lx + 60, H * 0.18); g.lineTo(lx - 60, H * 0.18); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,220,140,.5)'; g.beginPath(); g.moveTo(lx - 90, H * 0.32); g.lineTo(lx + 90, H * 0.32); g.lineTo(lx + 220, H * 0.95); g.lineTo(lx - 220, H * 0.95); g.closePath(); g.fill(); // light cone down to the floor
+      // picture, sofa, big houseplant, floor (+ a cool moonlight patch on it)
+      g.fillStyle = '#5a4436'; g.fillRect(W * 0.32, H * 0.2, W * 0.08, H * 0.16); g.fillStyle = '#8a9ab8'; g.fillRect(W * 0.32 + 12, H * 0.2 + 12, W * 0.08 - 24, H * 0.16 - 24);
+      g.fillStyle = '#5a6a88'; g.beginPath(); g.roundRect(W * 0.3, H * 0.7, W * 0.3, H * 0.3, 60); g.fill(); g.fillStyle = '#6a7a98'; g.beginPath(); g.roundRect(W * 0.32, H * 0.62, W * 0.26, H * 0.18, 50); g.fill(); g.fillStyle = '#c89050'; U.circle(g, W * 0.38, H * 0.7, 40); g.fill();
+      g.fillStyle = '#6a4a38'; g.fillRect(W * 0.9, H * 0.8, W * 0.07, H * 0.2); g.fillStyle = '#3a5a44'; for (let i = 0; i < 9; i++) { U.ellipse(g, W * 0.935 + Math.cos(i) * W * 0.04, H * 0.62 + Math.sin(i * 1.7) * H * 0.12, W * 0.03, H * 0.08, i); g.fill(); }
+      g.fillStyle = '#5a4a3c'; g.fillRect(0, H * 0.92, W, H * 0.08); g.fillStyle = 'rgba(170,190,255,.18)'; g.beginPath(); g.moveTo(wx, H * 0.92); g.lineTo(wx + ww, H * 0.92); g.lineTo(wx + ww - 60, H); g.lineTo(wx - 140, H); g.closePath(); g.fill();
+    }
+    bgN = U.cache(W, H, (g) => {
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(room, 0, 0, W, H);
+      // stars + moon are drawn sharp (the sky is far away), only in the open sky between the frame bars
+      const sr = U.rng(7), mx = wx + ww * 0.76, my = wy + wh * 0.2, mr = Math.max(14, ww * 0.05);
+      for (let i = 0; i < ww * wh / 2600; i++) { const x = wx + 6 + sr() * (ww - 12), y = wy + 6 + sr() * wh * 0.5, R = 0.7 + sr() * 1.3; if (Math.abs(x - (wx + ww / 2)) < 12 || Math.abs(y - (wy + wh / 2)) < 12 || Math.hypot(x - mx, y - my) < mr * 2.2) continue; g.fillStyle = `rgba(255,255,240,${0.55 + sr() * 0.45})`; U.circle(g, x, y, R); g.fill(); }
+      const mg = g.createRadialGradient(mx, my, mr * 0.8, mx, my, mr * 4); mg.addColorStop(0, 'rgba(230,236,255,.5)'); mg.addColorStop(1, 'rgba(230,236,255,0)'); g.fillStyle = mg; g.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+      g.fillStyle = '#fbf6e4'; U.circle(g, mx, my, mr); g.fill(); g.fillStyle = 'rgba(190,190,200,.45)'; U.circle(g, mx - mr * 0.3, my - mr * 0.2, mr * 0.22); g.fill(); U.circle(g, mx + mr * 0.25, my + mr * 0.3, mr * 0.16); g.fill();
+      // glass: faint tint, soft reflections, droplets + seams like the day version (dimmer)
+      g.fillStyle = 'rgba(40,60,70,.18)'; g.fillRect(0, 0, W, H);
+      for (const [x0, w, a] of [[W * 0.12, W * 0.08, 0.04], [W * 0.55, W * 0.12, 0.035]]) { g.fillStyle = `rgba(200,215,255,${a})`; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + w, 0); g.lineTo(x0 + w - H * 0.35, H); g.lineTo(x0 - H * 0.35, H); g.closePath(); g.fill(); }
+      for (let i = 0; i < W * 0.4; i++) { const x = r() * W, y = Math.pow(r(), 2.2) * H * 0.28, R = 0.8 + r() * 2.4; g.fillStyle = 'rgba(200,215,240,.25)'; U.circle(g, x, y, R); g.fill(); }
+      g.fillStyle = 'rgba(14,18,26,.6)'; g.fillRect(0, 0, W, 10); for (const x of [6, W - 14]) { g.fillStyle = 'rgba(20,24,30,.45)'; g.fillRect(x, 0, 8, H); }
+    });
+    room.width = room.height = 0;
+  }
   function makeBg() {
     bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(41);
     const k = 1 / 10, room = document.createElement('canvas'); room.width = Math.ceil(W * k); room.height = Math.ceil(H * k);
@@ -38,7 +88,7 @@ Modes.terrarium = function (E) {
       // window with daylight, frame and curtains
       const wx = W * 0.62, wy = H * 0.08, ww = W * 0.26, wh = H * 0.55;
       const sky = g.createLinearGradient(0, wy, 0, wy + wh); sky.addColorStop(0, '#9fd2f5'); sky.addColorStop(1, '#e6f3fb'); g.fillStyle = '#f2ece0'; g.fillRect(wx - 26, wy - 26, ww + 52, wh + 52); g.fillStyle = sky; g.fillRect(wx, wy, ww, wh);
-      g.fillStyle = '#7fb56a'; U.blob(g, wx + ww * 0.3, wy + wh * 0.95, ww * 0.35, 5, 0.3, 14); g.fill(); U.blob(g, wx + ww * 0.8, wy + wh, ww * 0.3, 6, 0.3, 14); g.fill(); // trees outside
+      g.fillStyle = '#7fb56a'; U.blob(g, wx + ww * 0.3, wy + wh * 0.95, ww * 0.35, 5, 0.1, 48); g.fill(); U.blob(g, wx + ww * 0.8, wy + wh, ww * 0.3, 6, 0.1, 48); g.fill(); // trees outside
       g.fillStyle = '#f2ece0'; g.fillRect(wx + ww / 2 - 8, wy, 16, wh); g.fillRect(wx, wy + wh / 2 - 8, ww, 16);
       g.fillStyle = '#c0504a'; g.fillRect(wx - 110, wy - 50, 120, wh + 140); g.fillRect(wx + ww - 10, wy - 50, 120, wh + 140); // curtains
       const sun = g.createRadialGradient(wx + ww / 2, wy + wh / 2, 10, wx + ww / 2, wy + wh / 2, W * 0.5); sun.addColorStop(0, 'rgba(255,250,220,.55)'); sun.addColorStop(1, 'rgba(255,250,220,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, H);
@@ -73,6 +123,7 @@ Modes.terrarium = function (E) {
       for (const x of [6, W - 14]) { g.fillStyle = 'rgba(30,40,36,.4)'; g.fillRect(x, 0, 8, H); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 1, 0, 2, H); }
     });
     room.width = room.height = 0;
+    if (bgN) bgN.width = bgN.height = 0; bgN = null; // the night room is painted on first need
   }
   // ------------------------------------------------------------ layout: decor per group, substrate, tunnels, plants
   const box = (ic) => [ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 66];
@@ -184,7 +235,8 @@ Modes.terrarium = function (E) {
   function build(g, icons) {
     const W = E.w, H = E.h; layout(icons); const r = U.rng(9);
     glows = [];
-    drawJungle(g, r);
+    if (MX) { MX.jungle(mapi(), g, r); MX.wall(mapi(), g, r); } else drawJungle(g, r);
+    if (!MX) {
     // hanging vines from the lid, only down columns that stay clear of icons and decor
     for (let x = 24; x < W - 20; x += 54 + r() * 88) { let L = 75 + r() * 250; for (let y = 0; y < L; y += 10) if (iconBoxHit(x - 16, y, x + 16, y + 10, 6) || inPatch(x - 16, y, x + 16, y + 10, 12)) { L = y - 10; break; } if (L < 48) continue;
       g.strokeStyle = '#3f6a30'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= L; y += 8) g.lineTo(x + Math.sin(y * 0.05 + x) * 5, y); g.stroke();
@@ -223,6 +275,7 @@ Modes.terrarium = function (E) {
         g.fillStyle = 'rgba(255,220,220,.3)'; U.ellipse(g, x - 4, y - 12, 3, 5, -0.3); g.fill();
         g.strokeStyle = '#ffe066'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 2, y - 17); g.stroke();
       } }
+    }
     // substrate cutaway: layers, pebbles, roots, tunnels
     const layer = (off, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H + 2); for (let x = 0; x <= W + 8; x += 8) g.lineTo(x, sy(x) + off(x)); g.lineTo(W + 8, H + 2); g.closePath(); g.fill(); };
     layer(() => 0, '#3e2616'); layer((x) => (H - sy(x)) * 0.12, '#5a3a22'); layer((x) => (H - sy(x)) * 0.42 + Math.sin(x * 0.02) * 4, '#a8844a'); layer((x) => (H - sy(x)) * 0.5 + Math.sin(x * 0.02) * 4, '#c8a462'); layer((x) => (H - sy(x)) * 0.74 + Math.sin(x * 0.015 + 1) * 4, '#7a6a62'); layer((x) => (H - sy(x)) * 0.86 + Math.sin(x * 0.03) * 3, '#5a5056');
@@ -238,15 +291,16 @@ Modes.terrarium = function (E) {
       if (tx != null) { const y = sy(tx) + 4, R = 20; g.fillStyle = '#5a3a22'; g.beginPath(); g.roundRect(tx - 52, y - R * 2, 104, R * 2, R); g.fill(); g.strokeStyle = 'rgba(30,18,8,.5)'; g.lineWidth = 1.2; for (let x = tx - 40; x < tx + 40; x += 10) { g.beginPath(); g.moveTo(x, y - R * 2 + 3); g.quadraticCurveTo(x + 3, y - R, x - 1, y - 3); g.stroke(); } g.fillStyle = '#1a100a'; U.ellipse(g, tx + 48, y - R, R * 0.55, R * 0.9); g.fill(); g.fillStyle = '#6aae4a'; for (let x = tx - 44; x < tx + 40; x += 5) { U.circle(g, x, y - R * 2 + 1, 2 + r() * 2); g.fill(); } cork = { x: tx, y }; } }
     for (const o of openings) { g.fillStyle = '#1e140c'; U.ellipse(g, o.x, o.y + 2, 12, 5); g.fill(); g.fillStyle = '#e8c87a'; for (let k = 0; k < 8; k++) { U.ellipse(g, o.x + 18 + r() * 16, o.y - 1 - r() * 3, 2, 1.2, r()); g.fill(); } }
     // water dish
-    if (dish) { const { x, y, w } = dish; g.fillStyle = 'rgba(0,0,0,.25)'; U.ellipse(g, x, y + 2, w / 2 + 4, 6); g.fill(); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(x - w / 2, y - 18); g.lineTo(x + w / 2, y - 18); g.lineTo(x + w / 2 - 10, y); g.lineTo(x - w / 2 + 10, y); g.closePath(); g.fill(); g.fillStyle = '#8aaaba'; g.fillRect(x - w / 2 - 2, y - 20, w + 4, 4); g.fillStyle = '#3a9ad0'; g.fillRect(x - w / 2 + 4, y - 16, w - 8, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - w / 2 + 12, y - 16, 20, 1.5); }
+    if (dish && !MX) { const { x, y, w } = dish; g.fillStyle = 'rgba(0,0,0,.25)'; U.ellipse(g, x, y + 2, w / 2 + 4, 6); g.fill(); g.fillStyle = '#6a8a9a'; g.beginPath(); g.moveTo(x - w / 2, y - 18); g.lineTo(x + w / 2, y - 18); g.lineTo(x + w / 2 - 10, y); g.lineTo(x - w / 2 + 10, y); g.closePath(); g.fill(); g.fillStyle = '#8aaaba'; g.fillRect(x - w / 2 - 2, y - 20, w + 4, 4); g.fillStyle = '#3a9ad0'; g.fillRect(x - w / 2 + 4, y - 16, w - 8, 3); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(x - w / 2 + 12, y - 16, 20, 1.5); }
     // driftwood, then the bark shelves (a ledge hides the top of the branch that props it up)
-    for (const b of branches) drawBranch(g, b);
-    for (const d of decors) drawPatch(g, d);
+    for (const b of branches) MX ? MX.branch(mapi(), g, b) : drawBranch(g, b);
+    for (const d of decors) MX ? MX.holder(mapi(), g, d) : drawPatch(g, d);
     // plants & foreground grass
-    for (const p of plants) drawPlant(g, p, r);
+    for (const p of plants) MX ? MX.plant(mapi(), g, p) : drawPlant(g, p, r);
+    if (MX) MX.ground(mapi(), g, r);
     drawGrass(g, r);
     // foreground vivarium hardscape drawn AFTER grass so it stands out cleanly: weathered terracotta pot, mossy river stones, bright toadstools
-    for (let k = 0; k < Math.max(3, Math.round(W / 380)); k++) {
+    if (MX) MX.stones(mapi(), g, r); else for (let k = 0; k < Math.max(3, Math.round(W / 380)); k++) {
       let rx = null, ry = 0;
       for (let t2 = 0; t2 < 24; t2++) {
         const cx = 70 + r() * (W - 140), cy = sy(cx) + 3;
@@ -377,6 +431,7 @@ Modes.terrarium = function (E) {
   function drawGrass(g, r) {
     for (let x = 2; x < E.w; x += 2 + r() * 4) { const y = sy(x) + 3; let h = 10 + r() * 22; if (r() < 0.12) h += 30 + r() * 40; while (h > 8 && iconBoxHit(x - 6, y - h, x + 6, y, 2)) h *= 0.7; if (h <= 8) continue;
       if (dish && Math.abs(dish.x - x) < dish.w / 2 + 6) continue;
+      if (MX && MX.noGrass(x)) continue;
       const a = (r() - 0.5) * 0.7; strap(g, x, y, a, h, 1.4 + r() * 1.4, a * 0.8 + (r() - 0.5) * 0.4, ['#4f8a36', '#6aae46', '#8acb5a', '#3e7a2e', '#a0c860'][(r() * 5) | 0], null); }
   }
   // a gnarled cork-bark shelf under an icon group: textured bark body, velvety emerald moss cap along the top,
@@ -599,6 +654,7 @@ Modes.terrarium = function (E) {
 
   // ------------------------------------------------------------ update
   function update(dt) {
+    cyc += dt;
     if (bgKey !== E.w + 'x' + E.h) makeBg();
     terrain.tick(); if (terrain.version !== version && lines.length) initLife();
     const t = E.time, m = E.mouse; quipCool -= dt;
@@ -732,11 +788,18 @@ Modes.terrarium = function (E) {
     else if (b.kind === 'mantis') { g.restore(); g.save(); g.translate(x, y); g.scale(1.5, 1.5); const sway = Math.sin(t * 1.2 + b.ph) * 0.12, look = E.mouse.power > 0.3 ? U.clamp((E.mouse.x - x) / 200, -1, 1) : 0, st = b.strike || 0; g.rotate(sway); g.fillStyle = '#6ad04a'; g.beginPath(); g.ellipse(0, -14, 4, 14, 0, 0, TAU); g.fill(); g.fillStyle = '#8ae06a'; g.beginPath(); g.ellipse(look * 2, -30, 5, 4, 0, 0, TAU); g.fill(); g.fillStyle = '#e8ff8a'; U.circle(g, look * 2 - 3, -31, 1.8); g.fill(); U.circle(g, look * 2 + 3, -31, 1.8); g.fill(); g.strokeStyle = '#4ab03a'; g.lineWidth = 2; g.lineCap = 'round'; const reach = 6 + st * 14; g.beginPath(); g.moveTo(0, -24); g.lineTo(look * 4 + reach * 0.6, -20 - reach * 0.4); g.lineTo(look * 6 + reach, -26 + st * 4); g.stroke(); g.beginPath(); g.moveTo(0, -22); g.lineTo(-reach * 0.4, -16); g.lineTo(-reach * 0.2 - 4, -22); g.stroke(); g.lineWidth = 1.2; g.beginPath(); g.moveTo(-1, -6); g.lineTo(-7, 2); g.moveTo(1, -6); g.lineTo(7, 2); g.stroke(); }
     g.restore();
   }
-  function drawRat(g, r, t) { if (!r.t) return; const p = at(r.t, r.s), dir = r.state === 'nibble' ? (r.s < r.t.len / 2 ? 1 : -1) : r.dir; g.save(); g.translate(p.x, p.y); if (r.state === 'run') g.rotate(p.a + (dir < 0 ? Math.PI : 0)); if (dir < 0 && r.state !== 'run') g.scale(-1, 1); else if (r.state === 'run' && dir < 0) g.scale(1, -1);
-    g.scale(1.35, 1.35); const bob = r.state === 'run' ? Math.abs(Math.sin(t * 22 + r.s)) * 1.5 : 0, nib = r.state === 'nibble' || r.state === 'groom' ? Math.sin(t * 16) * 1.2 : 0;
-    g.strokeStyle = '#e8a0a8'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.moveTo(-10, -4); g.quadraticCurveTo(-20, -2 + Math.sin(t * 6) * 3, -28, -6); g.stroke();
-    g.fillStyle = r.col; g.beginPath(); g.ellipse(-1, -6 - bob, 11, 6.5, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(7, -10 - bob); g.quadraticCurveTo(16 + nib, -7, 17 + nib, -4); g.quadraticCurveTo(10, -2, 6, -3 - bob); g.fill();
-    g.fillStyle = '#f0b8c0'; U.circle(g, 7, -12 - bob, 3); g.fill(); g.fillStyle = '#111'; U.circle(g, 12, -8 - bob, 1.2); g.fill(); g.fillStyle = '#ff8aa0'; U.circle(g, 17 + nib, -4.5, 1.3); g.fill(); g.restore(); }
+  function drawRat(g, r, t) { if (!r.t) return; const p = at(r.t, r.s), mv = r.ps != null ? r.s - r.ps : 0; r.ps = r.s;
+    if (Math.abs(mv) > 0.02) r.face = mv > 0 ? 1 : -1; else if (r.face == null) r.face = r.dir; const moving = Math.abs(mv) > 0.02;
+    g.save(); g.translate(p.x, p.y); g.rotate(Math.abs(p.a) > 1.2 && Math.abs(p.a) < 1.95 ? p.a * 0.35 : p.a); if (r.face < 0) g.scale(-1, 1); g.scale(1.3, 1.3);
+    const step = moving ? Math.sin(t * 26 + r.s * 0.3) : 0, bob = moving ? Math.abs(step) * 0.8 : 0, sniff = moving ? 0 : Math.sin(t * 14) * 0.6;
+    g.lineCap = 'round'; g.strokeStyle = '#d4949c'; g.lineWidth = 1.8; g.beginPath(); g.moveTo(-9, -4); g.quadraticCurveTo(-18, -1 + Math.sin(t * 5 + r.s) * 2, -27, -4 + Math.sin(t * 3) * 2); g.stroke(); g.lineWidth = 1; g.beginPath(); g.moveTo(-26, -4 + Math.sin(t * 3) * 2); g.lineTo(-31, -7); g.stroke();
+    g.fillStyle = '#e8aab0'; for (const [fx, ph] of [[-5, 1], [5, -1]]) { U.ellipse(g, fx + step * 1.6 * ph, -0.6, 2, 1); g.fill(); }
+    g.fillStyle = r.col; g.beginPath(); g.moveTo(-11, -3); g.bezierCurveTo(-13, -13 - bob, 2, -15 - bob, 7, -10 - bob); g.quadraticCurveTo(13, -9 - bob, 16 + sniff, -5.5); g.quadraticCurveTo(11, -2.2, 4, -2); g.quadraticCurveTo(-6, -1.4, -11, -3); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.22)'; g.beginPath(); g.ellipse(-1, -3.6, 8, 1.8, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(0,0,0,.14)'; g.beginPath(); g.ellipse(-2, -11 - bob, 8, 2.6, -0.1, 0, TAU); g.fill();
+    g.fillStyle = r.col; U.circle(g, 5, -12.5 - bob, 3.8); g.fill(); g.fillStyle = '#f0a8b4'; U.circle(g, 5.2, -12.3 - bob, 2.4); g.fill();
+    g.fillStyle = '#1a1010'; U.circle(g, 10.4, -8.6 - bob, 1.35); g.fill(); g.fillStyle = '#fff'; U.circle(g, 10.8, -9.1 - bob, 0.45); g.fill();
+    g.fillStyle = '#ff8a9a'; U.circle(g, 16 + sniff, -5.6, 1.4); g.fill(); g.strokeStyle = 'rgba(60,40,40,.45)'; g.lineWidth = 0.5; for (const dy of [-1.4, 0, 1.4]) { g.beginPath(); g.moveTo(15 + sniff, -5.4); g.lineTo(21 + sniff, -5.4 + dy * 2); g.stroke(); }
+    g.restore(); }
   function drawWeb(g, w) {
     const [A, B, C] = w.pts, p = w.prog; g.strokeStyle = 'rgba(235,240,250,.55)'; g.lineWidth = 0.9;
     g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.lineTo(C[0], C[1]); g.closePath(); g.stroke();
@@ -783,9 +846,12 @@ Modes.terrarium = function (E) {
   function draw(g) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
+    const ph = phase(); if (ph.n > 0.003) { if (!bgN || !bgN.width) makeNightBg(); g.globalAlpha = ph.n; g.drawImage(bgN, 0, 0, E.w, E.h); g.globalAlpha = 1; } // the room at night: moon + floor lamp
     if (kitty || prints.length) drawKitty(g, t); // the house cat is OUTSIDE, behind the back glass: drawn before the tank contents, which hide it
     if (snail) drawSnail(g, snail, t); // the snail crawls on the back glass BEHIND the leaves, branches and shelves
+    if (MX && MX.under) MX.under(mapi(), g, t);
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
+    if (MX && MX.frame) MX.frame(mapi(), g, t);
     // warm sunlit dust/pollen motes floating in the air
     for (const mo of motes) { const a = 0.25 + 0.3 * (0.5 + 0.5 * Math.sin(t * 1.4 + mo.ph)); if (mo.glow) U.glow(g, mo.x, mo.y, mo.r * 5, 'rgba(220,255,190,A)', a * 0.7); g.fillStyle = `rgba(255,250,215,${a})`; U.circle(g, mo.x, mo.y, mo.r); g.fill(); }
     for (let i = 0; i < glows.length; i++) { const [x, y] = glows[i]; U.glow(g, x, y, 11, 'rgba(140,255,200,A)', (0.2 + 0.09 * Math.sin(t * 1.2 + i * 1.7)) * (sporeT > 0 ? 2.2 : 1)); }
@@ -795,7 +861,18 @@ Modes.terrarium = function (E) {
     for (const sh of shells) { g.save(); g.globalAlpha = Math.min(1, (25 - sh.t) / 6) * 0.65; g.translate(sh.x, sh.y); g.rotate(sh.a); if (sh.dir < 0) g.scale(-1, 1); g.fillStyle = 'rgba(240,225,190,.9)'; g.beginPath(); g.ellipse(-1, -7, 9, 6, 0, Math.PI, TAU); g.fill(); g.strokeStyle = 'rgba(150,120,80,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-1, -13); g.lineTo(-1, -7); g.stroke(); g.restore(); }
     for (const r of rats) drawRat(g, r, t);
     for (const p of pellets) { g.fillStyle = '#a0603a'; U.circle(g, p.x, p.y - 3, 3.4 * (1 - Math.min(0.8, (p.bites || 0) / 3))); g.fill(); g.fillStyle = '#d8905a'; U.circle(g, p.x - 1, p.y - 4, 1.2); g.fill(); }
-    for (const c of crickets) { if (c.gone) continue; g.save(); g.translate(c.x, c.y); g.scale(1.4 * (c.dir || 1), 1.4); g.fillStyle = '#8a5a2a'; g.beginPath(); g.ellipse(0, -3, 6, 2.6, 0, 0, TAU); g.fill(); g.strokeStyle = '#5a3a1a'; g.lineWidth = 1; g.beginPath(); g.moveTo(-2, -3); g.lineTo(-7, -8); g.lineTo(-9, 0); g.moveTo(5, -4); g.lineTo(11, -10); g.stroke(); g.restore(); }
+    for (const c of crickets) { if (c.gone) continue; const air = c.hopT != null || !c.landed, kick = air ? 1 : 0; g.save(); g.translate(c.x, c.y); g.scale(1.5 * (c.dir || 1), 1.5); // a cricket, side view, head to +x
+      g.fillStyle = 'rgba(0,0,0,.18)'; if (!air) { g.beginPath(); g.ellipse(0, 0, 7, 1.2, 0, 0, TAU); g.fill(); }
+      g.strokeStyle = '#4a2e14'; g.lineWidth = 0.8; g.lineCap = 'round'; g.beginPath(); g.moveTo(1, -2.5); g.lineTo(2, 0); g.moveTo(3.5, -2.6); g.lineTo(5, 0); g.stroke(); // front + middle legs
+      g.fillStyle = '#6e4420'; g.beginPath(); g.moveTo(-6.5, -3); g.quadraticCurveTo(-3, -6.2, 3, -5.4); g.lineTo(6.5, -4.4); g.quadraticCurveTo(7.2, -2, 5.6, -1.4); g.quadraticCurveTo(0, -0.8, -6, -1.6); g.closePath(); g.fill(); // body
+      g.fillStyle = '#8a5a2a'; g.beginPath(); g.moveTo(-6.8, -3.4); g.quadraticCurveTo(-2, -6.6, 3, -5.6); g.lineTo(2.6, -4.2); g.quadraticCurveTo(-2, -4.6, -6.8, -2.6); g.closePath(); g.fill(); // folded wings
+      g.strokeStyle = 'rgba(40,20,8,.6)'; g.lineWidth = 0.4; g.beginPath(); g.moveTo(-5, -3.6); g.lineTo(1.5, -5); g.stroke();
+      g.fillStyle = '#5a3618'; g.beginPath(); g.ellipse(6.4, -3.6, 1.9, 1.7, 0, 0, TAU); g.fill(); g.fillStyle = '#1a0e06'; g.beginPath(); g.arc(7, -4, 0.55, 0, TAU); g.fill(); // head, eye
+      g.strokeStyle = '#5a3a1a'; g.lineWidth = 0.45; g.beginPath(); g.moveTo(7.6, -4.6); g.quadraticCurveTo(11, -9, 15, -8 + Math.sin(E.time * 7 + c.x) * 1); g.moveTo(7.4, -4.8); g.quadraticCurveTo(9, -10, 12.5, -11.5); g.stroke(); // antennae
+      g.strokeStyle = '#7a4a1e'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-1.5, -3.6); g.lineTo(-5 - kick * 2, -7.4 + kick * 3); g.stroke();        // big jumping thigh
+      g.lineWidth = 0.8; g.beginPath(); g.moveTo(-5 - kick * 2, -7.4 + kick * 3); g.lineTo(-7 - kick * 5, 0 + kick * 1); g.stroke();                       // shin, flicks out mid-hop
+      g.fillStyle = '#4a2e14'; g.beginPath(); g.moveTo(-6.6, -2.4); g.lineTo(-9.6, -1.6); g.lineTo(-6.4, -1.8); g.fill();                              // cerci
+      g.restore(); }
     for (const b of bugs) drawBug(g, b, t);
     for (const f of frogs) drawFrog(g, f, t);
     g.fillStyle = 'rgba(236,238,226,.9)'; for (const p of springs) { const q = at(p.line, p.hop ? U.lerp(p.s, p.hop.s1, p.hop.u) : p.s), y = q.y - 1.5 - (p.hop ? Math.sin(p.hop.u * Math.PI) * p.hop.h : 0); g.fillRect(q.x - 1.3, y - 0.8, 2.6, 1.6); }
@@ -811,12 +888,13 @@ Modes.terrarium = function (E) {
     // misting rain + fogged glass
     if (mist && mist.t < mist.dur) { g.strokeStyle = 'rgba(200,225,255,.45)'; g.lineWidth = 1; for (let k = 0; k < 90; k++) { const x = ((k * 97.3 + t * 40) % E.w), y = ((k * 53.1 + t * 380) % E.h); g.beginPath(); g.moveTo(x, y); g.lineTo(x - 1.5, y + 9); g.stroke(); } for (const x of [10, E.w - 10]) { g.fillStyle = 'rgba(220,235,255,.25)'; g.beginPath(); g.moveTo(x, 8); g.lineTo(x + (x < 50 ? 160 : -160), 90); g.lineTo(x + (x < 50 ? 100 : -100), 120); g.closePath(); g.fill(); } }
     if (fog && fog.a > 0.005) { g.save(); g.globalAlpha = fog.a; g.imageSmoothingEnabled = true; g.drawImage(fog, 0, 0, E.w, E.h); g.restore(); g.fillStyle = `rgba(210,230,250,${fog.a * 1.4})`; for (let k = 0; k < 40; k++) { const x = (k * 131.7) % E.w, y = ((k * 71.3 + t * (6 + (k % 5) * 3)) % E.h); U.ellipse(g, x, y, 1.6, 2.6); g.fill(); } }
+    if (MX && (ph.n > 0.003 || ph.d > 0.003)) MX.night(mapi(), g, t, ph); // darkness, moonlight, fireflies, glowing fungi
     // magnifying glass
     if (m.power > 0.05) { const R = 58, k = E.canvas.width / E.w; g.save(); g.globalAlpha = m.power; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.clip(); const sw = R * 2 / 1.8; g.drawImage(E.canvas, (m.x - sw / 2) * k, (m.y - sw / 2) * k, sw * k, sw * k, m.x - R, m.y - R, R * 2, R * 2); g.fillStyle = 'rgba(200,230,255,.08)'; g.fillRect(m.x - R, m.y - R, R * 2, R * 2); g.restore(); g.save(); g.globalAlpha = m.power; g.strokeStyle = '#2a2a30'; g.lineWidth = 7; g.beginPath(); g.arc(m.x, m.y, R, 0, TAU); g.stroke(); g.strokeStyle = '#c9a43a'; g.lineWidth = 3; g.stroke(); g.strokeStyle = '#3a2418'; g.lineWidth = 10; g.lineCap = 'round'; g.beginPath(); g.moveTo(m.x + R * 0.72, m.y + R * 0.72); g.lineTo(m.x + R * 1.45, m.y + R * 1.45); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 3; g.beginPath(); g.arc(m.x, m.y, R - 10, -2.6, -1.8); g.stroke(); g.restore(); }
   }
   // ------------------------------------------------------------ big event: the house cat finds the tank
   // A curious house cat in the room OUTSIDE the tank. It pops up behind the back glass - in the spot where the most bare
-  // glass shows between the plants - watches the vegetation, taps the glass, fogs it with its breath, yawns and ducks
+  // glass shows between the plants - watches the vegetation, taps the glass, fogs it with its breath and ducks
   // away. It is solid (never see-through) and EVERYTHING of it (paw prints and fog too) is drawn BEHIND the plants,
   // moss, wood and soil, so the vegetation hides whatever it covers. Bugs freeze meanwhile.
   // glassProbe() -> (cx, cy, R) => how much of a face there the tank's contents would hide, 0..1 (alpha of the static layer)
@@ -842,7 +920,7 @@ Modes.terrarium = function (E) {
       }
     if (!best || best.cover > 0.75) return false;
     const fur = U.pick([['#e8a050', '#c8742a', '#fff3e0'], ['#8a8f9a', '#5f6470', '#eef0f4'], ['#f2ece2', '#d6c8b4', '#ffffff']]);
-    kitty = { cx: best.cx, cy: best.cy, R: best.R, cover: best.cover, side: best.cx > W / 2 ? 1 : -1, fur, t: 0, dur: 18, taps: [4, 5.2, 6.2], tap: 0, paw: null, breath: 0, yawn: 0, eyeX: 0, eyeY: 0 };
+    kitty = { cx: best.cx, cy: best.cy, R: best.R, cover: best.cover, side: best.cx > W / 2 ? 1 : -1, fur, t: 0, dur: 18, taps: [4, 5.2, 6.2], tap: 0, paw: null, breath: 0, eyeX: 0, eyeY: 0 };
     freeze = 18; say(best.cx, best.cy - best.R * 0.9, ['Nobody move. It can only see you if you move.', 'GIANT EYES. Giant, hungry eyes.', 'Stay calm. We are decorative. We are just decorations.'], 3);
     return true;
   }
@@ -854,10 +932,9 @@ Modes.terrarium = function (E) {
     // watch the cursor, else let the eyes wander over the vegetation
     let tx = k.cx + Math.sin(k.t * 0.7) * 400, ty = k.cy + 120 + Math.sin(k.t * 1.3) * 160; if (E.mouse.power > 0.3) { tx = E.mouse.x; ty = E.mouse.y; }
     const a = Math.atan2(ty - k.cy, tx - k.cx); k.eyeX += (Math.cos(a) * k.R * 0.07 - k.eyeX) * Math.min(1, dt * 4); k.eyeY += (Math.sin(a) * k.R * 0.04 - k.eyeY) * Math.min(1, dt * 4);
-    while (k.taps.length && k.t > k.taps[0]) { k.taps.shift(); k.tap = 0.5; k.paw = { x: k.cx - k.side * k.R * U.rand(0.55, 0.85), y: k.cy + k.R * U.rand(0.55, 0.85) }; prints.push({ x: k.paw.x, y: k.paw.y, t: 0, a: U.rand(-0.3, 0.3), R: k.R }); if (!k.taps.length) say(k.paw.x, k.paw.y - 30, ['Tap. Tap. TAP. Why is the water box not opening?', 'I just want to say hello. With my mouth.', 'Is that a frog? Can I have the frog?'], 3); }
+    while (k.taps.length && k.t > k.taps[0]) { k.taps.shift(); k.tap = 0.5; k.paw = { x: k.cx - k.side * k.R * U.rand(0.55, 0.85), y: k.cy + k.R * U.rand(0.55, 0.85) }; prints.push({ x: k.paw.x, y: k.paw.y, t: 0, a: U.rand(-0.3, 0.3), R: k.R }); if (!k.taps.length) say(k.paw.x, k.paw.y - 30, ['Tap. Tap. TAP. Why is the water box not opening?', 'I just want to say hello.', 'Is that a frog? Can I have the frog?'], 3); }
     k.tap = Math.max(0, k.tap - dt);
     k.breath = k.t > 8 && k.t < 12 ? Math.min(1, k.breath + dt * 0.8) : Math.max(0, k.breath - dt * 0.25);
-    k.yawn = k.t > 12.5 && k.t < 14.2 ? Math.sin((k.t - 12.5) / 1.7 * Math.PI) : 0;
     if (k.t > k.dur) kitty = null;
   }
   // how far below its resting place the cat still is: it rises from behind the soil and ducks back down
@@ -900,20 +977,21 @@ Modes.terrarium = function (E) {
     for (const sd of [-1, 1]) { const ex = sd * R * 0.38, ey = -R * 0.1; if (blink) { g.strokeStyle = c2; g.lineWidth = R * 0.025; g.beginPath(); g.moveTo(ex - R * 0.17, ey); g.quadraticCurveTo(ex, ey + 8, ex + R * 0.17, ey); g.stroke(); continue; }
       g.fillStyle = '#2a2a1e'; U.ellipse(g, ex, ey, R * 0.205, R * 0.175); g.fill(); { const ig = g.createRadialGradient(ex, ey + R * 0.05, R * 0.02, ex, ey, R * 0.19); ig.addColorStop(0, '#e8f88a'); ig.addColorStop(0.55, '#9ad34a'); ig.addColorStop(1, '#4e7a22'); g.fillStyle = ig; U.ellipse(g, ex, ey, R * 0.19, R * 0.16); g.fill(); }
       g.fillStyle = '#111'; U.ellipse(g, ex + k.eyeX, ey + k.eyeY, R * 0.06 * (0.5 + dil), R * 0.14); g.fill(); g.fillStyle = 'rgba(255,255,255,.9)'; U.circle(g, ex + k.eyeX * 0.4 - R * 0.06, ey - R * 0.06, R * 0.035); g.fill(); U.circle(g, ex + k.eyeX * 0.4 + R * 0.05, ey + R * 0.06, R * 0.015); g.fill(); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = R * 0.012; g.beginPath(); g.arc(ex, ey, R * 0.2, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); }
-    // nose, mouth (opens for the yawn), whiskers
+    // nose, mouth (always closed), whiskers
     g.fillStyle = '#e88a9a'; g.beginPath(); g.moveTo(-R * 0.08, R * 0.19); g.quadraticCurveTo(0, R * 0.16, R * 0.08, R * 0.19); g.quadraticCurveTo(R * 0.03, R * 0.26, 0, R * 0.29); g.quadraticCurveTo(-R * 0.03, R * 0.26, -R * 0.08, R * 0.19); g.fill(); g.fillStyle = 'rgba(255,255,255,.55)'; U.ellipse(g, -R * 0.02, R * 0.2, R * 0.025, R * 0.012); g.fill();
     g.fillStyle = 'rgba(0,0,0,.22)'; for (const sd of [-1, 1]) for (let q = 0; q < 6; q++) { U.circle(g, sd * R * (0.12 + (q % 3) * 0.05), R * (0.34 + ((q / 3) | 0) * 0.05), R * 0.008); g.fill(); } // whisker pads
-    if (k.yawn > 0.05) { g.fillStyle = '#5a1a24'; U.ellipse(g, 0, R * 0.48, R * 0.16, R * 0.2 * k.yawn); g.fill(); g.fillStyle = '#e8708a'; U.ellipse(g, 0, R * 0.55 + R * 0.06 * k.yawn, R * 0.09, R * 0.08 * k.yawn); g.fill(); g.fillStyle = '#fff'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(sd * R * 0.1, R * 0.36); g.lineTo(sd * R * 0.07, R * 0.36 + R * 0.08 * k.yawn); g.lineTo(sd * R * 0.04, R * 0.36); g.fill(); } }
-    else { g.strokeStyle = '#3a2a2a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, R * 0.29); g.lineTo(0, R * 0.36); g.quadraticCurveTo(-R * 0.08, R * 0.44, -R * 0.15, R * 0.37); g.moveTo(0, R * 0.36); g.quadraticCurveTo(R * 0.08, R * 0.44, R * 0.15, R * 0.37); g.stroke(); }
+    g.strokeStyle = '#3a2a2a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, R * 0.29); g.lineTo(0, R * 0.36); g.quadraticCurveTo(-R * 0.08, R * 0.44, -R * 0.15, R * 0.37); g.moveTo(0, R * 0.36); g.quadraticCurveTo(R * 0.08, R * 0.44, R * 0.15, R * 0.37); g.stroke();
     g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 1.6; for (const sd of [-1, 1]) for (let q = 0; q < 3; q++) { g.beginPath(); g.moveTo(sd * R * 0.2, R * (0.3 + q * 0.05)); g.quadraticCurveTo(sd * R * 0.6, R * (0.22 + q * 0.08), sd * R * 0.95, R * (0.18 + q * 0.12) + Math.sin(t * 2 + q) * 3); g.stroke(); }
     g.restore();
   }
   function click(x, y) {
-    pellets.push({ x, y, vy: 0, landed: false, line: null, s: 0 });
+    if (U.onIcon(E.icons, x, y, 0)) return; // selecting an icon stays quiet
+    const mine = crickets.filter((c) => c.mine && !c.gone); if (mine.length >= 4) mine[0].gone = true;
+    crickets.push({ x, y, vx: U.rand(-60, 60), vy: -140, line: null, s: 0, landed: false, hop: U.rand(0.4, 1), mine: true, dir: Math.random() < 0.5 ? -1 : 1 });
     const near = bugs.filter((b) => Math.hypot((b.x || 0) - x, (b.y || 0) - y) < 260);
-    if (near.length) say(near[0].x, near[0].y - 18, ['Food from the sky! Best day ever!', 'Is it organic? Never mind, I do not care.', 'Mine! Unless somebody bigger wants it.']);
+    if (near.length) say(near[0].x, near[0].y - 18, ['Live food! Somebody hold my antennae.', 'It hops. Why does it always hop?', 'Mine! Unless somebody bigger wants it.']);
   }
   function init() { makeBg(); frogs = []; snail = null; springs = []; spores = []; sporeT = 0; bugs = []; rats = []; spiders = []; flies = []; crickets = []; pellets = []; crumbs = []; shells = []; hand = null; mist = null; if (fog) { fog.width = 0; fog = null; } version = -1; }
   init();
-  return { dbg: () => ({ kitty, prints, decors, lines, branches, junctions, frogs, snail, springs, spores, glows, bugs, rats, spiders, webs, flies, crickets, pellets, plants, dish, tunnels, hand, mist, summon(k) { fire(k); } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
+  return { dbg: () => ({ kitty, prints, decors, lines, branches, junctions, frogs, snail, springs, spores, glows, bugs, rats, spiders, webs, flies, crickets, pellets, plants, dish, tunnels, hand, mist, summon(k) { const at = { day: 0, dusk: T_DAY + T_DUSK * 0.5, night: T_DAY + T_DUSK + 20, dawn: T_DAY + T_DUSK + T_NIGHT + T_DAWN * 0.5 }; if (k in at) { cyc = at[k]; return; } fire(k); }, phase }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

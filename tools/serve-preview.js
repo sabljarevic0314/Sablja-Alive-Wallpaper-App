@@ -1,5 +1,5 @@
 // Tiny static server for browser testing the renderer.
-//   http://localhost:5173/index.html?mode=islands   bare renderer with draggable fake icons
+//   http://localhost:5173/index.html?mode=aquarium   bare renderer with draggable fake icons
 //   http://localhost:5173/tester/                   Test Lab (tools/tester): worlds, layouts, screen sizes, error log, smoke test
 // `node tools/serve-preview.js --open` also opens the Test Lab in the default browser.
 'use strict';
@@ -33,7 +33,7 @@ if (require.main === module) {
   const portArg = process.argv.find((a) => a.startsWith('--port='));
   start(portArg ? Number(portArg.split('=')[1]) : 5173).then(({ port }) => {
     const lab = `http://localhost:${port}/tester/`;
-    console.log(`preview on http://localhost:${port}/index.html?mode=islands`);
+    console.log(`preview on http://localhost:${port}/index.html?mode=aquarium`);
     console.log(`Test Lab on ${lab}`);
     if (process.argv.includes('--open')) require('child_process').exec(`start "" "${lab}"`);
   }).catch((e) => {

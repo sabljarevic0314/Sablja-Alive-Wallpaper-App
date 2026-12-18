@@ -12,20 +12,22 @@
   const sg = snap.getContext('2d');
 
   const MODE_META = {
-    islands: ['🏝️', 'Sea Islands', '#7cf3ff'], aquarium: ['🐠', 'Aquarium', '#68e8ff'], dark: ['👁️', 'Darkness', '#b8c4ff'],
+    aquarium: ['🐠', 'Aquarium', '#68e8ff'], dark: ['👁️', 'Darkness', '#b8c4ff'],
     sky: ['☁️', 'Sky Islands', '#fff2b2'], space: ['🪐', 'Space', '#a78bfa'], pond: ['🐸', 'Frog Pond', '#86efac'],
     cats: ['🐱', 'Cat Laser', '#ff6b6b'], winter: ['⛄', 'Winter Night', '#bae6fd'], lava: ['🌋', 'Lava World', '#fb923c'],
     ants: ['🐜', 'Ant Picnic', '#fde047'], neon: ['🌃', 'Neon City', '#22d3ee'], zen: ['🪷', 'Zen Garden', '#f9a8d4'],
-    dwarf: ['⛏️', 'Dwarf Hold', '#fbbf24'], village: ['🏘️', 'Medieval Village', '#fcd34d'], graveyard: ['🪦', 'Haunted Graveyard', '#c4b5fd'],
-    mushroom: ['🍄', 'Mushroom Forest', '#a7f3d0'], oasis: ['🐪', 'Desert Oasis', '#fde68a'], autumn: ['🍂', 'Autumn Treehouses', '#fdba74'],
-    castle: ['🏰', 'Mega Castle', '#e9d5ff'], terrarium: ['🪲', 'Terrarium', '#bef264']
+    dwarf: ['⛏️', 'Dwarf Hold', '#fbbf24'], graveyard: ['🪦', 'Haunted Graveyard', '#c4b5fd'],
+    mushroom: ['🍄', 'Mushroom Forest', '#a7f3d0'], autumn: ['🍂', 'Autumn Treehouses', '#fdba74'],
+    castle: ['🏰', 'Mega Castle', '#e9d5ff'], terrarium: ['🪲', 'Terrarium', '#bef264'], oasis: ['🐪', 'Desert Oasis', '#fcd34d'],
+    library: ['🪄', "Wizard's Library", '#c4a8ff'],
+    
   };
 
   const E = {
     g, canvas, w: 0, h: 0, time: 0, dt: 0.016,
     icons: [],            // live + dying icons (see below)
     mouse: { x: -999, y: -999, rx: -999, ry: -999, vx: 0, vy: 0, power: 0, active: false, down: false },
-    settings: { mode: 'islands', fps: 60, scale: 0.75, mouse: true, humor: true },
+    settings: { mode: 'aquarium', fps: 60, scale: 0.75, mouse: true, humor: true },
     paused: false,
     bubbles: [],
     bursts: [],
@@ -97,7 +99,7 @@
   function updateMouse(dt) {
     const ms = E.mouse;
     if (ms.x < -900) { ms.x = ms.rx; ms.y = ms.ry; }
-    const k = 1 - Math.exp(-dt * 18);
+    const k = 1 - Math.exp(-dt * 36);   // follows the real cursor closely (it was a visible ~55 ms trail)
     const px = ms.x, py = ms.y;
     ms.x += (ms.rx - ms.x) * k; ms.y += (ms.ry - ms.y) * k;
     ms.vx = (ms.x - px) / Math.max(dt, 0.001); ms.vy = (ms.y - py) / Math.max(dt, 0.001);
@@ -122,14 +124,22 @@
     E.bursts.length = 0;
     for (const ic of iconMap.values()) ic.s = ic.md[id] || (ic.md[id] = {});
     E.mode = Modes[id](E);
+    if (E.renderScale !== undefined && scaleFor() !== E.renderScale) resize();
     if (switched && MODE_META[id]) {
       const [em, nm, acc] = MODE_META[id];
       E.showToast(`${em}  ${nm}`, acc, 2.2);
     }
   }
 
+  // backing pixels per CSS px: the user's quality setting, which a heavy world may cap (maxScale, like maxFps).
+  // At full quality a world that has the headroom may supersample (superScale, e.g. 1.15 = 15% more detail, smoother edges)
+  function scaleFor() {
+    if (E.settings.scale > 1) return Math.min(1.5, E.settings.scale); // only the exe's --scale= debug switch goes above 1
+    const user = U.clamp(E.settings.scale || 0.75, 0.4, 1), m = E.mode || {};
+    return user >= 1 && m.superScale ? m.superScale : Math.min(user, m.maxScale || 1);
+  }
   function resize() {
-    const sc = U.clamp(E.settings.scale || 0.75, 0.4, 1); // never above 1 backing pixel per CSS px
+    const sc = scaleFor(); E.renderScale = sc;
     U.bgScale = Math.max(0.5, sc); // big cached backdrops/terrain follow the render scale (saves GPU memory)
     if (window.innerWidth < 64 || window.innerHeight < 64) return; // hidden / minimised: keep last good size
     // Taskbar: a world only gets the area ABOVE a bottom taskbar (E.h = work-area height), so nothing a world draws can
@@ -227,28 +237,35 @@
   // vsync-aligned loop, capped by frame skipping. (A setTimeout loop is NOT smooth on Windows: timers tick at
   // ~15.6 ms, so a 33 ms target lands on 31/47 ms and drifts against the monitor refresh = judder.)
   // The accumulator keeps the average exactly at the cap; when paused no rAF is scheduled at all (zero cost).
-  let last = performance.now(), prevRaf = 0, acc = 0, looping = false;
-  const perf = { frames: 0, draw: 0, worst: 0, t: performance.now(), raf: 0 };
+  // Frames land on whole vsync steps (every n-th refresh) so motion is even: 60 fps on a 144 Hz screen would
+  // otherwise alternate 2- and 3-refresh frames (judder); it becomes a steady 72 (every 2nd refresh) instead.
+  let last = performance.now(), prevRaf = 0, looping = false, vsync = 16.7, ticks = 0;
+  const UNCAPPED = /strip=[^&]*uncapped/.test(location.search); // perf tests only (with --disable-gpu-vsync --disable-frame-rate-limit): fps = GPU throughput
+  const perf = { frames: 0, draw: 0, worst: 0, t: performance.now(), raf: 0, late: 0, lastF: 0, gap: 0 };
   function loop(now) {
     if (E.paused) { looping = false; return; }
     requestAnimationFrame(loop);
     perf.raf++;
-    const el = prevRaf ? Math.min(100, now - prevRaf) : 16.7; prevRaf = now; acc += el;
-    const interval = 1000 / U.clamp(E.settings.fps || 30, 5, 120);
-    if (acc < interval - 2) return;           // 2 ms slack so 30fps on 60Hz renders every 2nd vsync, not every 3rd
-    acc = Math.min(acc - interval, interval);
+    const el = prevRaf ? Math.min(100, now - prevRaf) : vsync; prevRaf = now;
+    if (el > 3) vsync += (el - vsync) * (el < vsync ? .25 : .01);   // follows the refresh period, ignores missed frames
+    const interval = 1000 / Math.min(U.clamp(E.settings.fps || 30, 5, 120), (E.mode && E.mode.maxFps) || 120); // a world may cap itself
+    const every = Math.max(1, Math.round(interval / vsync));
+    ticks += Math.max(1, Math.round(el / vsync));
+    if (ticks < every && !UNCAPPED) return;
+    ticks = 0;
     const t0 = performance.now();
+    if (perf.lastF) { const gap = now - perf.lastF; if (gap > interval * 1.4) perf.late++; if (gap > perf.gap) perf.gap = gap; } perf.lastF = now;
     step(now);
     const d = performance.now() - t0; perf.frames++; perf.draw += d; if (d > perf.worst) perf.worst = d;
-    if (now - perf.t > 5000 && window.wp && /perf=1/.test(location.search)) {
+    if (now - perf.t > (/event=/.test(location.search) ? 2000 : 5000) && window.wp && /perf=1/.test(location.search)) {
       const s = (now - perf.t) / 1000;
-      wp.reportError(`perf mode=${E.modeId} fps=${(perf.frames / s).toFixed(1)} vsync=${(perf.raf / s).toFixed(0)}Hz avgDraw=${(perf.draw / perf.frames).toFixed(1)}ms worst=${perf.worst.toFixed(0)}ms size=${E.w}x${E.h}@${canvas.width} icons=${E.icons.length}`);
-      perf.frames = perf.draw = perf.worst = perf.raf = 0; perf.t = now;
+      wp.reportError(`perf mode=${E.modeId} fps=${(perf.frames / s).toFixed(1)} vsync=${(perf.raf / s).toFixed(0)}Hz avgDraw=${(perf.draw / perf.frames).toFixed(1)}ms worst=${perf.worst.toFixed(0)}ms late=${perf.late} gap=${perf.gap.toFixed(0)}ms${E.mode && E.mode.perfTag ? ' ' + E.mode.perfTag() : ''} size=${E.w}x${E.h}@${canvas.width} cv=${U.canvasStats()} churn=${U.churn.made}/${U.churn.resized}/${U.churn.imgdata} ops=${Object.entries(U.ops || {}).map(([k, v]) => k.replace(/^create|Gradient$/g, '') + ':' + Math.round(v / perf.frames)).join(',')} icons=${E.icons.length}`);
+      perf.frames = perf.draw = perf.worst = perf.raf = perf.late = perf.gap = 0; perf.t = now; U.churn.made = U.churn.resized = U.churn.imgdata = 0; U.ops = {};
     }
   }
-  E.wake = function () { if (looping || E.paused) return; looping = true; prevRaf = 0; acc = 0; last = performance.now(); requestAnimationFrame(loop); };
+  E.wake = function () { if (looping || E.paused) return; looping = true; prevRaf = 0; ticks = 0; last = performance.now(); requestAnimationFrame(loop); };
   function step(now) {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = Math.max(last, now); // rAF stamps can predate a performance.now() taken after a slow world build: never step time backwards
     frame(dt);
   }
   // the same error every frame would grow the log by megabytes: report each one once a minute
@@ -269,7 +286,7 @@
       drawBursts(dt);
       drawBubbles(dt);
       drawToast(dt);
-      if (E.barBottom > 0) { // mirror the band above the taskbar into the strip behind it, dimmed
+      if (E.barBottom > 0 && !/strip=[^&]*mirror/.test(location.search)) { // mirror the band above the taskbar into the strip behind it, dimmed
         const sc = canvas.width / E.w, bh = E.barBottom;
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
         g.translate(0, 2 * E.h * sc); g.scale(1, -1);
@@ -313,8 +330,9 @@
     E.wake();
   };
   // Ctrl+Alt+Up: start the current world's big event right away (worlds expose it through dbg().summon)
-  const BIG = { ants: ['anteater'], autumn: ['storm'], cats: ['dog'], dwarf: ['troll'], graveyard: ['horseman'], islands: ['turtle'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'],
-    winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], aquarium: [undefined], oasis: ['worm'], village: ['dragon'], neon: ['hack'] };
+  const BIG = { ants: ['anteater'], autumn: ['storm'], cats: ['dog'], dwarf: ['troll'], graveyard: ['horseman'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'],
+    winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], aquarium: [undefined], neon: ['hack', 'goodhack'], library: ['tome', 'ink'],
+    oasis: ['skiffs', 'colossus', 'storm'] };
   const turn = {};
   E.bigEvent = function () {
     const d = E.mode && E.mode.dbg && E.mode.dbg(), ks = BIG[E.modeId];

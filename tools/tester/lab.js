@@ -44,6 +44,14 @@ window.Lab = (function () {
         used.add(c + ',' + r); out.push(ic(i, c * 75, r * 99 + (y % 99)));
       });
       return out; } },
+    // a crowded desktop (50 icons: five groups round the edges of a 2560x1440 screen), positions snapped to the grid
+    ring: { label: 'Groups round the edges (50 icons)', make: (W, H) => {
+      const row = (y, xs) => xs.map((x) => [x, y]), g5 = [121, 181, 241, 301, 361], right = [1734, 1794, 1854], br = [1435, 1495, 1555];
+      const P = [...row(410, g5), ...row(490, g5), ...row(570, [61, ...g5]), ...row(650, g5), ...row(883, [299, 359, 419, 479, 539, 599]), ...row(962, [299, 359, 419, 479, 539]), [61, 1043], [1495, 95], [1555, 95], ...row(410, right), ...row(490, right), ...row(568, right), ...row(885, br), ...row(962, br)];
+      const s = Math.min(W / 2560, H / 1440); return P.map(([x, y], i) => ic(i, (x * 1.28 - 37) * (W >= 2560 ? 1 : s), (y * 1.28 - 18) * (H >= 1440 ? 1 : s)));
+    } },
+    // the owner's desktop as read on 2026-12-08 (2560x1440 primary), scaled to the test size
+    desk2: { label: 'Real desktop, Dec 2026', make: (W, H) => { const s = Math.min(W / 2560, H / 1440); return [[975,896],[525,797],[525,896],[525,995],[525,1094],[900,896],[600,797],[600,995],[600,1094],[825,896],[675,797],[675,896],[675,995],[675,1094],[750,1094],[750,797],[750,896],[750,995],[825,995],[2325,995],[525,1193],[2250,995],[1800,1193],[2175,995],[2100,995],[1875,1094],[1725,1094],[1500,1193],[1800,995],[1800,1094],[825,1193],[2325,698],[900,995],[2400,698],[975,1094],[2475,698],[825,1094],[2175,500],[1275,698],[2250,500],[1350,698],[2325,500],[1275,896],[2400,500],[1350,797],[2475,500],[2475,599],[2475,1292],[1275,797]].map(([x, y], i) => ic(i, x * s, y * s)); } },
     // store screenshots: ten small groups (1-4 icons) spread over the screen so every world shows lots of its units
     showcase: { label: 'Showcase (many small groups)', make: (W, H) => { const s = W / 1920, t = H / 1080;
       const G = [[1, 1], [2, 1], [1, 2], [5, 0], [6, 0], [4, 4], [5, 4], [4, 5], [5, 5], [9, 2], [10, 2], [11, 2], [10, 3], [14, 1], [17, 3], [18, 3], [17, 4], [22, 1], [23, 1], [12, 6], [13, 6], [20, 6], [21, 6], [21, 7], [8, 7]];
@@ -139,7 +147,7 @@ window.Lab = (function () {
           L.W = W; L.E = W.E; L.U = W.U; L.loaded = true;
           instrument(W);
           W.E.insetOverride = { top: 0, bottom: L.taskbar };
-          L.E.applySettings(Object.assign({ fps: 60, scale: 0.75, mouse: true, humor: true }, opts.settings || {}, { mode: opts.world || 'islands' }));
+          L.E.applySettings(Object.assign({ fps: 60, scale: 0.75, mouse: true, humor: true }, opts.settings || {}, { mode: opts.world || 'aquarium' }));
           L.ctx.world = L.E.modeId;
           wireInput(W);
           L.setLayout(opts.layout || L.layoutId, opts.icons);
@@ -313,7 +321,7 @@ window.Lab = (function () {
     { id: 'long', label: 'Long run (leaks, slowdown)', size: '1920x1080', layout: 'blocks', frames: 1800, quickFrames: 450, long: true, noGuard: true }
   ];
   L.SCENARIOS = SCENARIOS;
-  const EVENTS = { ants: ['anteater'], autumn: ['storm'], cats: ['dog', 'mouse'], dwarf: ['troll'], graveyard: ['horseman'], islands: ['turtle'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'], winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], oasis: ['worm'], village: ['dragon'], neon: ['hack'] };
+  const EVENTS = { ants: ['anteater'], autumn: ['storm'], cats: ['dog', 'mouse'], dwarf: ['troll'], graveyard: ['horseman'], pond: ['heron', 'night'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat', 'night'], winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], neon: ['hack', 'goodhack'], library: ['tome', 'ink'], oasis: ['skiffs', 'storm'] };
 
   // set the stage up for one scenario of one world (also used to replay a failed cell interactively)
   L.setupScenario = function (world, scnId) {
@@ -520,6 +528,46 @@ window.Lab = (function () {
     return out;
   };
 
+  // clickFrames(world, opts) -> PNGs of the real cursor + click: glides the mouse to opts.at ([fx, fy] of the stage),
+  // clicks (opts.clicks times, opts.gap s apart) and grabs a frame at each of opts.times (seconds after the first click)
+  L.clickFrames = async function (world, o = {}) {
+    const [w, h] = await warm(world, Object.assign({}, o, { mouse: false })), at = o.at || [0.5, 0.55], x = at[0] * w, y = at[1] * h;
+    const step = (click) => { L.E.setInput({ x, y, inside: true, down: false, click }); L.E.frame(1 / 30); };
+    for (let k = 0; k < 45; k++) step(false); // cursor fades in + settles
+    const out = [], times = (o.times || [0, 0.4, 1, 2, 3.5]).slice().sort((a, b) => a - b), clicks = o.clicks || 1, gap = o.gap || 0.8;
+    let t = 0, ti = 0, nextClick = 0, done = 0;
+    while (ti < times.length) {
+      const c = done < clicks && t >= nextClick - 1e-6; if (c) { done++; nextClick += gap; }
+      if (t >= times[ti] - 1e-6 && o.probe) { try { console.log('[smoke] probe t=' + t.toFixed(2) + ' ' + JSON.stringify(new Function('d', 'return (' + o.probe + ');')(L.E.mode.dbg && L.E.mode.dbg()))); } catch (e) { console.log('[smoke] probe error ' + e.message); } }
+      if (t >= times[ti] - 1e-6) { out.push(compose(Object.assign({ pretty: true, icons: true }, o), w, o.outW || 1600).toDataURL('image/png')); ti++; await tick(); }
+      if (o.after && done >= clicks && t > nextClick - gap + 0.3) { const k = Math.min(1, (t - (nextClick - gap + 0.3)) / 0.6); L.E.setInput({ x: x + (o.after[0] * w - x) * k, y: y + (o.after[1] * h - y) * k, inside: true, down: false, click: false }); L.E.frame(1 / 30); } else step(c);
+      t += 1 / 30;
+    }
+    L.manual = false;
+    return out;
+  };
+
+  // cursorClip(world, opts) -> PNG frames of the cursor gliding along opts.path ([[fx, fy, holdSeconds]...], stage fractions),
+  // clicking at points with a third value < 0; opts.crop = [fx, fy, fw, fh] crops round a region, opts.js runs in the renderer first
+  L.cursorClip = async function (world, o = {}) {
+    const [w, h] = await warm(world, Object.assign({}, o, { mouse: false })), win = L.E.canvas.ownerDocument.defaultView;
+    if (o.js) win.eval(o.js);
+    const P = o.path || [[0.3, 0.5, 1], [0.6, 0.4, 1]], fps = o.fps || 15, every = Math.round(30 / fps), out = [];
+    let cx = P[0][0] * w, cy = P[0][1] * h, f = 0;
+    const step = (click) => { L.E.setInput({ x: cx, y: cy, inside: true, down: false, click }); L.E.frame(1 / 30); if (f++ % every === 0) out.push(grab()); };
+    const grab = () => { const full = compose(Object.assign({ pretty: true, icons: true }, o), w, o.crop ? null : (o.outW || 1280)); if (!o.crop) return full.toDataURL('image/png'); const k = full.width / w, [fx, fy, fw, fh] = o.crop, c = document.createElement('canvas'), ow = o.outW || 900; c.width = ow; c.height = Math.round(ow * fh * h / (fw * w)); c.getContext('2d').drawImage(full, fx * w * k, fy * h * k, fw * w * k, fh * h * k, 0, 0, c.width, c.height); return c.toDataURL('image/png'); };
+    for (let k = 0; k < 30; k++) { L.E.setInput({ x: cx, y: cy, inside: true, down: false, click: false }); L.E.frame(1 / 30); }
+    for (const [fx, fy, hold] of P) {
+      const x0 = cx, y0 = cy, x1 = fx * w, y1 = fy * h, n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 14));
+      for (let i = 1; i <= n; i++) { const u = i / n, e = u * u * (3 - 2 * u); cx = x0 + (x1 - x0) * e; cy = y0 + (y1 - y0) * e; step(false); }
+      if (hold < 0) step(true);
+      for (let i = 0; i < Math.abs(hold) * 30; i++) step(false);
+      await tick();
+    }
+    L.manual = false;
+    return out;
+  };
+
   // framesWhen(world, opts) -> like frames(), but first steps the sim until opts.until (a JS expression over `d` =
   // mode.dbg()) is truthy, so a short event can be captured mid-action. opts.skip = extra seconds after it starts.
   L.framesWhen = async function (world, o = {}) {
@@ -536,7 +584,7 @@ window.Lab = (function () {
   // headless entry point (run-smoke.js)
   L.runSmokeHeadless = async function (opts = {}) {
     const box = document.getElementById('stage') || document.body;
-    if (!L.loaded) await L.load(box, { world: (opts.worlds && opts.worlds[0]) || 'islands' });
+    if (!L.loaded) await L.load(box, { world: (opts.worlds && opts.worlds[0]) || 'aquarium' });
     const res = await L.runSmoke(Object.assign({}, opts, {
       onProgress: (p) => console.log(`[smoke] ${String(p.done + 1).padStart(3)}/${p.total}  ${p.world.padEnd(10)} ${p.scenario}`),
       onCell: (w, s, c) => { if (c.status !== 'ok') console.log(`[smoke]        ${c.status.toUpperCase()}  ${w} / ${s}: ` + [...c.issues.map((i) => `${i.kind} ${i.where} ${i.msg}`), ...c.notes.map((n) => n.kind + ' ' + n.msg)].join(' | ').slice(0, 300)); }
