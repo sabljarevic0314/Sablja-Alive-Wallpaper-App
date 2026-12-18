@@ -47,8 +47,11 @@
       if (!s) { s = glowCache[color] = U.shared(() => U.cache(96, 96, (c) => { const gr = c.createRadialGradient(48, 48, 0, 48, 48, 48); gr.addColorStop(0, color.replace('A', 1)); gr.addColorStop(1, color.replace('A', 0)); c.fillStyle = gr; c.fillRect(0, 0, 96, 96); })); }
       const pa = g.globalAlpha; g.globalAlpha = pa * a; g.drawImage(s, x - r, y - r, r * 2, r * 2); g.globalAlpha = pa;
     },
-    // cached full-screen vignette sprite
-    vignette(w, h, inner, outerAlpha, rgb = '0,0,0') { return U.cache(w, h, (g) => { const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * inner, w / 2, h / 2, Math.max(w, h) * 0.75); v.addColorStop(0, `rgba(${rgb},0)`); v.addColorStop(1, `rgba(${rgb},${outerAlpha})`); g.fillStyle = v; g.fillRect(0, 0, w, h); }); }
+    // id counter for cache keys (graveyard sky, zen lake)
+    _bid: 0,
+    // cached full-screen vignette sprite, stored at 1/4 size (a smooth radial gradient stretches back invisibly):
+    // ~1 MB instead of ~14 MB of GPU memory per 2560 monitor. Callers always draw it at (0, 0, W, H).
+    vignette(w, h, inner, outerAlpha, rgb = '0,0,0') { const cw = Math.ceil(w / 4), ch = Math.ceil(h / 4); return U.cache(cw, ch, (g) => { g.scale(cw / w, ch / h); const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * inner, w / 2, h / 2, Math.max(w, h) * 0.75); v.addColorStop(0, `rgba(${rgb},0)`); v.addColorStop(1, `rgba(${rgb},${outerAlpha})`); g.fillStyle = v; g.fillRect(0, 0, w, h); }); }
   };
   // ------------------------------------------------------------------ merged "units"
   // Icons that sit close together are drawn as ONE shape (island, planet, sofa...) instead of stacked sprites.
@@ -260,6 +263,7 @@
   const createEl = document.createElement.bind(document);
   document.createElement = function (tag, opts) {
     const el = createEl(tag, opts);
+    if (U.churn && typeof tag === 'string' && tag.toLowerCase() === 'canvas') U.churn.made++;
     if (!sharing && U.tracking && typeof tag === 'string' && tag.toLowerCase() === 'canvas') {
       owned.push(new WeakRef(el));
       if (owned.length > 400) owned = owned.filter((w) => w.deref());
@@ -268,6 +272,19 @@
   };
   U.tracking = false;
   U.shared = function (fn) { sharing++; try { return fn(); } finally { sharing--; } };
+  // perf log: canvases this world still holds (alive in JS, not zero-sized): count + MB of pixels
+  // perf mode only: count canvas creations and backing-store resizes (each one is a fresh GPU allocation)
+  U.churn = { made: 0, resized: 0, imgdata: 0 };
+  if (/perf=1/.test(location.search)) {
+    for (const k of ['width', 'height']) {
+      const d = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, k);
+      Object.defineProperty(HTMLCanvasElement.prototype, k, { configurable: true, get: d.get, set(v) { U.churn.resized++; d.set.call(this, v); } });
+    }
+    U.ops = {};
+    for (const k of ['fill', 'stroke', 'drawImage', 'fillRect', 'fillText', 'clip', 'createLinearGradient', 'createRadialGradient']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (...a) { U.ops[k] = (U.ops[k] || 0) + 1; return f.apply(this, a); }; }
+    for (const k of ['putImageData', 'getImageData']) { const f = CanvasRenderingContext2D.prototype[k]; CanvasRenderingContext2D.prototype[k] = function (...a) { U.churn.imgdata++; return f.apply(this, a); }; }
+  }
+  U.canvasStats = function () { let n = 0, px = 0; for (const w of owned) { const c = w.deref(); if (c && c.width * c.height > 0) { n++; px += c.width * c.height; } } return n + '/' + Math.round(px * 4 / 1048576) + 'MB'; };
   U.releaseOwned = function () { for (const w of owned) { const c = w.deref(); if (c) { c.width = 0; c.height = 0; } } owned = []; };
   window.U = U;
   window.Modes = {};

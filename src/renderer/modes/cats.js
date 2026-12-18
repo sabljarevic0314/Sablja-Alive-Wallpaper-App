@@ -1,164 +1,201 @@
 'use strict';
-// CAT LASER - a warm living room. Every icon GROUP sits in one round plush donut cat bed. Your cursor is a laser pointer. Cats have zero impulse control, bat yarn around,
-// and nap on the nearest free cushion when you stop moving. Big event: the dog gets in - a big happy retriever bounds
-// in through the door, the cats puff up and flee to their beds, it sniffs around, bumps the yarn, flops down for a
-// nap on the floor and finally trots out again.
+// CAT LASER - a warm living room in 3/4 view. Every icon GROUP lies on furniture sized to it (cat bed, bed, sofa, chaise,
+// pool table, desk, tables...), with free-standing furniture and toys between. Your cursor is a laser pointer. Cats have
+// zero impulse control, bat yarn around, and nap on the nearest free cushion when you stop moving. Big event: the dog
+// gets in - a big happy retriever bounds in through the door, the cats puff up and hide in the box, the basket or up the
+// cat tree, it sniffs around, bumps the yarn, flops down for a nap on the floor and finally trots out again.
+// Art: ../furniture.js (pieces that hold icons) and ../cats-art.js (room, cats, dog, free-standing things).
 Modes.cats = function (E) {
   const TAU = U.TAU, GAP = 135;
   const rOf = (ic) => ic.r * 1.1 + 18;
-  let beds = [], mice = [], holes = [], mouseT = 10, nav = null, navBuilt = false, dog = null, dogT = 60, dogNav = null;
-  let vac = null, bg = null, bgKey = '', cats = [], yarns = [], zs = [], sparks = [], spots = [], props = [], idle = 0, quipCool = 4, dotT = 0;
-  const FUR = [
-    { n: 'orange', c: '#ff9a3c', c2: '#d9701a', eye: '#4cd964', stripe: true }, { n: 'black', c: '#2c2c3a', c2: '#15151f', eye: '#ffe14d' },
-    { n: 'white', c: '#fdfdfd', c2: '#d9dee8', eye: '#4aa8ff' }, { n: 'gray', c: '#9aa6b8', c2: '#66738a', eye: '#ffd23f', stripe: true },
-    { n: 'calico', c: '#fff6e8', c2: '#ff8a1f', eye: '#58e06b', patch: '#2b2b34' }
-  ];
-  const FAB = [['#ff6fa3', '#d94882'], ['#5ac8fa', '#2a9bd1'], ['#b57bff', '#8450d6'], ['#3ddc97', '#1fae75'], ['#ffb347', '#d98a1c']];
-
-  function makeBg() {
-    bgKey = E.w + 'x' + E.h;
-    bg = U.cache(E.w, E.h, (g, w, h) => {
-      const r = U.rng(9), pw = 56;
-      for (let x = 0; x < w; x += pw) { g.fillStyle = `hsl(${28 + r() * 6},${60 + r() * 10}%,${52 + r() * 8}%)`; g.fillRect(x, 0, pw, h); g.fillStyle = 'rgba(80,35,10,.35)'; g.fillRect(x, 0, 2, h); for (let y = (r() * 300) | 0; y < h; y += 220 + r() * 260) g.fillRect(x, y, pw, 2); }
-      for (let i = 0; i < w * h / 4000; i++) { g.strokeStyle = 'rgba(110,55,20,.16)'; g.lineWidth = 1; const x = r() * w, y = r() * h; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 2, y + 20 + r() * 40); g.stroke(); }
-      const cx = w * 0.5, cy = h * 0.55, rx = w * 0.3, ry = h * 0.3; g.save(); g.translate(cx, cy); g.fillStyle = 'rgba(0,0,0,.2)'; g.beginPath(); g.ellipse(6, 8, rx, ry, 0, 0, TAU); g.fill();
-      ['#b5838d', '#e5989b', '#ffb4a2', '#ffcdb2', '#e5989b', '#b5838d', '#6d6875'].forEach((c, i, a) => { g.fillStyle = c; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(0, 0, rx * (1 - i / a.length * 0.9), rx * (1 - i / a.length * 0.9) * 0.62, 0, 0, TAU); g.fill(); g.globalAlpha = 0.25; g.setLineDash([3, 4]); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.setLineDash([]); }); g.globalAlpha = 1; g.restore();
-      g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 3; i++) { const x = w * (0.1 + i * 0.35), y = h * 0.1; g.fillStyle = 'rgba(255,230,140,.18)'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 170, y); g.lineTo(x + 330, y + 250); g.lineTo(x + 140, y + 250); g.closePath(); g.fill(); } g.restore();
-    });
-  }
+  let pieces = [], scratch = [], fluff = [], mice = [], holes = [], mouseT = 10, nav = null, navBuilt = false, dog = null, dogT = 60, dogAsked = 0, dogNav = null;
+  let art = null, vac = null, bg = null, bgKey = '', cats = [], yarns = [], zs = [], sparks = [], spots = [], props = [], idle = 0, quipCool = 4, dotT = 0;
+  const FUR = [0, 1, 2, 4, 5, 6, 7]; // ginger, black, white, calico, Siamese, Persian, chonk (3 = silver tabby, rides the vacuum)
+  const IDLE = ['sit', 'sit', 'groom', 'stretch', 'roll', 'knead', 'purr', 'play'];
+  function makeBg() { bgKey = E.w + 'x' + E.h; bg = U.cache(E.w, E.h, CatsArt.room); }
   function init() {
-    makeBg();
-    cats = FUR.map((f, i) => ({ f, x: E.w * (0.15 + i * 0.17), y: (E.h - (E.safeBottom || 0)) * (0.3 + (i % 2) * 0.35), path: null, a: Math.random() * TAU, vx: 0, vy: 0, state: 'walk', t: 0, ph: Math.random() * 6, spot: null, tx: Math.random() * E.w, ty: Math.random() * E.h, pounce: 0, sleepZ: 0, tail: Math.random() * 6 }));
-    vac = { x: E.w * 0.7, y: (E.h - (E.safeBottom || 0)) * 0.8, a: 2.4, rider: { f: { c: '#c9c9d1', c2: '#8f8f9c', eye: '#9be564', stripe: true }, state: 'sleep', x: 0, y: 0, a: 0, vx: 0, vy: 0, ph: 1, pounce: 0, tail: 0 }, turn: 0, said: 6 };
+    makeBg(); art = CatsArt.create();
+    cats = FUR.map((f, i) => ({ f, seed: i * 1.37, x: E.w * (0.1 + i * 0.13), y: (E.h - (E.safeBottom || 0)) * (0.3 + (i % 2) * 0.35), path: null, a: Math.random() * TAU, vx: 0, vy: 0, state: 'walk', t: 0, ph: Math.random() * 6, spot: null, tx: Math.random() * E.w, ty: Math.random() * E.h, pounce: 0, sleepZ: 0, tail: Math.random() * 6 }));
+    vac = { x: E.w * 0.7, y: (E.h - (E.safeBottom || 0)) * 0.8, a: 2.4, rider: { f: 3, state: 'sleep', x: 0, y: 0, a: 0, vx: 0, vy: 0, ph: 1, pounce: 0, tail: 0 }, turn: 0, said: 6 };
     holes = []; nav = null; mice = []; navBuilt = false;
     yarns = [['#ff4d6d', '#ffd1dc'], ['#3a86ff', '#cfe3ff'], ['#2ec4b6', '#c8fff6']].map((c, i) => ({ x: E.w * (0.25 + i * 0.25), y: (E.h - (E.safeBottom || 0)) * 0.85, vx: 0, vy: 0, r: 13, c1: c[0], c2: c[1], trail: [], rot: 0 }));
   }
   init();
 
-  // ------------------------------------------------------------ terrain: ROUND plush cat beds (one per icon group)
-  function build(g, icons, H) {
-    beds = U.ovalGroups(icons, 135, 30).map((o) => ({ ...o, R: Math.max(o.rx, o.ry) })); spots = [];
-    for (const b of beds) {
-      const fab = FAB[b.seed % FAB.length], R = b.R * U.outCubic(U.clamp(b.grow, 0, 1)); if (R < 4) continue;
-      const cx = b.cx, cy = b.cy, rim = Math.min(34, R * 0.2), sx = b.rx / b.R, sy = b.ry / b.R;
-      // contact shadow on the floor
-      H.layer(0.38, (t) => { t.fillStyle = '#2a0e00'; U.ellipse(t, cx + 7, cy + 11, b.rx * 1.02 * R / b.R, b.ry * 1.02 * R / b.R); t.fill(); }, 8);
-      g.save(); g.translate(cx, cy); g.scale(sx, sy); g.translate(-cx, -cy);
-      // bolster (the round rim) with light from the top-left
-      let gr = g.createRadialGradient(cx - R * 0.35, cy - R * 0.4, R * 0.2, cx, cy, R);
-      gr.addColorStop(0, fab[0]); gr.addColorStop(0.75, fab[0]); gr.addColorStop(1, fab[1]);
-      g.fillStyle = gr; U.circle(g, cx, cy, R); g.fill();
-      // plush fuzz on the rim
-      const r = U.rng(b.seed); g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = 0; i < R * 1.5; i++) { const a = r() * U.TAU, d = R - rim * (0.2 + r() * 0.7); U.circle(g, cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1 + r() * 2); g.fill(); }
-      // rim highlight (top-left) and stitching
-      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = rim * 0.35; g.lineCap = 'round'; g.beginPath(); g.arc(cx, cy, R - rim * 0.5, Math.PI * 1.05, Math.PI * 1.55); g.stroke();
-      g.setLineDash([5, 6]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 1.4; U.circle(g, cx, cy, R - rim * 0.15); g.stroke(); g.setLineDash([]);
-      // inner cushion, sunk below the rim (shadow inside on the top-left, lit bottom-right)
-      const Ri = R - rim;
-      gr = g.createRadialGradient(cx + Ri * 0.25, cy + Ri * 0.3, Ri * 0.1, cx, cy, Ri);
-      gr.addColorStop(0, '#9c8577'); gr.addColorStop(0.7, '#86705f'); gr.addColorStop(1, '#5e4a3d');
-      g.fillStyle = gr; U.circle(g, cx, cy, Ri); g.fill();
-      gr = g.createRadialGradient(cx + Ri * 0.12, cy + Ri * 0.12, Ri * 0.75, cx, cy, Ri * 1.02); gr.addColorStop(0, 'rgba(70,30,10,0)'); gr.addColorStop(1, 'rgba(70,30,10,.35)'); g.fillStyle = gr; U.circle(g, cx, cy, Ri); g.fill();
-      // a few soft fabric creases
-      g.strokeStyle = 'rgba(255,235,215,.12)'; g.lineWidth = 2; for (let i = 0; i < 5 + b.n; i++) { const a = r() * U.TAU, d = Ri * (0.3 + r() * 0.5); g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 12 + r() * 20, a, a + 0.9); g.stroke(); }
-      // little paw-print embroidery on the rim
-      g.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 4; k++) { const a = b.seed + k * U.TAU / 4, x = cx + Math.cos(a) * (R - rim * 0.55), y = cy + Math.sin(a) * (R - rim * 0.55), s = rim * 0.16; U.circle(g, x, y + s, s * 1.3); g.fill(); for (let q = -1; q <= 1; q++) { U.circle(g, x + q * s * 1.2, y - s * 0.9 - (q ? 0 : s * 0.4), s * 0.55); g.fill(); } }
+  // ------------------------------------------------------------ terrain: FURNITURE sized to each icon group
+  // The art lives in ../furniture.js (window.Furniture, shared with mockups/furniture-compare): cozy 3/4-view pieces
+  // matching the user's reference sheet. Here we only pick a piece per icon group and place it. Nothing is rotated
+  // (every front faces the viewer); pieces shrink their margins where two would touch.
+    const FABS = [['#7f9bb0', '#5f7a8f', '#a6bfcf'], ['#c8643f', '#a54c2e', '#e2946a'], ['#8fa77e', '#6d8660', '#b2c6a2'], ['#b98aa0', '#93677d', '#d4abbd']];
+  const rr = (g, x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, Math.max(0.5, w), Math.max(0.5, h), Math.max(0, Math.min(r, w / 2, h / 2))); };
+  const inPiece = (p, x, y, pad = 0) => { const e = p.e, lx = x - p.cx, ly = y - p.cy; return lx > e[0] - pad && lx < e[2] + pad && ly > e[1] - pad && ly < e[3] + pad; };
+  // Pieces simply grow with their group. Only ONE table (round / coffee / dining / pool) per screen, other kinds repeat only
+  // once every fitting kind is used, and every group gets something (an ottoman at the very least).
+  const TABLES = ['round', 'coffee', 'dining', 'pool'];
+  function prefs(n, hw, hd) {
+    if (n === 1) return ['catbed', 'cushion'];
+    if (n === 2) return ['terrarium', 'cushion']; // a terrarium or a bench for two
+    if (hw > hd * 1.7) return ['sofa', 'pool', 'dresser', 'desk', 'coffee'];
+    if (hd > hw * 1.7) return [...(hd < 230 ? ['chaise'] : []), 'dining', 'bed', 'dresser'];
+    if (n <= 4) return [...(hw / hd > 0.75 && hw / hd < 1.35 ? ['round'] : []), 'desk', 'coffee', 'dresser'];
+    if (n <= 6) return ['desk', 'dresser', 'sofa', 'coffee'];
+    if (n <= 9) return ['dining', 'sofa', 'bed', 'dresser'];
+    return ['bed', 'dining', 'pool', 'sofa', 'dresser'];
+  }
+  function layout(icons) {
+    const gs = U.ovalGroups(icons, 135, 30).sort((a, b) => b.n - a.n || a.x0 - b.x0 || a.y0 - b.y0), used = {}, off = Math.round(E.w + E.h);
+    let table = false;
+    pieces = gs.map((o, gi) => {
+      const hw = (o.x1 - o.x0) / 2, hd = (o.y1 - o.y0) / 2, n = o.n, list = prefs(n, hw, hd).filter((k) => !(table && TABLES.includes(k)));
+      let kind = list.find((k) => !used[k] || (k === 'catbed' && used[k] < 2));
+      if (!kind) { const again = list.filter((k) => k !== 'catbed'); kind = again.reduce((a, k) => ((used[k] || 0) < (used[a] || 0) ? k : a), again[0]); }
+      used[kind] = (used[kind] || 0) + 1; if (TABLES.includes(kind)) table = true;
+      return { kind, cx: (o.x0 + o.x1) / 2, cy: (o.y0 + o.y1) / 2, hw, hd, m: 1, n, icons: o.icons, grow: o.grow, seed: U.hash(String(o.seed)), fab: FABS[(gi + off) % FABS.length] };
+    });
+    const bbox = (p) => [p.cx + p.e[0], p.cy + p.e[1], p.cx + p.e[2], p.cy + p.e[3]];
+    const fit = (p) => { p.e = Furniture.geom(p.kind, p.hw, p.hd, p.m).ext; p.bb = bbox(p); };
+    pieces.forEach(fit);
+    for (let pass = 0; pass < 10; pass++) { let hit = false; // neighbours touch: shrink both margins
+      for (let i = 0; i < pieces.length; i++) for (let j = i + 1; j < pieces.length; j++) { const a = pieces[i].bb, b = pieces[j].bb;
+        if (a[0] < b[2] + 12 && b[0] < a[2] + 12 && a[1] < b[3] + 12 && b[1] < a[3] + 12) for (const p of [pieces[i], pieces[j]]) if (p.m > 0.3) { p.m = Math.max(0.3, p.m - 0.14); fit(p); hit = true; } }
+      if (!hit) break; }
+    // still touching at the smallest margins (chairs and stools don't shrink): the smaller group gets a flat cushion
+    const touch = (a, b) => a[0] < b[2] + 8 && b[0] < a[2] + 8 && a[1] < b[3] + 8 && b[1] < a[3] + 8;
+    const flat = (p) => { p.kind = 'cushion'; fit(p); };
+    for (let j = pieces.length - 1; j > 0; j--) if (pieces.slice(0, j).some((q) => touch(q.bb, pieces[j].bb))) { flat(pieces[j]);
+      for (const q of pieces.slice(0, j)) if (q.kind !== 'cushion' && touch(q.bb, pieces[j].bb)) flat(q); } // still in the way: the big one gives up too
+    pieces.sort((a, b) => a.bb[3] - b.bb[3]); // nearer pieces are painted over farther ones
+  }
+  // what a walking cat bumps into: every piece
+  function solid(p, x, y, pad) {
+    if (p.kind === 'catbed') { const e = p.e; return Math.hypot((x - p.cx) / (e[2] - 10 + pad), (y - p.cy) / (e[3] - 14 + pad)) < 1; }
+    return inPiece(p, x, y, pad);
+  }
+  // free-standing furniture and toys: placed on bare floor with their whole picture clear of icons, pieces and each other
+  const PROPS = ['fireplace', 'food', 'fountain', 'tree', 'box', 'basket', 'plant', 'tank', 'tv', 'armchair', 'shelf', 'lamp'];
+  const cross = (a, b, pad) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;
+  function placeProps() {
+    const r = U.rng(2026 + Math.round(E.w) * 3 + Math.round(E.h)), fh = floorH(), icons = E.icons.map((ic) => [ic.cx - 42, ic.cy - 34, ic.cx + 42, ic.cy + 68]);
+    props = [];
+    for (const kind of PROPS) { const d = CatsArt.PROPS[kind], [l, t, rt, b] = d.box;
+      for (let k = 0; k < 300; k++) { const x = 20 - l + r() * Math.max(0, E.w - rt + l - 40), y = 14 - t + (kind === 'fireplace' && k < 200 ? 0 : r() * Math.max(0, fh - b + t - 20)), bb = [x + l, y + t, x + rt, y + b];
+        if (bb[0] < 0 || bb[2] > E.w || bb[3] > fh || icons.some((q) => cross(bb, q, 18)) || pieces.some((p) => cross(bb, p.bb, 14)) || props.some((q) => cross(bb, q.bb, 46)) || (vac && Math.hypot(x - vac.x, y - vac.y) < d.r + 130)) continue;
+        const f = d.foot; props.push({ kind, x, y, r: d.r, bb, foot: [x + f[0], y + f[1], x + f[2], y + f[3]], z: y + f[3] - 6, seed: PROPS.indexOf(kind) * 7919 + 3 }); break; } }
+  }
+  // slippers, books, a blanket, a mug, magazines and toy mice left lying about, only on bare boards
+  function dropLitter(g) {
+    const r = U.rng(31 + Math.round(E.w)), fh = floorH(), taken = [...pieces.map((p) => p.bb), ...props.map((p) => p.bb), ...E.icons.map((i) => [i.cx - 46, i.cy - 38, i.cx + 46, i.cy + 72])];
+    for (const kind of ['blanket', 'book', 'slippers', 'mug', 'mags', 'book']) for (let k = 0; k < 200; k++) { const x = 90 + r() * Math.max(0, E.w - 180), y = 90 + r() * Math.max(0, fh - 190), b = [x - 58, y - 46, x + 58, y + 46];
+      if (!taken.some((q) => cross(b, q, 0))) { g.save(); g.translate(x, y); g.rotate((r() - 0.5) * 0.9); CatsArt.CLUTTER[kind](g); g.restore(); taken.push(b); break; } }
+  }
+  function build(g, icons) {
+    layout(icons); spots = []; scratch = [];
+    const fh = floorH();
+    for (const p of pieces) {
+      const k = U.outCubic(U.clamp(p.grow, 0, 1)); if (k < 0.05) continue;
+      g.save(); g.translate(p.cx, p.cy); g.scale(k, k);
+      const sp = Furniture.draw(g, p.kind, p.hw, p.hd, p.m, (x, y, r) => !U.onIcon(E.icons, p.cx + x, p.cy + y, r), p.seed, p.fab, p.icons.map((ic) => [ic.cx - p.cx, ic.cy - p.cy]));
       g.restore();
-      // napping spots: on the cushion, off the icons
-      for (let k = 0; k < 16; k++) { const a = r() * U.TAU, d = Ri * (0.35 + r() * 0.5), x = cx + Math.cos(a) * d * sx, y = cy + Math.sin(a) * d * sy; if (U.onIcon(b.icons, x, y, 4)) continue; if (spots.some((s) => Math.hypot(s.x - x, s.y - y) < 72)) continue; spots.push({ x, y, ic: b.icons[0] }); }
+      for (const [lx, ly, tag] of sp) { const x = p.cx + lx, y = p.cy + ly; // napping spots: on the piece, a sleeping cat's width clear of every icon and label
+        if (x < 36 || y < 40 || x > E.w - 36 || y > fh - 26 || U.onIcon(E.icons, x, y, 32) || spots.some((s) => Math.hypot(s.x - x, s.y - y) < 70)) continue;
+        spots.push({ x, y, ic: p.icons[0], tag, on: true }); }
+      if (p.kind === 'bed' || p.kind === 'sofa') for (const sd of [-1, 1]) { // bed posts and sofa arms: scratching (forbidden)
+        const e = p.e, x = p.cx + sd * (e[2] - 26), y = p.cy + e[3] + 22;
+        if (!U.onIcon(E.icons, x, y, 36)) scratch.push({ x, y, fx: x + sd, fy: p.cy + e[3] - 20, p }); }
     }
-    // a food tray and a water fountain on bare floor: real obstacles, never on icons, beds or the vacuum's path
-    props = []; { const fh = floorH(), r2 = U.rng(2026 + Math.round(E.w) * 3 + Math.round(E.h)), cand = [];
-      for (let k = 0; k < 260; k++) { const x = 70 + r2() * (E.w - 140), y = 80 + r2() * (fh - 170);
-        if (U.onIcon(E.icons, x, y, 62)) continue;
-        if (beds.some((b) => U.inOval(b, x, y, 1.28))) continue;
-        if (vac && Math.hypot(x - vac.x, y - vac.y) < 170) continue;
-        if (props.some((p) => Math.hypot(p.x - x, p.y - y) < 230)) continue;
-        cand.push({ x, y }); }
-      if (cand.length >= 2) { props.push({ kind: 'food', x: cand[0].x, y: cand[0].y }); props.push({ kind: 'fountain', x: cand[1].x, y: cand[1].y }); }
-    }
+    placeProps(); dropLitter(g); makeDusk();
+    for (const p of props) {
+      if (p.kind === 'fireplace') for (const dx of [-42, 42]) spots.push({ x: p.x + dx, y: p.y + 52, tag: 'fire' }); // the sheepskin
+      if (p.kind === 'box') spots.push({ x: p.x, y: p.y, in: p, tag: 'box' }); // a cat hops in
+      if (p.kind === 'basket') spots.push({ x: p.x, y: p.y - 8, in: p, tag: 'basket' });
+      if (p.kind === 'tree') spots.push({ x: p.x - 14, y: p.y - 142, in: p, tag: 'tree' }); } // or up onto the top platform
   }
   // navigation: icons (+ labels, + a cat's half-width) and the taskbar strip are walls; A* paths around them
   const floorH = () => E.h - (E.safeBottom || 0);
+  // a cat stands upright from (x, y + 12) to about y - 54, so it keeps further below an icon label than beside it
+  const nearIcon = (list, x, y) => list.some((ic) => Math.abs(x - ic.cx) < 88 && y > ic.cy - 56 && y < ic.cy + 132);
   function buildNav() {
     const live = E.icons.filter((i) => i.grow > 0.3), fh = floorH();
-    nav = U.navGrid(E.w, E.h, 20, (x, y) => x < 18 || y < 18 || x > E.w - 18 || y > fh - 22 || U.onIcon(live, x, y, 18) || props.some((p) => Math.hypot(x - p.x, y - p.y) < (p.kind === 'fountain' ? 54 : 48)));
+    nav = U.navGrid(E.w, E.h, 20, (x, y) => x < 30 || y < 52 || x > E.w - 30 || y > fh - 22 || nearIcon(live, x, y) || pieces.some((p) => solid(p, x, y, 10)) || props.some((p) => x > p.foot[0] - 20 && x < p.foot[2] + 20 && y + 12 > p.foot[1] - 6 && y + 12 < p.foot[3] + 14));
     for (const c of cats) { c.path = null; if (!navBuilt && !nav.free(c.x, c.y)) [c.x, c.y] = nav.nearestFree(c.x, c.y); }
     for (const mo of mice) mo.path = null;
+    if (vac) { const bad = (x, y) => U.onIcon(E.icons, x, y, 50) || U.onIcon(E.icons, x, y - 44, 46) || pieces.some((p) => solid(p, x, y, 48)) || [0, 1, 2, 3, 4, 5].some((k) => !nav.free(x + Math.cos(k) * 46, y + Math.sin(k) * 46)); // the vacuum always stands on bare floor
+      if (bad(vac.x, vac.y)) { const r = U.rng(77); for (let k = 0; k < 400; k++) { const [x, y] = nav.randomFree(r); if (!bad(x, y)) { vac.x = x; vac.y = y; vac.turn = 0; break; } } } }
+    for (const y of yarns) if (!nav.free(y.x, y.y)) { [y.x, y.y] = nav.nearestFree(y.x, y.y); y.vx = y.vy = 0; y.trail.length = 0; }
     navBuilt = true;
     placeHoles();
   }
   // mouse holes gnawed into the floorboards: spread out over the room, as far from each other as possible, never
   // under an icon, a cat bed or the taskbar (deterministic, so they only move when the icons do)
+  const onRug = (x, y) => Math.abs(x - E.w * 0.5) < E.w * 0.27 + 55 && Math.abs(y - E.h * 0.53) < E.h * 0.26 + 40; // a hole is gnawed in boards, not in the rug (see CatsArt.room)
   function placeHoles() {
     const r = U.rng(4242 + Math.round(E.w) * 7 + Math.round(E.h)), fh = floorH(), cand = [];
-    for (let k = 0; k < 500; k++) { const x = 80 + r() * (E.w - 160), y = 70 + r() * (fh - 150); if (!nav.free(x, y) || !nav.free(x + 24, y) || !nav.free(x - 24, y) || U.onIcon(E.icons, x, y, 46) || beds.some((b) => U.inOval(b, x, y, 1.18))) continue; cand.push({ x, y }); }
+    for (let k = 0; k < 500; k++) { const x = 80 + r() * (E.w - 160), y = 70 + r() * (fh - 150); if (!nav.free(x, y) || !nav.free(x + 24, y) || !nav.free(x - 24, y) || onRug(x, y) || U.onIcon(E.icons, x, y, 46) || pieces.some((p) => inPiece(p, x, y, 30)) || props.some((p) => x > p.bb[0] - 26 && x < p.bb[2] + 26 && y > p.bb[1] - 14 && y < p.bb[3] + 14)) continue; cand.push({ x, y }); }
     const n = E.w * E.h > 2.6e6 ? 4 : 3, minD = Math.min(E.w, fh) * 0.3; holes = [];
     if (cand.length) { holes.push(cand.reduce((a, c) => (c.x + c.y < a.x + a.y ? c : a))); // start top-left-ish, then always the farthest
       while (holes.length < n) { let best = null, bd = -1; for (const c of cand) { const d = Math.min(...holes.map((h) => Math.hypot(h.x - c.x, h.y - c.y))); if (d > bd) { bd = d; best = c; } } if (!best || bd < minD) break; holes.push(best); } }
     for (const h of holes) { h.side = 0; h.rot = r() * Math.PI; }
     if (!holes.length) holes = [{ x: 60, y: fh * 0.5, side: 0, rot: 0 }];
   }
-  const terrain = U.terrain(E, (g, icons, H) => { build(g, icons, H); buildNav(); });
+  // ------------------------------------------------------------ cat errands: naps, hideouts, the sunbeam, scratching
+  // window light: four bright panes slanted across the floor, drifting very slowly round the room (one lap ~12 min)
+  const sun = { x: 0, y: 0, spot: { sun: true, tag: 'sun', x: 0, y: 0 } };
+  function updSun() { const q = E.time / 720 * TAU, fh = floorH(); sun.x = E.w * (0.5 + 0.34 * Math.sin(q)); sun.y = fh * (0.55 + 0.2 * Math.cos(q * 0.7)); sun.spot.x = sun.x; sun.spot.y = sun.y; }
+  const sunOk = () => !!nav && nav.free(sun.x, sun.y) && !U.onIcon(E.icons, sun.x, sun.y, 30);
+  function drawSun(g) {
+    const pw = 62, ph = 54, gp = 10; g.save(); g.globalCompositeOperation = 'lighter'; g.translate(sun.x, sun.y); g.transform(1, 0, 0.45, 1, 0, 0);
+    g.fillStyle = 'rgba(255,214,140,.06)'; rr(g, -pw - gp - 10, -ph - gp - 10, 2 * (pw + gp) + 20, 2 * (ph + gp) + 20, 16); g.fill();
+    g.fillStyle = 'rgba(255,232,175,.17)'; for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.fillRect(sx < 0 ? -pw - gp / 2 : gp / 2, sy < 0 ? -ph - gp / 2 : gp / 2, pw, ph);
+    g.restore();
+  }
+  // a free floor point next to a prop (to hop in from, or to stand at), nearest to (fx, fy)
+  function doorOf(p, fx, fy) { let best = null, bd = 1e9; for (let i = 0; i < 16; i++) { const a = i * TAU / 16; for (let r = 24; r < p.r + 80; r += 12) { const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; if (!nav.free(x, y)) continue; const d = Math.hypot(x - fx, y - fy) + r * 2; if (d < bd) { bd = d; best = [x, y]; } break; } } return best; }
+  // the bare floor to jump from / down to for a point on top of the furniture: the shortest hop, preferably clear of icons
+  function doorOn(x, y, fx, fy) { let best = null, bd = 1e9; for (let i = 0; i < 16; i++) { const a = i * TAU / 16; let over = 0;
+      for (let r = 14; r < 620; r += 14) { const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (U.onIcon(E.icons, px, py, 6)) over = 400; if (!nav.free(px, py)) continue; const d = r * 2 + over + Math.hypot(px - fx, py - fy) * 0.5; if (d < bd) { bd = d; best = [px, py]; } break; } }
+    return best; }
+  const door = (sp, fx, fy) => (sp.in ? doorOf(sp.in, fx, fy) : doorOn(sp.x, sp.y, fx, fy));
+  const usable = (c, sp) => !cats.some((o) => o !== c && o.spot === sp) && (sp.in || sp.on ? !!door(sp, c.x, c.y) : nav.free(sp.x, sp.y));
+  const NAP = { box: ['If it fits, I sits.', 'I am not in a box. I AM the box.'], basket: ['Warm laundry. Mine now.', 'Your clean shirts have fur now. You are welcome.'], tree: ['King of the castle. Peasants below.', 'I can see my whole kingdom from up here.'],
+    sun: ['Solar charging. Do not disturb.', 'I found the sun first. It is mine.'], wardrobe: ['The top of the wardrobe. Unreachable. Perfect.', 'I can judge everyone from up here.'], bookshelf: ['Top shelf. I am literature now.', 'I will knock exactly one book off.'], sofa: ['This is MY couch. You may sit on the edge.', 'Fourteen hours of sleep. Productive day.'], bed: ['Your side of the bed is my side now.', 'The pillow is warmer when it is yours.'],
+    catbed: ['This bed is mine now. You may visit.', 'A fancy bed. I wanted the box. Fine.'], cushion: ['Floor cushion acquired.', 'Perfect loaf spot.'],
+    fire: ['Toasty. Do not move me. Ever.', 'I am ninety percent warm fur now.'],
+    pool: ['Eight ball, corner pocket. After my nap.', 'This felt was clearly made for me.'],
+    table: ['Tables are just beds with legs.', 'I am the centrepiece now.'], desk: ['Your keyboard is warm. Sleeping on it.', 'Your emails can wait. My nap cannot.'], tv: ['Best seat in the house. Right by the TV.', 'Nothing good on. Napping instead.'],
+    chair: ['You stood up. It is my chair now.', 'Warm chair, no human. Perfect.'] };
+  function arrive(c) { c.state = 'sleep'; c.t = 0; c.vx = c.vy = 0;
+    if (quipCool < 0 && Math.random() < 0.5) { const t = c.spot.tag, k = { round: 'table', dining: 'table', coffee: 'table', island: 'table', dresser: 'table' }[t] || t; E.say(c.x, c.y - 10, U.pick(NAP[k] || NAP.sofa), 2.8); quipCool = 5; } }
+  function startVisit(c) { // the cat tree (allowed), the plant (nibbling) or the end of an armrest (very much not allowed)
+    const opts = [];
+    for (const p of props) if (p.kind === 'tree' || p.kind === 'plant') { const dr = doorOf(p, c.x, c.y); if (dr) opts.push({ x: dr[0], y: dr[1], fx: p.x, fy: p.y, what: p.kind }); }
+    for (const s of scratch) if (nav.free(s.x, s.y)) opts.push({ x: s.x, y: s.y, fx: s.fx, fy: s.fy, what: 'furn', p: s.p });
+    const o = opts.filter((v) => !cats.some((q) => q !== c && q.visit && (U.dist(q.visit.fx, q.visit.fy, v.fx, v.fy) < 60 || U.dist(q.visit.x, q.visit.y, v.x, v.y) < 70))); // one cat per thing if (!o.length) return false;
+    c.visit = U.pick(o); c.state = 'visit'; c.path = null; c.t = 0; return true;
+  }
+  const terrain = U.terrain(E, (g, icons) => { build(g, icons); buildNav(); });
 
   function drawCat(g, c) {
-    const F = c.f, sleeping = c.state === 'sleep', sp = Math.hypot(c.vx, c.vy), S = 1.55; g.save(); g.translate(c.x, c.y); g.scale(1.28, 1.28); // cats 28% bigger
-    const pounce = c.pounce > 0 ? Math.sin(c.pounce * Math.PI) : 0;
-    const stride = sleeping ? 0 : Math.sin(c.ph * 2) * Math.min(1, sp / 120) * 0.045;
-    if (pounce > 0) { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 6, 12, 26, 12); g.fill(); g.translate(0, -pounce * 16); g.scale(1 + pounce * 0.24, 1 + pounce * 0.14); } else { g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 3, 6, sleeping ? 22 : 28, sleeping ? 18 : 12); g.fill(); g.scale(1 + stride, 1 - stride); }
-    g.rotate(c.a); g.scale(S, S); if (c.puff > 0) { const pf = 1 + 0.22 * Math.min(1, c.puff * 2); g.scale(pf, pf); }
-    if (sleeping) { // curled up seen from above: a round loaf bent into a C, head tucked into the curl with the chin on
-      // the folded front paws, a hip bump at the back, the tail wrapped round to cover the nose; the flank rises and falls
-      const br = Math.sin(E.time * 1.9 + c.ph), tw = Math.sin(E.time * 0.9 + c.ph * 3) > 0.985 ? Math.sin(E.time * 40) : 0, ts = Math.sin(E.time * 0.7 + c.ph) * 0.08;
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      const loaf = () => { g.beginPath(); g.ellipse(-1, -1, 14.5 + br * 0.5, 12.5 + br * 0.7, -0.15, 0, TAU); };
-      // body: fur shaded darker at the edge, lighter along the curved spine
-      const bgr = g.createRadialGradient(-4, -5, 2, -1, -1, 16); bgr.addColorStop(0, F.c); bgr.addColorStop(0.75, F.c); bgr.addColorStop(1, F.c2);
-      g.fillStyle = bgr; loaf(); g.fill();
-      g.save(); loaf(); g.clip();
-      if (F.stripe) { g.strokeStyle = F.c2; g.lineWidth = 1.8; for (let a = -2.7; a < 0.7; a += 0.42) { g.beginPath(); g.moveTo(-1 + Math.cos(a) * 6, -1 + Math.sin(a) * 5.5); g.quadraticCurveTo(-1 + Math.cos(a + 0.12) * 11, -1 + Math.sin(a + 0.12) * 9.5, -1 + Math.cos(a + 0.05) * 16, -1 + Math.sin(a + 0.05) * 14); g.stroke(); } }
-      if (F.patch) { g.fillStyle = F.patch; U.ellipse(g, -6, -4, 6.5, 5, 0.4); g.fill(); g.fillStyle = F.c2; U.ellipse(g, 3, -7, 5, 4, -0.3); g.fill(); }
-      g.fillStyle = 'rgba(0,0,0,.13)'; U.ellipse(g, -7, 6, 7.5, 6.5, 0.6); g.fill(); g.fillStyle = 'rgba(255,255,255,.1)'; U.ellipse(g, -8.5, 4.5, 5.5, 4.5, 0.6); g.fill(); // hip bump
-      g.restore();
-      g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 2.4; g.beginPath(); g.arc(-1, -1, 8.5, -2.8, 0.2); g.stroke(); // light along the spine
-      // front paws folded under the chin
-      g.fillStyle = F.patch || F.c; U.ellipse(g, 6.5, 9.5, 3.6, 2.5, 0.5); g.fill(); U.ellipse(g, 10.5, 7, 3.4, 2.4, 0.3); g.fill();
-      // head tucked into the curl, facing down-right
-      g.save(); g.translate(7, 3.5); g.rotate(0.55);
-      g.fillStyle = F.c2; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(-2, sd * 4.5); g.lineTo(-7.5 + (sd < 0 ? tw * 1.5 : 0), sd * 8.5); g.lineTo(-1.5, sd * 8); g.closePath(); g.fill(); } // ears laid back
-      g.fillStyle = F.c; U.ellipse(g, 0, 0, 7, 7.5); g.fill();
-      g.fillStyle = '#ffb3c1'; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(-3, sd * 5); g.lineTo(-6, sd * 7.6); g.lineTo(-2.4, sd * 7.2); g.closePath(); g.fill(); }
-      if (F.stripe) { g.strokeStyle = F.c2; g.lineWidth = 1.2; for (const o of [-2, 0, 2]) { g.beginPath(); g.moveTo(-5.5, o); g.lineTo(-2.5, o * 0.6); g.stroke(); } }
-      if (F.patch) { g.fillStyle = F.c2; g.beginPath(); g.arc(0, 0, 7, -2.4, -0.2); g.fill(); }
-      g.strokeStyle = '#2a1c18'; g.lineWidth = 1; for (const sd of [-1, 1]) { g.beginPath(); g.arc(1.5, sd * 2.8, 1.8, 0.3, Math.PI - 0.3); g.stroke(); } // closed eyes
-      g.restore();
-      // the tail wraps round the outside of the body and over the nose
-      g.strokeStyle = F.c2; g.lineWidth = 6.2; g.beginPath(); g.moveTo(-13, 3); g.bezierCurveTo(-12, 15, 2, 17.5, 11 + ts * 10, 13.5); g.quadraticCurveTo(16, 11.5, 16.5 + ts * 6, 7); g.stroke();
-      g.strokeStyle = F.c; g.lineWidth = 4.2; g.stroke();
-      if (F.stripe) { g.strokeStyle = F.c2; g.lineWidth = 1.6; for (const [x, y] of [[-10, 11], [-4, 15], [3, 16], [9, 14.5]]) { g.beginPath(); g.moveTo(x - 1, y - 2.2); g.lineTo(x + 1, y + 2.2); g.stroke(); } }
-      g.fillStyle = F.c2; U.circle(g, 16.5 + ts * 6, 7, 2.3); g.fill(); // tail tip
-      g.restore(); return;
-    }
-    const wag = Math.sin(c.tail) * (sp > 20 ? 0.5 : 0.25); g.strokeStyle = F.c; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-14, 0); g.quadraticCurveTo(-26, 8 * Math.sin(c.tail), -34, 12 * Math.sin(c.tail + 1) + wag * 20); g.stroke();
-    const step = Math.sin(c.ph) * Math.min(1, sp / 60); g.fillStyle = F.c2; for (const [x, y, p] of [[9, -7, 1], [9, 7, -1], [-9, -7, -1], [-9, 7, 1]]) { U.ellipse(g, x + step * p * 5, y, 4, 2.8); g.fill(); }
-    g.fillStyle = F.c; U.ellipse(g, 0, 0, 16 * (1 + pounce * 0.2), 9.5); g.fill();
-    if (F.stripe) { g.save(); U.ellipse(g, 0, 0, 16, 9.5); g.clip(); g.strokeStyle = F.c2; g.lineWidth = 2.2; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(i * 4.5, -10); g.lineTo(i * 4.5 + 1, 10); g.stroke(); } g.restore(); }
-    if (F.patch) { g.save(); U.ellipse(g, 0, 0, 16, 9.5); g.clip(); g.fillStyle = F.c2; U.circle(g, -4, -4, 6); g.fill(); g.fillStyle = F.patch; U.circle(g, 5, 5, 5.5); g.fill(); g.restore(); }
-    g.fillStyle = F.c; U.circle(g, 17, 0, 8); g.fill(); g.beginPath(); g.moveTo(15, -5); g.lineTo(13, -12); g.lineTo(20, -7); g.moveTo(15, 5); g.lineTo(13, 12); g.lineTo(20, 7); g.fill();
-    g.fillStyle = '#ffb3c1'; g.beginPath(); g.moveTo(15.5, -6); g.lineTo(14.5, -10); g.lineTo(18, -7); g.moveTo(15.5, 6); g.lineTo(14.5, 10); g.lineTo(18, 7); g.fill();
-    if (F.patch) { g.fillStyle = F.c2; g.beginPath(); g.arc(17, -3, 5, -1.5, 1.5); g.fill(); }
-    const wide = c.state === 'chase' || c.state === 'hunt' || pounce > 0 ? 2.4 : 1.8; g.fillStyle = F.eye; U.ellipse(g, 20, -3.2, wide, 2.4); g.fill(); U.ellipse(g, 20, 3.2, wide, 2.4); g.fill(); g.fillStyle = '#000'; U.ellipse(g, 20.5, -3.2, wide * 0.55, 2); g.fill(); U.ellipse(g, 20.5, 3.2, wide * 0.55, 2); g.fill();
-    g.fillStyle = '#ff7aa2'; U.circle(g, 24.5, 0, 1.4); g.fill(); g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 0.7; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(23, sd * 1.5); g.lineTo(28, sd * 5); g.moveTo(23, sd * 1.5); g.lineTo(28.5, sd * 1.5); g.stroke(); }
-    g.restore();
+    const sp = Math.hypot(c.vx, c.vy), cs = Math.cos(c.a), t = E.time + c.ph * 0.07 + c.seed, C = CatRig.coats[c.f];
+    if (cs > 0.2) c.face = 1; else if (cs < -0.2) c.face = -1; else c.face = c.face || 1;
+    const puff = c.puff > 0 ? 1 + 0.18 * Math.min(1, c.puff * 2) : 1, leap = c.pounce > 0 ? Math.sin(c.pounce * Math.PI) : 0;
+    let anim = 'sit', at = t, face = c.face, k = puff, y = c.y + 12, toy = false;
+    if (c.state === 'sleep') { anim = (E.time + c.seed * 3) % 17 < 4 ? 'purr' : 'sleep'; if (c.spot && c.spot.in && c.spot.tag !== 'tree') k *= 0.84; }
+    else if (leap > 0 || c.state === 'hop' || c.state === 'down') { anim = 'air'; y -= leap * 16; }
+    else if (c.state === 'act' && c.visit) { anim = c.visit.what === 'plant' ? 'knead' : 'scratch'; face = c.visit.fx < c.x ? -1 : 1; }
+    else if (sp > 150) { anim = 'run'; at = c.ph / 14; } // after the mouse or the dot, or fleeing the dog: a real sprint
+    else if (sp > 18) { anim = 'trot'; at = c.ph / (9 * C.speed); } // paws keep step with the ground
+    else if (c.state === 'chase' || c.state === 'hunt') anim = 'crouch';
+    else if (c.state === 'idle') { anim = c.idle; toy = anim === 'play'; }
+    art.cat(g, c.f, anim, at, c.x, y, face, k, c.seed, toy);
   }
 
   // ------------------------------------------------------------ big event: the dog gets in
-  // The dog walks on its own nav grid with a much bigger margin (icons + beds + the edges), so its whole body stays on
+  // The dog walks on its own nav grid with a much bigger margin (icons + furniture + the edges), so its whole body stays on
   // bare floor. It comes in through a "door" on the left or right edge and leaves the same way.
   const DS = 1.45, DOG_R = 86; // drawing scale; body clearance
   function buildDogNav() {
     const live = E.icons.filter((i) => i.grow > 0.3), fh = floorH();
-    return U.navGrid(E.w, fh, 20, (x, y) => x < 46 || y < 46 || x > E.w - 46 || y > fh - 50 || U.onIcon(live, x, y, DOG_R + 34) || beds.some((b) => Math.hypot((x - b.cx) / (b.rx + DOG_R), (y - b.cy) / (b.ry + DOG_R)) < 1) || props.some((p) => Math.hypot(x - p.x, y - p.y) < DOG_R + (p.kind === 'fountain' ? 44 : 38)) || U.dist(x, y, vac.x, vac.y) < 130);
+    return U.navGrid(E.w, fh, 20, (x, y) => x < 46 || y < 46 || x > E.w - 46 || y > fh - 50 || U.onIcon(live, x, y, DOG_R + 34) || pieces.some((p) => inPiece(p, x, y, DOG_R)) || props.some((p) => Math.hypot(x - p.x, y - p.y) < DOG_R + p.r + 6) || U.dist(x, y, vac.x, vac.y) < 130);
   }
   function pickDoor(prefSide) {
     for (let k = 0; k < 80; k++) { const side = k < 40 && prefSide ? prefSide : (Math.random() < 0.5 ? -1 : 1), y = U.rand(80, floorH() - 90), x = side < 0 ? 60 : E.w - 60; if (dogNav.free(x, y) && dogNav.free(x - side * 40, y) && !U.onIcon(E.icons, side < 0 ? 20 : E.w - 20, y, DOG_R)) return { side, x, y }; }
@@ -173,9 +210,9 @@ Modes.cats = function (E) {
     dogNav = null; return false;
   }
   function updDog(dt, steer) {
-    dogT -= dt;
+    dogT -= dt; dogAsked -= dt;
     if (!dog && dogT < 0 && !E.icons.every((i) => i.dying || i.grow > 0.95)) dogT = 3; // icons still arriving: wait
-    if (!dog && dogT < 0) { dogT = startDog() ? U.rand(130, 210) : 15; if (dog) dog.navV = terrain.version; if (dog) { const sleepers = cats.filter((c) => c.state === 'sleep'); for (const c of cats) { if (c.state === 'sleep') c.puff = 2.5; else { c.state = 'walk'; c.scared = 4; } } if (quipCool < 0) { E.say(dog.door[0], dog.y - 40, U.pick(['DOG! Code red! Everybody to your beds!', 'Who left the door open?! It is the DOG!', 'Act natural. Act like a cushion.']), 2.6); quipCool = 5; } void sleepers; } }
+    if (!dog && dogT < 0) { dogT = startDog() ? U.rand(130, 210) : dogAsked > 0 ? 0.25 : 15; if (dog) dog.navV = terrain.version; if (dog) { const sleepers = cats.filter((c) => c.state === 'sleep'); for (const c of cats) { if (c.state === 'sleep') c.puff = 2.5; else { c.state = 'walk'; c.scared = 4; } } if (quipCool < 0) { E.say(dog.door[0], dog.y - 40, U.pick(['DOG! Code red! Everybody to your beds!', 'Who left the door open?! It is the DOG!', 'Act natural. Act like a cushion.']), 2.6); quipCool = 5; } void sleepers; } }
     const d = dog; if (!d) return; d.t += dt; d.wag += dt * (d.state === 'nap' ? 2 : 14);
     if (d.navV !== terrain.version) { d.navV = terrain.version; dogNav = buildDogNav(); d.path = null; // the icons moved: new map; if it is now in the way, it heads home
       if (d.state !== 'enter' && d.state !== 'exit') { if (!dogNav.free(d.x, d.y)) { [d.x, d.y] = dogNav.nearestFree(d.x, d.y); } if (d.state === 'nap' || d.state === 'roam') { d.state = 'home'; d.t = 0; } const dr = pickDoor(d.side); if (dr) { d.door = [dr.x, dr.y]; d.side = dr.side; } else d.gone = 1; }
@@ -195,7 +232,7 @@ Modes.cats = function (E) {
       }
       if (d.sniff > 0) { d.sniff -= dt; d.vx *= 0.9; d.vy *= 0.9; }
     } else if (d.state === 'nap') {
-      d.vx = d.vy = 0; d.napT -= dt; d.zT -= dt; if (d.zT < 0) { d.zT = 1.4; zs.push({ x: d.x + 30, y: d.y - 30, t: 0 }); }
+      d.vx = d.vy = 0; d.napT -= dt; d.zT -= dt; if (d.zT < 0) { d.zT = 1.4; zs.push({ x: d.x + 30 * (d.face || 1), y: d.y - 34, t: 0 }); }
       if (d.napT < 0) { d.state = 'home'; d.t = 0; }
     } else if (d.state === 'home') { if (walkTo(d.door[0], d.door[1], 150) < 20) { d.state = 'exit'; } else if (d.t > 25) d.gone = 1; } // stuck: slips away instead of cutting across
     const sp = Math.hypot(d.vx, d.vy); if (sp > 10) d.a = U.turn(d.a, Math.atan2(d.vy, d.vx), 6 * dt); d.ph += dt * Math.min(16, sp * 0.09);
@@ -204,74 +241,20 @@ Modes.cats = function (E) {
     for (const c of cats) { if (c.state === 'sleep') continue; const dx = c.x - d.x, dy = c.y - d.y, dd = Math.hypot(dx, dy) || 0.01, MIN = 120; if (dd < MIN) { const nx = c.x + dx / dd * (MIN - dd), ny = c.y + dy / dd * (MIN - dd); if (nav.free(nx, ny)) { c.x = nx; c.y = ny; } c.scared = Math.max(c.scared || 0, 1.5); } }
     for (const mo of mice) { const dd = U.dist(mo.x, mo.y, d.x, d.y); if (dd < 70 && !mo.home && holes.length) { mo.home = holes.reduce((a, b) => (U.dist(a.x, a.y, mo.x, mo.y) < U.dist(b.x, b.y, mo.x, mo.y) ? a : b)); mo.path = null; } }
   }
-  // golden retriever seen from above: broad shoulders, narrower waist, rounded hips; legs stepping in diagonal pairs,
-  // short soft tail, floppy ears, lighter muzzle, fur strokes for texture and a soft light along the spine.
   function drawDog(g, d, t) {
-    const nap = d.state === 'nap', sp = Math.hypot(d.vx, d.vy), mv = Math.min(1, sp / 60), ph = d.ph;
-    const GOLD = '#d9a142', DEEP = '#a86e26', DARK = '#8a5a1e', LIGHT = '#f0c878', CREAM = '#f7deaa';
-    g.save(); g.globalAlpha = d.gone ? Math.max(0, d.gone) : 1; g.translate(d.x, d.y); g.rotate(d.a); g.scale(DS, DS); g.lineCap = 'round'; g.lineJoin = 'round';
-    const fur = (seed, n, x0, x1, w, col, len) => { const r = U.rng(seed); g.strokeStyle = col; g.lineWidth = 0.9; g.beginPath(); for (let i = 0; i < n; i++) { const x = U.lerp(x0, x1, r()), y = (r() - 0.5) * 2 * w; g.moveTo(x, y); g.quadraticCurveTo(x - len * 0.5, y + (y > 0 ? 1 : -1) * len * 0.1, x - len * (0.8 + r() * 0.5), y + (y > 0 ? 1 : -1) * len * 0.3); } g.stroke(); };
-    if (nap) { // curled up nose-to-tail seen from above: big round loaf, a hip with the hind leg folded along it, front
-      // legs stretched forward with the head resting flat on them, floppy ears draped, a short tail curled against the hip
-      const br = Math.sin(t * 1.6), tw = Math.sin(t * 5.3) > 0.985 ? Math.sin(t * 26) * 0.1 : 0, tl = Math.sin(t * 0.6) * 0.04;
-      g.fillStyle = 'rgba(60,20,0,.22)'; U.ellipse(g, 5, 9, 46, 38, -0.1); g.fill();
-      // tail plume, outside the loaf, curling round the back and under the nose
-      g.strokeStyle = DEEP; g.lineWidth = 12; g.beginPath(); g.moveTo(-30, -14); g.bezierCurveTo(-44, 0, -40, 18, -28 + tl * 30, 25); g.stroke();
-      g.strokeStyle = GOLD; g.lineWidth = 8; g.stroke();
-      // body loaf
-      const loaf = () => { g.beginPath(); g.ellipse(-3, -3, 33 + br * 0.8, 27 + br * 1.2, -0.15, 0, TAU); };
-      const bgr = g.createRadialGradient(-10, -12, 4, -3, -3, 36); bgr.addColorStop(0, LIGHT); bgr.addColorStop(0.55, GOLD); bgr.addColorStop(1, DEEP); g.fillStyle = bgr; loaf(); g.fill();
-      g.save(); loaf(); g.clip(); fur(7, 46, -34, 28, 26, 'rgba(140,90,30,.4)', 6);
-      const hg = g.createRadialGradient(-18, 6, 2, -16, 8, 18); hg.addColorStop(0, 'rgba(255,225,160,.45)'); hg.addColorStop(1, 'rgba(140,90,30,.25)'); g.fillStyle = hg; U.ellipse(g, -16, 8, 17, 14, 0.5); g.fill(); // hip
-      g.restore();
-      g.strokeStyle = 'rgba(255,238,195,.35)'; g.lineWidth = 6; g.beginPath(); g.arc(-3, -3, 19, -2.9, 0.1); g.stroke(); // light along the spine
-      g.fillStyle = DEEP; U.ellipse(g, -6, 21, 14, 5.5, 0.15); g.fill(); g.fillStyle = CREAM; U.ellipse(g, 8, 22, 5.5, 4, 0.1); g.fill(); // hind leg folded along the belly
-      // front legs reaching forward, the chin resting on them
-      for (const [y, o] of [[8, 0], [17, tw * 10]]) { g.fillStyle = GOLD; U.ellipse(g, 28, y, 14, 5.5, 0.12); g.fill(); g.fillStyle = CREAM; U.ellipse(g, 41 + o, y + 1.5, 5.5, 4.2, 0.12); g.fill(); g.strokeStyle = 'rgba(120,80,30,.6)'; g.lineWidth = 0.7; for (const q of [-1.4, 0, 1.4]) { g.beginPath(); g.moveTo(44 + o, y + 1.5 + q); g.lineTo(46 + o, y + 1.5 + q); g.stroke(); } }
-      // head lying flat, nose forward
-      g.save(); g.translate(26, 1); g.rotate(0.12);
-      g.fillStyle = GOLD; U.ellipse(g, 0, 0, 13, 11.5); g.fill();
-      g.fillStyle = 'rgba(255,240,200,.35)'; U.ellipse(g, -2, -3, 7, 4); g.fill();
-      g.fillStyle = CREAM; g.beginPath(); g.moveTo(5, -6.5); g.quadraticCurveTo(19, -7, 20, 0); g.quadraticCurveTo(19, 7, 5, 6.5); g.closePath(); g.fill();
-      g.fillStyle = '#2a1a10'; U.ellipse(g, 19.5, 0, 3.2, 4); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; U.ellipse(g, 19, -1.4, 0.9, 1.1); g.fill();
-      for (const sd of [-1, 1]) { g.save(); g.translate(-4, sd * 9); g.rotate(sd * (0.9 + (sd < 0 ? tw * 2 : 0))); g.fillStyle = DARK; g.beginPath(); g.moveTo(-2, 0); g.bezierCurveTo(-7, sd * 6, -3, sd * 15, 4, sd * 13); g.bezierCurveTo(8, sd * 9, 6, sd * 2, -2, 0); g.fill(); g.restore(); } // floppy ears draped
-      g.strokeStyle = '#3a2414'; g.lineWidth = 1.1; for (const sd of [-1, 1]) { g.beginPath(); g.arc(5, sd * 5, 1.9, sd < 0 ? 0.3 : -2.8, sd < 0 ? 2.8 : -0.3); g.stroke(); } // closed eyes
-      g.restore();
-      g.fillStyle = '#c0392b'; U.ellipse(g, 15, 1, 3, 12, 0.1); g.fill(); g.fillStyle = '#f6c445'; U.circle(g, 16, 12, 2.6); g.fill(); // collar + tag
-      g.restore(); return; }
-    // shadow
-    g.fillStyle = 'rgba(60,20,0,.24)'; U.ellipse(g, 6, 9, 52, 22); g.fill(); U.ellipse(g, 56, 8, 18, 12); g.fill();
-    // tail: a short soft plume that wags
-    const w = Math.sin(d.wag) * 0.55;
-    g.save(); g.translate(-36, 0); g.rotate(Math.PI + w * 0.9);
-    g.fillStyle = DEEP; g.beginPath(); g.moveTo(0, -5.5); g.quadraticCurveTo(13, -8 - w * 3, 21, -2 + w * 4); g.quadraticCurveTo(23, 2 + w * 4, 18, 3 + w * 3); g.quadraticCurveTo(10, 5, 0, 5.5); g.fill();
-    g.fillStyle = GOLD; g.beginPath(); g.moveTo(0, -3.5); g.quadraticCurveTo(11, -5 - w * 2, 18, -1 + w * 3.5); g.quadraticCurveTo(10, 3, 0, 3); g.fill();
-    g.restore();
-    // legs: diagonal pairs swing together; paws pale with a hint of toes
-    const leg = (hx, sd, phase, front) => { const s = Math.sin(ph + phase) * 9 * mv, lift = Math.max(0, Math.cos(ph + phase)) * mv; g.save(); g.translate(hx + s, sd * (front ? 13 : 12)); g.fillStyle = front ? GOLD : DEEP; U.ellipse(g, front ? 3 : -2, sd * 2, front ? 9 : 10, 6.5, 0); g.fill(); g.fillStyle = CREAM; U.ellipse(g, front ? 9 : 5, sd * (5 + lift), 5.4, 4.2); g.fill(); g.strokeStyle = 'rgba(120,80,30,.6)'; g.lineWidth = 0.7; for (const o of [-1.4, 0, 1.4]) { g.beginPath(); g.moveTo(front ? 12 : 8, sd * (4 + lift) + o); g.lineTo(front ? 14 : 10, sd * (4 + lift) + o); g.stroke(); } g.restore(); };
-    leg(24, -1, 0, true); leg(24, 1, Math.PI, true); leg(-22, -1, Math.PI, false); leg(-22, 1, 0, false);
-    // body: chest, waist, hips
-    const body = () => { g.beginPath(); g.moveTo(34, 0); g.bezierCurveTo(33, -22, 14, -21, 0, -17); g.bezierCurveTo(-14, -15, -27, -21, -36, -11); g.quadraticCurveTo(-43, 0, -36, 11); g.bezierCurveTo(-27, 21, -14, 15, 0, 17); g.bezierCurveTo(14, 21, 33, 22, 34, 0); g.closePath(); };
-    const bg = g.createLinearGradient(0, -18, 0, 18); bg.addColorStop(0, DEEP); bg.addColorStop(0.3, GOLD); bg.addColorStop(0.5, LIGHT); bg.addColorStop(0.7, GOLD); bg.addColorStop(1, DEEP); g.fillStyle = bg; body(); g.fill();
-    g.save(); body(); g.clip(); fur(d.seed || 11, 34, -38, 30, 19, 'rgba(150,95,30,.32)', 9); fur((d.seed || 11) + 1, 14, -30, 24, 7, 'rgba(255,232,180,.4)', 8); g.restore();
-    g.fillStyle = 'rgba(255,240,200,.35)'; U.ellipse(g, -2, -3, 26, 4, -0.03); g.fill(); // light along the spine
-    // collar + tag
-    g.fillStyle = '#c0392b'; g.beginPath(); g.ellipse(36, 0, 4, 15, 0, 0, TAU); g.fill(); g.fillStyle = '#f6c445'; U.circle(g, 37, 14, 2.8); g.fill();
-    // head: broad skull, floppy ears, lighter muzzle, wet nose; it sniffs when stopped
-    const sn = d.sniff > 0 ? Math.sin(t * 30) * 1.2 : 0, tilt = d.state === 'roam' ? Math.sin(t * 1.3) * 0.08 : 0;
-    g.save(); g.translate(40, 0); g.rotate(tilt);
-    g.fillStyle = GOLD; U.ellipse(g, 8, 0, 14, 12.5); g.fill();
-    for (const sd of [-1, 1]) { g.save(); g.translate(4, sd * 10); g.rotate(sd * (0.5 + Math.sin(ph) * 0.12 * mv)); g.fillStyle = DARK; g.beginPath(); g.moveTo(-3, 0); g.bezierCurveTo(-8, sd * 6, -4, sd * 15, 3, sd * 13); g.bezierCurveTo(7, sd * 9, 5, sd * 2, -3, 0); g.fill(); g.strokeStyle = 'rgba(70,40,10,.5)'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(-1, sd * 4); g.lineTo(1, sd * 11); g.stroke(); g.restore(); }
-    g.fillStyle = 'rgba(255,240,200,.4)'; U.ellipse(g, 6, -1, 8, 4); g.fill();
-    g.fillStyle = CREAM; g.beginPath(); g.moveTo(14, -7); g.quadraticCurveTo(28 + sn, -7, 29 + sn, 0); g.quadraticCurveTo(28 + sn, 7, 14, 7); g.closePath(); g.fill();
-    g.fillStyle = '#2a1a10'; U.ellipse(g, 29 + sn, 0, 3.4, 4.4); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; U.ellipse(g, 28.6 + sn, -1.5, 1, 1.2); g.fill();
-    g.fillStyle = '#1a1008'; for (const sd of [-1, 1]) { U.ellipse(g, 15, sd * 6.5, 1.9, 1.5); g.fill(); } g.strokeStyle = 'rgba(110,70,25,.7)'; g.lineWidth = 0.8; for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(13, sd * 8.5); g.quadraticCurveTo(15, sd * 9.5, 17.5, sd * 8.5); g.stroke(); }
-    g.restore();
-    g.restore();
+    const cs = Math.cos(d.a), sn = Math.sin(d.a), sp = Math.hypot(d.vx, d.vy); if (cs > 0.25) d.face = 1; else if (cs < -0.25) d.face = -1; else d.face = d.face || (d.side < 0 ? 1 : -1);
+    let pose = 'walk', ph = d.ph;
+    if (d.state === 'nap') { pose = d.t < 1.8 || d.napT < 1.4 ? 'lie' : 'sleep'; ph = t * 1.6; } // lies down, dozes off, wakes
+    else if (d.sniff > 0) { pose = d.stops % 2 ? 'sit' : 'sniff'; ph = t * (pose === 'sit' ? 7 : 12); }
+    else if (sp <= 8) { pose = 'sit'; ph = t * 5; }
+    else if (Math.abs(sn) > 0.8) pose = sn > 0 ? 'front' : 'back';
+    g.globalAlpha = d.gone ? Math.max(0, d.gone) : 1;
+    art.dog(g, pose, ph, d.x, d.y + 30, d.face);
+    g.globalAlpha = 1;
   }
   function update(dt) {
     if (bgKey !== E.w + 'x' + E.h) init();
-    terrain.tick(); const m = E.mouse, W = E.w, H = E.h; quipCool -= dt;
+    terrain.tick(); updSun(); const m = E.mouse, W = E.w, H = E.h; quipCool -= dt;
     const active = m.power > 0.5 && Math.hypot(m.vx, m.vy) > 25; idle = active ? 0 : idle + dt; const dogUp = !!dog && dog.state !== 'nap', laser = m.power > 0.3 && idle < 7 && !dogUp;
     dotT -= dt; if (laser && dotT < 0) { sparks.push({ x: m.x, y: m.y, t: 0 }); dotT = 0.05; } for (let i = sparks.length - 1; i >= 0; i--) { sparks[i].t += dt; if (sparks[i].t > 0.35) sparks.splice(i, 1); }
     if (!nav) buildNav();
@@ -316,11 +299,15 @@ Modes.cats = function (E) {
       if (scared && !mo.said && quipCool < 0 && Math.random() < dt * 2) { mo.said = true; E.say(mo.x, mo.y - 18, U.pick(['Not today, whiskers!', 'Apparently today is cardio day.', 'I have a family! I do not, but still!', 'You will never catch me, fuzzball.']), 2.2); quipCool = 4; }
       if (mo.home && (U.dist(mo.x, mo.y, mo.home.x + mo.home.side * 12, mo.home.y) < 36 || (mo.path && mo.pi === mo.path.length - 1 && U.dist(mo.x, mo.y, mo.path[mo.pi][0], mo.path[mo.pi][1]) < 12))) { mice.splice(i, 1); const c = near || cats.find((q) => q.state === 'hunt'); if (c && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['I let it go. On purpose, obviously.', 'Next time, mouse. Next time.', 'I was not even trying, for the record.']), 2.6); quipCool = 4; } } }
     for (const c of cats) {
-      if (!laser) { if (mice.length && c.state !== 'hunt' && (c.state !== 'sleep' || Math.random() < dt * 0.35)) { if (c.state === 'sleep' && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait... do I smell a mouse?', 'My ancestors are calling me to the hunt.', 'Nap cancelled. We are hunting now.']), 2.2); quipCool = 3; } c.state = 'hunt'; c.spot = null; c.path = null; } else if (!mice.length && c.state === 'hunt') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); } }
+      if (c.state === 'down') { /* mid-jump: finish it first */ }
+      else if (!laser) { if (mice.length && c.state !== 'hunt' && (c.state !== 'sleep' || Math.random() < dt * 0.35)) { if (c.state === 'sleep' && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait... do I smell a mouse?', 'My ancestors are calling me to the hunt.', 'Nap cancelled. We are hunting now.']), 2.2); quipCool = 3; } c.state = 'hunt'; c.spot = null; c.path = null; } else if (!mice.length && c.state === 'hunt') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); } }
       else if (c.state === 'hunt' && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Mouse? What mouse? THE DOT!', 'Priorities: dot first, mouse later.', 'The red dot outranks every mouse.']), 2.2); quipCool = 3; }
       c.t += dt; c.scared = (c.scared || 0) - dt; c.puff = Math.max(0, (c.puff || 0) - dt); c.tail += dt * (c.state === 'chase' || c.state === 'hunt' ? 12 : 3); c.pounce = Math.max(0, c.pounce - dt * 2.2); c.pcd = (c.pcd || 0) - dt;
-      if (laser) { if (c.state === 'sleep') { c.spot = null; if (quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait. WHAT was that?', 'Zoomies engaged. The furniture is in danger.', 'The dot has returned!']), 2); quipCool = 3; } } if (c.state !== 'chase') c.path = null; c.state = 'chase'; }
-      else if (c.state === 'chase') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
+      if (laser && c.state !== 'down') { if (c.state === 'sleep') { c.spot = null; if (quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait. WHAT was that?', 'Zoomies engaged. The furniture is in danger.', 'The dot has returned!']), 2); quipCool = 3; } } if (c.state !== 'chase') c.path = null; c.state = 'chase'; c.spot = null; c.visit = null; }
+      else if (!laser && c.state === 'chase') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
+      if (c.state !== 'sleep' && c.state !== 'hop' && c.state !== 'down' && !nav.free(c.x, c.y)) { // still up on the furniture: jump down first
+        const d = doorOn(c.x, c.y, c.x, c.y); if (d) { c.after = c.state; c.state = 'down'; c.t = 0; c.hx = c.x; c.hy = c.y; [c.lx, c.ly] = d; c.pounce = 1; c.a = Math.atan2(d[1] - c.y, d[0] - c.x); c.vx = c.vy = 0; } }
+      if (c.state === 'down') { const q = Math.min(1, c.t / 0.4); c.x = U.lerp(c.hx, c.lx, q); c.y = U.lerp(c.hy, c.ly, q); c.path = null; if (q >= 1) { c.state = 'walk'; c.t = 0; c.spot = null; [c.tx, c.ty] = nav.randomFree(); } continue; }
       const idx = cats.indexOf(c);
       if (c.state === 'hunt') {
         let tgt = mice[0]; for (const mo of mice) if (U.dist(mo.x, mo.y, c.x, c.y) < U.dist(tgt.x, tgt.y, c.x, c.y)) tgt = mo; if (!tgt) { c.state = 'walk'; continue; }
@@ -333,17 +320,49 @@ Modes.cats = function (E) {
         const d = steer(c, m.x + fan, m.y + Math.abs(fan) * 0.4, 340, 9, awake, 66);
         if (d < 60 && c.pcd < 0 && Math.random() < dt * 5) { c.pounce = 1; c.pcd = 1.2; if (quipCool < 0 && Math.random() < 0.4) { E.say(c.x, c.y - 10, U.pick(['Got it! I had it. Where did it go?', 'The dot is a lie and I will chase it forever.', 'I regret nothing. Except the vase.']), 2.4); quipCool = 3.5; } }
       } else if (c.state === 'walk') {
-        if (dogUp) { const free = spots.filter((sp) => nav.free(sp.x, sp.y) && !cats.some((o) => o !== c && o.spot === sp)); if (free.length) { c.spot = free.reduce((a, b) => (U.dist(a.x, a.y, c.x, c.y) < U.dist(b.x, b.y, c.x, c.y) ? a : b)); c.state = 'tobed'; c.path = null; c.scared = 4; continue; } }
+        if (dogUp) { // DOG! hide: the box, the basket and the cat tree are the best hideouts, then the nearest cushion
+          const free = spots.filter((sp) => usable(c, sp));
+          if (free.length) { const sc = (sp) => U.dist(sp.x, sp.y, c.x, c.y) - (sp.in ? 500 : 0); c.spot = free.reduce((a, b) => (sc(a) <= sc(b) ? a : b)); c.state = 'tobed'; c.path = null; c.door = null; c.scared = 4;
+            if (c.spot.in && quipCool < 0 && Math.random() < 0.5) { E.say(c.x, c.y - 10, U.pick(['To the box! The dog cannot see the box.', 'Tactical retreat. Up the tree.', 'Hiding in the laundry. Genius plan.']), 2.4); quipCool = 4; } continue; } }
         if (c.tx == null || !nav.free(c.tx, c.ty)) [c.tx, c.ty] = nav.randomFree();
         const d = steer(c, c.tx, c.ty, 85, 4, awake, 70);
-        if (d < 24 || c.t > 10) { c.t = 0; const free = spots.filter((sp) => nav.free(sp.x, sp.y) && !cats.some((o) => o !== c && o.spot === sp)); if (free.length && idle > 3 && Math.random() < 0.7) { c.spot = U.pick(free); c.state = 'tobed'; c.path = null; } else { const y = yarns.find((q) => U.dist(q.x, q.y, c.x, c.y) < 260 && nav.free(q.x, q.y)); if (y && Math.random() < 0.4) { c.tx = y.x; c.ty = y.y; } else [c.tx, c.ty] = nav.randomFree(); } }
+        if (d < 24 || c.t > 10) { c.t = 0; const roll = Math.random();
+          const free = idle > 3 ? spots.filter((sp) => usable(c, sp)) : []; if (idle > 3 && sunOk() && !dogUp && !cats.some((o) => o !== c && o.spot === sun.spot)) free.push(sun.spot, sun.spot, sun.spot);
+          if (free.length && roll < 0.62) { c.spot = U.pick(free); c.state = 'tobed'; c.path = null; c.door = null; }
+          else if (roll < 0.8 && startVisit(c)) { /* off to scratch or nibble something */ }
+          else if (roll < 0.93 && !dogUp) { c.state = 'idle'; c.idle = U.pick(IDLE); c.until = U.rand(3.5, 8); c.vx = c.vy = 0; c.path = null; } // wash, stretch, roll, knead, purr or bat a toy
+          else { const y = yarns.find((q) => U.dist(q.x, q.y, c.x, c.y) < 260 && nav.free(q.x, q.y)); if (y && Math.random() < 0.4) { c.tx = y.x; c.ty = y.y; } else [c.tx, c.ty] = nav.randomFree(); } }
+      } else if (c.state === 'idle') { c.vx = c.vy = 0; if (c.t > c.until || dogUp) { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
       } else if (c.state === 'tobed') {
-        if (!c.spot || (c.spot.ic && c.spot.ic.dying)) { c.state = 'walk'; continue; }
-        const d = steer(c, c.spot.x, c.spot.y, c.scared > 0 ? 250 : 110, c.scared > 0 ? 9 : 5, awake, 60);
-        if (d < 14) { c.state = 'sleep'; c.t = 0; c.vx = c.vy = 0; if (quipCool < 0 && Math.random() < 0.5) { E.say(c.x, c.y - 10, U.pick(['If it fits, I sits. It did not fit. I sat anyway.', 'Fourteen hours of sleep. Productive day.', 'This bed is mine now. You may visit.']), 2.8); quipCool = 5; } }
+        const sp = c.spot; if (!sp || (sp.ic && sp.ic.dying) || (sp.sun && (!sunOk() || dogUp))) { c.state = 'walk'; c.spot = null; continue; }
+        let gx = sp.x, gy = sp.y;
+        if (sp.in || sp.on) { if (!c.door) c.door = door(sp, c.x, c.y); if (!c.door) { c.state = 'walk'; c.spot = null; continue; } [gx, gy] = c.door; }
+        const d = steer(c, gx, gy, c.scared > 0 ? 250 : 110, c.scared > 0 ? 9 : 5, awake, 60);
+        if (d < 14) { if (sp.in || sp.on) { c.state = 'hop'; c.t = 0; c.hx = c.x; c.hy = c.y; c.door = null; c.pounce = 1; c.a = Math.atan2(sp.y - c.y, sp.x - c.x); } else arrive(c); }
+      } else if (c.state === 'hop') { // a little jump into the box / basket or up onto the cat tree
+        if (!c.spot) { c.state = 'walk'; continue; }
+        const q = Math.min(1, c.t / 0.45); c.x = U.lerp(c.hx, c.spot.x, q); c.y = U.lerp(c.hy, c.spot.y, q); c.vx = c.vy = 0;
+        if (q >= 1) arrive(c);
+      } else if (c.state === 'visit') {
+        const v = c.visit; if (!v) { c.state = 'walk'; continue; }
+        const d = steer(c, v.x, v.y, 95, 5, awake, 60);
+        if (d < 14) { c.state = 'act'; c.t = 0; c.vx = c.vy = 0;
+          if (quipCool < 0) { quipCool = 4;
+            if (v.what === 'furn') E.say(v.fx, v.fy - 20, U.pick(['NO! Not the ' + (v.p.kind === 'bed' ? 'bed' : v.p.kind === 'sofa' ? 'sofa' : 'furniture') + '!', 'HEY! We have a scratching post for that!', 'Stop that this instant!']), 2.2, '#ffd0d0');
+            else E.say(c.x, c.y - 10, U.pick(v.what === 'plant' ? ['It is salad. I am healthy now.', 'This leaf looked at me funny.', 'Nom. Do not tell the human.'] : ['Sharpening my tools.', 'Scratching post approved. Couch also approved.', 'Claws: maintained.']), 2.4); }
+        } else if (c.t > 12) { c.state = 'walk'; c.visit = null; }
+      } else if (c.state === 'act') { // scratching (fast paws, sisal fluff) or nibbling the plant (slow head bobs)
+        const v = c.visit; if (!v) { c.state = 'walk'; continue; } c.a = U.turn(c.a, Math.atan2(v.fy - c.y, v.fx - c.x), 6 * dt); c.vx = c.vy = 0;
+        if (v.what !== 'plant' && Math.random() < dt * 6) fluff.push({ x: c.x + Math.cos(c.a) * 34, y: c.y + Math.sin(c.a) * 34, vx: U.rand(-30, 30), vy: U.rand(-40, 10), t: 0, c: v.what === 'furn' ? v.p.fab[2] : '#e2c58e' });
+        if (c.t > 3.2) { if (v.what === 'furn' && quipCool < 0 && Math.random() < 0.6) { E.say(c.x, c.y - 10, U.pick(['I heard "more". Doing more.', 'It is called art. Look it up.', 'The couch had it coming.']), 2.4); quipCool = 4; }
+          c.state = 'walk'; c.visit = null; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
       } else if (c.state === 'sleep') {
-        if (c.spot && c.spot.ic && c.spot.ic.dying) { c.state = 'walk'; continue; }
-        if (c.spot) { c.x += (c.spot.x - c.x) * dt * 4; c.y += (c.spot.y - c.y) * dt * 4; }
+        const sp = c.spot;
+        if (sp && sp.ic && sp.ic.dying) { c.state = 'walk'; c.spot = null; continue; }
+        if (sp && sp.sun) { // the sunbeam keeps drifting: once it has slid off, the cat gets up and follows it
+          if (dogUp || !sunOk()) { c.state = 'walk'; c.spot = null; continue; }
+          if (U.dist(c.x, c.y, sun.x, sun.y) > 95) { if (quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['The sun moved. Unacceptable.', 'Who moved the sun? I was using that.']), 2.4); quipCool = 4; } c.state = 'tobed'; c.path = null; continue; }
+        } else if (sp) { c.x += (sp.x - c.x) * dt * 4; c.y += (sp.y - c.y) * dt * 4; }
         c.sleepZ -= dt; if (c.sleepZ < 0) { c.sleepZ = 1.2; zs.push({ x: c.x + 18, y: c.y - 24, t: 0 }); } c.vx = c.vy = 0;
       }
       if (c.state !== 'sleep') {
@@ -353,7 +372,7 @@ Modes.cats = function (E) {
     }
     // hard rule: two cats never overlap (sleepers don't budge, walkers step aside, only onto free floor)
     for (let it = 0; it < 2; it++) for (let i = 0; i < cats.length; i++) for (let j = i + 1; j < cats.length; j++) {
-      const a = cats[i], b = cats[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, MIN = 50; if (d >= MIN) continue;
+      const a = cats[i], b = cats[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, MIN = 60; if (d >= MIN) continue;
       const wa = a.state === 'sleep' ? 0 : 1, wb = b.state === 'sleep' ? 0 : 1; if (!wa && !wb) continue;
       const push = (MIN - d) / (wa + wb), ux = dx / d, uy = dy / d;
       if (wa) { const nx = a.x - ux * push * wa, ny = a.y - uy * push * wa; if (nav.free(nx, ny)) { a.x = nx; a.y = ny; } }
@@ -361,65 +380,59 @@ Modes.cats = function (E) {
     }
     updDog(dt, steer);
     for (const y of yarns) { { const nx = y.x + y.vx * dt, ny = y.y + y.vy * dt; if (nav && !nav.free(nx, ny) && nav.free(y.x, y.y)) { if (!nav.free(nx, y.y)) y.vx *= -0.6; if (!nav.free(y.x, ny)) y.vy *= -0.6; } else { y.x = nx; y.y = ny; } } y.vx *= 1 - dt * 1.2; y.vy *= 1 - dt * 1.2; y.rot += Math.hypot(y.vx, y.vy) * dt * 0.05; if (y.x < 15 || y.x > W - 15) { y.vx *= -0.7; y.x = U.clamp(y.x, 15, W - 15); } if (y.y < 15 || y.y > floorH() - 20) { y.vy *= -0.7; y.y = U.clamp(y.y, 15, floorH() - 20); } if (Math.hypot(y.vx, y.vy) > 10 || y.trail.length === 0) y.trail.push({ x: y.x, y: y.y }); if (y.trail.length > 70) y.trail.shift(); }
-    { const v = vac; v.said -= dt; if (v.turn > 0) { v.turn -= dt; v.a += 2.2 * dt; } else { const nx = v.x + Math.cos(v.a) * 38 * dt, ny = v.y + Math.sin(v.a) * 38 * dt; const hit = (dog && U.dist(nx, ny, dog.x, dog.y) < 145) || nx < 52 || ny < 52 || nx > W - 52 || ny > floorH() - 56 || U.onIcon(E.icons, nx, ny, 50) || beds.some((b) => U.inOval(b, nx, ny, 1) || Math.hypot((nx - b.cx) / (b.rx + 46), (ny - b.cy) / (b.ry + 46)) < 1) || props.some((p) => Math.hypot(nx - p.x, ny - p.y) < (p.kind === 'fountain' ? 72 : 64)); if (hit) { v.turn = U.rand(0.6, 1.6); if (v.said < 0 && Math.random() < 0.3) { E.say(v.x, v.y - 30, U.pick(['This is my taxi. Five stars, no tip.', 'Recalculating... the chair is still there.', 'I am the driver now. Deal with it.']), 2); v.said = 10; } } else { v.x = nx; v.y = ny; } } }
+    { const v = vac; v.said -= dt; if (v.turn > 0) { v.turn -= dt; v.a += 2.2 * dt; } else { const nx = v.x + Math.cos(v.a) * 38 * dt, ny = v.y + Math.sin(v.a) * 38 * dt; const hit = (dog && U.dist(nx, ny, dog.x, dog.y) < 145) || nx < 52 || ny < 52 || nx > W - 52 || ny > floorH() - 56 || U.onIcon(E.icons, nx, ny, 50) || U.onIcon(E.icons, nx, ny - 44, 46) || pieces.some((p) => solid(p, nx, ny, 46)) || props.some((p) => Math.hypot(nx - p.x, ny - p.y) < p.r + 32 && Math.hypot(nx - p.x, ny - p.y) < Math.hypot(v.x - p.x, v.y - p.y)) || cats.some((c) => c.state === 'sleep' && c.spot && c.spot.sun && Math.hypot(nx - c.x, ny - c.y) < 78); if (hit) { v.turn = U.rand(0.6, 1.6); if (v.said < 0 && Math.random() < 0.3) { E.say(v.x, v.y - 30, U.pick(['This is my taxi. Five stars, no tip.', 'Recalculating... the chair is still there.', 'I am the driver now. Deal with it.']), 2); v.said = 10; } } else { v.x = nx; v.y = ny; } } }
+    for (let i = fluff.length - 1; i >= 0; i--) { const f = fluff[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 60 * dt; if (f.t > 0.8) fluff.splice(i, 1); }
     for (let i = zs.length - 1; i >= 0; i--) { zs[i].t += dt; zs[i].y -= 14 * dt; zs[i].x += Math.sin(zs[i].t * 3) * 6 * dt; if (zs[i].t > 2.4) zs.splice(i, 1); }
   }
 
-  function drawProp(g, p, t) {
-    g.save(); g.translate(p.x, p.y);
-    g.fillStyle = 'rgba(60,20,0,.25)'; if (p.kind === 'fountain') U.circle(g, 4, 6, 38); else U.ellipse(g, 4, 8, 38, 16); g.fill();
-    if (p.kind === 'food') {
-      g.fillStyle = '#e4dccd'; U.ellipse(g, 0, 0, 38, 21); g.fill();
-      g.fillStyle = '#b9b0a2'; U.ellipse(g, 0, 2, 34, 17); g.fill();
-      g.fillStyle = '#8a6544'; U.ellipse(g, 0, -2, 25, 12); g.fill();
-      const kr = U.rng(Math.round(p.x * 7 + p.y));
-      g.fillStyle = '#a9743c'; for (let i = 0; i < 17; i++) { const a = kr() * TAU, d = Math.sqrt(kr()) * 21; U.ellipse(g, Math.cos(a) * d, -2 + Math.sin(a) * d * 0.5, 2.6, 2); g.fill(); }
-      g.fillStyle = '#c69352'; for (let i = 0; i < 7; i++) { const a = kr() * TAU, d = Math.sqrt(kr()) * 15; U.ellipse(g, Math.cos(a) * d, -3 + Math.sin(a) * d * 0.5, 1.7, 1.3); g.fill(); }
-      g.strokeStyle = 'rgba(255,255,255,.62)'; g.lineWidth = 2; g.beginPath(); g.ellipse(0, 0, 36, 19, 0, Math.PI * 1.08, Math.PI * 1.62); g.stroke();
-    } else { // round pet fountain from above: steel basin, water, a flower spout in the middle with rings spreading out
-      g.fillStyle = '#798891'; U.circle(g, 0, 0, 37); g.fill();
-      g.fillStyle = '#b9c5cc'; U.circle(g, -1, -1, 34); g.fill();
-      g.fillStyle = '#4f8fae'; U.circle(g, 0, 0, 28); g.fill();
-      g.fillStyle = '#86c3dd'; U.circle(g, 1.5, 1.5, 24); g.fill();
-      for (let i = 0; i < 3; i++) { const q = (t * 0.55 + i / 3) % 1; g.strokeStyle = `rgba(235,250,255,${0.75 * (1 - q)})`; g.lineWidth = 1.6; U.circle(g, 0, 0, 10 + q * 16); g.stroke(); }
-      g.fillStyle = '#e8eef2'; for (let i = 0; i < 5; i++) { const a = i * TAU / 5 - 0.3; U.ellipse(g, Math.cos(a) * 6.5, Math.sin(a) * 6.5, 6, 4, a); g.fill(); }
-      g.fillStyle = '#f6c445'; U.circle(g, 0, 0, 4); g.fill();
-      g.fillStyle = 'rgba(225,248,255,.95)'; for (let i = 0; i < 6; i++) { const q = (t * 1.3 + i / 6) % 1, a = i * 2.4; U.circle(g, Math.cos(a) * (3 + q * 13), Math.sin(a) * (3 + q * 13), 2.2 * (1 - q * 0.6)); g.fill(); }
-      g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 32, Math.PI * 1.08, Math.PI * 1.6); g.stroke();
+  // the shade between the lights, painted once per layout at quarter size (it is all soft edges) with a clear pool round each
+  let dusk = null;
+  function makeDusk() {
+    const K = 0.25, c = dusk || document.createElement('canvas'); c.width = Math.max(1, Math.ceil(E.w * K)); c.height = Math.max(1, Math.ceil(E.h * K));
+    const q = c.getContext('2d'); q.scale(K, K); q.fillStyle = 'rgba(24,10,26,.36)'; q.fillRect(0, 0, E.w, E.h); q.globalCompositeOperation = 'destination-out';
+    for (const p of props) { const L = { fireplace: [0, 0, 560, 1], lamp: [0, -90, 390, 0.95], tv: [0, -45, 315, 0.7], tank: [0, -30, 180, 0.7] }[p.kind]; if (!L) continue;
+      const x = p.x + L[0], y = p.y + L[1], gr = q.createRadialGradient(x, y, 0, x, y, L[2]); gr.addColorStop(0, `rgba(0,0,0,${L[3]})`); gr.addColorStop(0.45, `rgba(0,0,0,${L[3] * 0.6})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = gr; q.fillRect(x - L[2], y - L[2], L[2] * 2, L[2] * 2); }
+    dusk = c;
+  }
+  // haze round every light: a bright bloom close in and a wide soft veil, breathing slowly (cached glow sprites only)
+  function drawHaze(g, t) {
+    if (dusk) g.drawImage(dusk, 0, 0, E.w, E.h); // the corners sink into evening, the lit places stay bright
+    g.save(); g.globalCompositeOperation = 'lighter';
+    const slow = 1 + Math.sin(t * 0.7) * 0.04;
+    for (const p of props) {
+      if (p.kind === 'fireplace') { const fk = 1 + Math.sin(t * 8) * 0.04 + Math.sin(t * 13) * 0.03;
+        U.glow(g, p.x, p.y - 40, 120 * fk, 'rgba(255,170,70,A)', 0.3); U.glow(g, p.x, p.y - 20, 270 * fk, 'rgba(255,135,50,A)', 0.2); U.glow(g, p.x, p.y + 10, 460 * slow, 'rgba(255,120,45,A)', 0.11);
+        for (const [dx, dy] of [[-112, -208], [-96, -200]]) U.glow(g, p.x + dx, p.y + dy, 34 + Math.sin(t * 9 + dx) * 3, 'rgba(255,215,120,A)', 0.55); }
+      else if (p.kind === 'lamp') { U.glow(g, p.x, p.y - 126, 76, 'rgba(255,226,160,A)', 0.4); U.glow(g, p.x, p.y - 112, 190 * slow, 'rgba(255,200,115,A)', 0.22); U.glow(g, p.x, p.y - 60, 360 * slow, 'rgba(255,180,100,A)', 0.1); }
+      else if (p.kind === 'tv') U.glow(g, p.x, p.y - 83, 188 + Math.sin(t * 5) * 4, 'rgba(130,200,255,A)', 0.17);
+      else if (p.kind === 'tank') U.glow(g, p.x, p.y - 42, 108 * slow, 'rgba(110,225,235,A)', 0.17);
     }
     g.restore();
   }
-
+  // everything that stands is painted back to front by where it touches the floor
   function draw(g) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
     for (const y of yarns) { g.strokeStyle = y.c1; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = 0.75; g.beginPath(); y.trail.forEach((p, i) => i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)); g.stroke(); g.globalAlpha = 1; }
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
-    for (const p of props) drawProp(g, p, t);
-    for (const y of yarns) { g.fillStyle = 'rgba(60,20,0,.25)'; U.circle(g, y.x + 3, y.y + 5, y.r); g.fill(); g.fillStyle = y.c1; U.circle(g, y.x, y.y, y.r); g.fill(); g.strokeStyle = y.c2; g.lineWidth = 1.6; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(y.x, y.y, y.r * (0.4 + i * 0.15), y.rot + i, y.rot + i + 2.2); g.stroke(); } }
-    // robot vacuum: white disc with a dark front bumper, spinning side brushes, a lidar turret and a pulsing status
-    // light; the grey tabby rides it like a throne
-    { const v = vac, R = 44; g.save(); g.translate(v.x, v.y); g.fillStyle = 'rgba(40,15,0,.3)'; U.circle(g, 6, 8, R + 2); g.fill(); g.rotate(v.a);
-      for (const sd of [-1, 1]) { g.save(); g.translate(R * 0.66, sd * R * 0.6); g.rotate(t * 16 * sd); g.strokeStyle = 'rgba(70,70,82,.85)'; g.lineWidth = 1.6; g.lineCap = 'round'; for (let k = 0; k < 3; k++) { g.rotate(TAU / 3); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(8, 3, 16, 0); g.stroke(); } g.fillStyle = '#2b2f38'; U.circle(g, 0, 0, 3); g.fill(); g.restore(); }
-      const bd = g.createRadialGradient(-R * 0.35, -R * 0.4, 4, 0, 0, R); bd.addColorStop(0, '#ffffff'); bd.addColorStop(0.7, '#e3e7ee'); bd.addColorStop(1, '#a9b1bf'); g.fillStyle = bd; U.circle(g, 0, 0, R); g.fill();
-      g.strokeStyle = '#353a46'; g.lineWidth = 7; g.lineCap = 'butt'; g.beginPath(); g.arc(0, 0, R - 3.5, -1.2, 1.2); g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.2; g.beginPath(); g.arc(0, 0, R - 1, -1.2, 1.2); g.stroke();
-      g.strokeStyle = 'rgba(110,120,140,.55)'; g.lineWidth = 1.2; U.circle(g, 0, 0, R - 11); g.stroke();
-      g.save(); g.globalAlpha = 0.6 + Math.sin(t * 3) * 0.35; g.strokeStyle = '#3fe0ff'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, R - 15, -0.45, 0.45); g.stroke(); g.restore();
-      g.fillStyle = '#2b2f38'; U.circle(g, -R * 0.55, 0, 10); g.fill(); g.strokeStyle = '#59606e'; g.lineWidth = 2; U.circle(g, -R * 0.55, 0, 7); g.stroke(); g.fillStyle = '#ff5a5a'; U.circle(g, -R * 0.55 + Math.cos(t * 9) * 5, Math.sin(t * 9) * 5, 1.4); g.fill();
-      g.restore(); v.rider.x = v.x; v.rider.y = v.y; v.rider.a = v.a; drawCat(g, v.rider); }
-    for (const h0 of holes) { g.save(); g.translate(h0.x, h0.y); g.rotate(h0.rot || 0); g.fillStyle = 'rgba(70,30,5,.35)'; U.ellipse(g, 2, 3, 24, 17); g.fill(); g.fillStyle = '#8a5428'; U.blob(g, 0, 0, 20, 7, 0.18, 14); g.fill();
-      g.fillStyle = '#120806'; U.blob(g, 0, 1, 14, 11, 0.2, 12); g.fill(); g.fillStyle = 'rgba(255,220,170,.35)'; for (let k = 0; k < 7; k++) { const a = k * 0.9 + 0.3; g.save(); g.rotate(a); g.fillRect(15, -1, 7, 2); g.restore(); }
-      g.fillStyle = '#ffd23f'; U.circle(g, 22, 10, 2.4); g.fill(); g.fillStyle = 'rgba(0,0,0,.25)'; U.circle(g, 22.6, 10.6, 0.8); g.fill(); g.restore(); }
-    for (const mo of mice) { g.save(); g.translate(mo.x, mo.y); g.rotate(mo.a); g.scale(1.8, 1.8); g.fillStyle = 'rgba(60,20,0,.25)'; U.ellipse(g, 2, 3, 9, 5); g.fill();
-      g.strokeStyle = '#e8a0a8'; g.lineWidth = 1.2; g.lineCap = 'round'; g.beginPath(); g.moveTo(-7, 0); g.quadraticCurveTo(-14, Math.sin(mo.ph * 0.3) * 6, -20, Math.sin(mo.ph * 0.3 + 1) * 4); g.stroke();
-      g.fillStyle = '#9a9aa6'; U.ellipse(g, 0, 0, 8, 4.6); g.fill(); U.ellipse(g, 6, 0, 4, 3.2); g.fill(); g.fillStyle = '#f0b8c0'; U.circle(g, 4.5, -3.6, 2.2); g.fill(); U.circle(g, 4.5, 3.6, 2.2); g.fill(); g.fillStyle = '#111'; U.circle(g, 8, -1.4, 0.8); g.fill(); U.circle(g, 8, 1.4, 0.8); g.fill(); U.circle(g, 10, 0, 0.9); g.fill();
-      const st = Math.sin(mo.ph) * 1.6; g.fillStyle = '#f0b8c0'; for (const [x, y, p] of [[4, -4, 1], [4, 4, -1], [-4, -4, -1], [-4, 4, 1]]) { U.circle(g, x + st * p, y, 1); g.fill(); } g.restore(); }
-    if (dog) drawDog(g, dog, t);
-    const sorted = cats.slice().sort((a, b) => (a.state === 'sleep' ? 0 : 1) - (b.state === 'sleep' ? 0 : 1)); for (const c of sorted) drawCat(g, c);
+    drawSun(g);
+    for (const h0 of holes) art.hole(g, h0);
+    const list = [], inside = new Set();
+    for (const p of props) { const guests = cats.filter((c) => c.spot && c.spot.in === p && (c.state === 'sleep' || c.state === 'hop' || c.state === 'down'));
+      for (const c of guests) inside.add(c);
+      list.push([p.z, () => { art.prop(g, p, t); for (const c of guests) { drawCat(g, c); if (c.state === 'sleep') art.propFront(g, p); } }]); }
+    for (const c of cats) if (!inside.has(c)) list.push([c.state === 'sleep' || c.state === 'hop' || c.state === 'down' ? c.y - 20 : c.y + 12, () => drawCat(g, c)]);
+    for (const y of yarns) list.push([y.y + y.r, () => art.yarn(g, y)]);
+    for (const mo of mice) list.push([mo.y + 4, () => art.mouse(g, mo)]);
+    // the robot vacuum with the grey tabby riding it like a throne
+    list.push([vac.y + 24, () => { art.vacuum(g, vac, t); const r = vac.rider; r.x = vac.x; r.y = vac.y - 18; r.a = vac.a; r.tail = t * 2; art.cat(g, r.f, 'sit', t, vac.x, vac.y - 2, 1, 0.9, 5); }]);
+    if (dog) list.push([dog.y + 30, () => drawDog(g, dog, t)]);
+    list.sort((a, b) => a[0] - b[0]); for (const [, f] of list) f();
+    drawHaze(g, t);
+    for (const f of fluff) { g.globalAlpha = 1 - f.t / 0.8; g.fillStyle = f.c; U.circle(g, f.x, f.y, 1.8); g.fill(); } g.globalAlpha = 1;
     g.font = '700 18px "Segoe UI", sans-serif'; g.textAlign = 'center'; for (const z of zs) { g.globalAlpha = Math.min(1, z.t * 3, (2.4 - z.t) * 2) * 0.9; g.fillStyle = '#fff'; g.strokeStyle = '#4b3a8a'; g.lineWidth = 3; g.strokeText('Z', z.x, z.y); g.fillText('Z', z.x, z.y); } g.globalAlpha = 1;
     if (m.power > 0.05) { for (const s of sparks) { g.globalAlpha = (1 - s.t / 0.35) * 0.5 * m.power; g.fillStyle = '#ff2a2a'; U.circle(g, s.x, s.y, 4 * (1 - s.t / 0.35)); g.fill(); } g.globalAlpha = m.power; U.glow(g, m.x, m.y, 36, 'rgba(255,30,30,A)', 0.8); g.fillStyle = '#ff1f1f'; U.circle(g, m.x, m.y, 6 + Math.sin(t * 40) * 0.8); g.fill(); g.fillStyle = '#fff'; U.circle(g, m.x, m.y, 2.2); g.fill(); g.globalAlpha = 1; }
   }
-  function click(x, y) { for (const c of cats) { c.pounce = 1; c.pcd = 1; c.path = null; if (c.state === 'sleep') c.state = 'walk'; c.spot = null; c.tx = x; c.ty = y; c.t = 0; } idle = 0; E.say(x, y, U.pick(['A treat?! No? Then why do you even exist?', 'Pspspsps works on me and I hate that.', 'This is 3 a.m. energy, now in daytime.']), 1.8); }
-  return { dbg: () => ({ cats, mice, dog, dogNav, vac, summon(k) { if (k === 'mouse') mouseT = 0; if (k === 'dog') dogT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
+  function click(x, y) { for (const c of cats) { c.pounce = 1; c.pcd = 1; c.path = null; if (c.state !== 'chase' && c.state !== 'hunt') c.state = 'walk'; c.spot = null; c.visit = null; c.door = null; c.tx = x; c.ty = y; c.t = 0; } idle = 0; E.say(x, y, U.pick(['A treat?! No? Then why do you even exist?', 'Pspspsps works on me and I hate that.', 'This is 3 a.m. energy, now in daytime.']), 1.8); }
+  return { dbg: () => ({ cats, mice, dog, dogNav, vac, props, pieces, summon(k) { if (k === 'mouse') mouseT = 0; if (k === 'dog') { dogT = 0; dogAsked = 8; } } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

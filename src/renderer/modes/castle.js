@@ -7,32 +7,25 @@
 // switchback shafts that are checked against every other room; the stone body, curtain walls and cone-roofed towers
 // are generated around them and rebuilt whenever the icons move.
 // Life: robed students walk between rooms, ghosts drift through walls, portrait sitters visit each other, owls fly to
-// the owlery, a cat and a caretaker with a lantern patrol. Cursor = a wand with a light trail, click = a spell burst.
+// the owlery, a cat and a caretaker with a lantern patrol. Cursor = a young wizard on a broom (the wand tip is the pointer; banks as it flies, bristles shed sparkles), click =
+// a spell at the wand tip, in turn: a flame bloom, a frost nova, a lightning fork, a firework rocket.
 Modes.castle = function (E) {
   const TAU = U.TAU, WALL = 14, HEAD = 40, PAD_S = 72, PAD_T = 58, PAD_B = 42;
   const HOUSE = ['#c0392b', '#1f8a4c', '#2e5fa8', '#d4a017'];
   const ROOF = [['#3b4f8a', '#2c3c6c'], ['#6a3a7a', '#4e2a5c'], ['#2f6a6a', '#22504f'], ['#8a3a3a', '#682a2a']];
   let bg = null, bgKey = '', rooms = [], routes = [], towers = [], castleL = 0, castleR = 0, skyTop = null;
   let candles = [], fires = [], cauldrons = [], frames = [], swings = [], scopes = [], orreries = [], perches = [], flags = [], shelves = [], snaps = [], ladles = [], ladders = [];
+  let spells = []; const rider = { dir: 1, bank: 0, ph: 0, cast: 0, next: 0, col: '#b8323a' };
   let walkers = [], ghosts = [], owls = [], books = [], puffs = [], sparks = [], trail = [], bursts = [], rockets = [], bolts = [], drips = [];
+  let farWiz = [], farT = 4;
   let quipCool = 5, tinyT = 3, bigT = 35, dragon = null, duel = null, fwShow = null, draft = null, version = -1, ghostT = 6, owlT = 8, starT = 7, shoot = null;
   const cliffY = (x) => E.h - 40 - Math.sin(x * 0.006 + 0.7) * 8 - Math.sin(x * 0.019) * 4;
-  const ST = { hall: 'great hall', library: 'library', potions: 'potions classroom', greenhouse: 'greenhouse', kitchens: 'kitchens', owlery: 'owlery', observatory: 'observatory', dungeon: 'dungeon' };
+  const ST = { hall: 'great hall', library: 'library', potions: 'potions classroom', greenhouse: 'greenhouse', kitchens: 'kitchens', owlery: 'owlery', observatory: 'observatory', dungeon: 'dungeon', dorm: 'sleeping chamber' };
 
-  // ------------------------------------------------------------ backdrop: night sky, moon, mountains, a lake
+  // ------------------------------------------------------------ backdrop: the storm coast (art in ../castle-art.js)
   function makeBg() {
-    bgKey = E.w + 'x' + E.h; const W = E.w, H = E.h, r = U.rng(21);
-    bg = U.cache(W, H, (g) => {
-      const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#050816'); sky.addColorStop(0.45, '#141a44'); sky.addColorStop(0.78, '#3a2a62'); sky.addColorStop(1, '#5a3a6a'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < W * H / 2600; i++) { const s = r(); g.fillStyle = `rgba(255,255,${220 + r() * 35},${0.25 + r() * 0.7})`; g.fillRect(r() * W, r() * H * 0.75, s < 0.1 ? 2 : 1, s < 0.1 ? 2 : 1); }
-      const mx = W * 0.84, my = H * 0.15; U.glow(g, mx, my, 170, 'rgba(200,210,255,A)', 0.35); g.fillStyle = '#f4f0dc'; U.circle(g, mx, my, 40); g.fill(); g.fillStyle = 'rgba(190,180,150,.35)'; for (const [dx, dy, rr] of [[-12, -8, 9], [10, 6, 7], [-4, 14, 5], [14, -14, 4]]) { U.circle(g, mx + dx, my + dy, rr); g.fill(); }
-      g.fillStyle = '#251c48'; U.range(g, W, H * 0.62, H * 0.1, 5, 140, H); g.fill();
-      g.fillStyle = '#1c1638'; U.range(g, W, H * 0.72, H * 0.07, 9, 90, H); g.fill();
-      const lk = g.createLinearGradient(0, H * 0.8, 0, H); lk.addColorStop(0, '#2a2a5a'); lk.addColorStop(1, '#141634'); g.fillStyle = lk; g.fillRect(0, H * 0.8, W, H * 0.2);
-      g.fillStyle = 'rgba(240,236,210,.25)'; for (let i = 0; i < 26; i++) { const y = H * 0.81 + i * 5, w = 30 + r() * 60; g.fillRect(mx - w / 2 + (r() - 0.5) * 20, y, w, 1.5); }
-      g.fillStyle = '#0e0c22'; for (let x = 0; x < W; x += 7 + r() * 9) { const h = 10 + r() * 22, y = H * 0.8; g.beginPath(); g.moveTo(x, y - h); g.lineTo(x - h * 0.3, y + 1); g.lineTo(x + h * 0.3, y + 1); g.fill(); }
-      for (let i = 0; i < 3; i++) { const y = H * (0.66 + i * 0.06), mg = g.createLinearGradient(0, y - 30, 0, y + 30); mg.addColorStop(0, 'rgba(150,130,200,0)'); mg.addColorStop(0.5, 'rgba(150,130,200,.08)'); mg.addColorStop(1, 'rgba(150,130,200,0)'); g.fillStyle = mg; g.fillRect(0, y - 30, W, 60); }
-    });
+    bgKey = E.w + 'x' + E.h;
+    bg = U.cache(E.w, E.h, (g) => CastleArt.paint(g, E.w, E.h));
   }
 
   // ------------------------------------------------------------ layout: rooms around icon groups
@@ -74,7 +67,7 @@ Modes.castle = function (E) {
     return growRooms(groups.map((gp) => mkRoom(gp)));
   }
   function assignTypes(rs) {
-    const PREF = (n) => n >= 9 ? ['hall', 'library', 'potions', 'kitchens'] : n >= 6 ? ['library', 'hall', 'potions', 'greenhouse', 'kitchens'] : n >= 4 ? ['potions', 'greenhouse', 'library', 'kitchens', 'dungeon'] : n === 3 ? ['greenhouse', 'kitchens', 'potions', 'owlery', 'observatory'] : n === 2 ? ['kitchens', 'owlery', 'greenhouse', 'dungeon', 'observatory'] : ['owlery', 'observatory', 'dungeon', 'kitchens', 'greenhouse'];
+    const PREF = (n) => n >= 9 ? ['library', 'hall', 'dorm', 'potions', 'kitchens'] : n >= 6 ? ['library', 'dorm', 'hall', 'potions', 'greenhouse', 'kitchens'] : n >= 4 ? ['dorm', 'potions', 'greenhouse', 'library', 'kitchens', 'dungeon'] : n === 3 ? ['greenhouse', 'kitchens', 'potions', 'owlery', 'observatory'] : n === 2 ? ['kitchens', 'owlery', 'greenhouse', 'dungeon', 'observatory'] : ['owlery', 'observatory', 'dungeon', 'kitchens', 'greenhouse'];
     const used = new Set();
     for (const rm of rs.slice().sort((a, b) => b.n - a.n || a.seed - b.seed)) { if (rm.force) { rm.type = rm.force; used.add(rm.type); continue; } const p = PREF(rm.n); rm.type = p.find((t) => !used.has(t)) || p[0]; used.add(rm.type); }
     if (rs.some((r) => r.force)) return;
@@ -213,6 +206,59 @@ Modes.castle = function (E) {
     g.fillStyle = c0; g.fillRect(pa, ty - 15, pb - pa, 9); g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(pa, ty - 15, pb - pa, 2); g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(pa, ty - 7, pb - pa, 1.5);
     for (let x = pa; x + 10 <= pb; x += 17) { g.fillStyle = c0; g.fillRect(x, ty - 26, 10, 11); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x, ty - 26, 10, 2); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, ty - 26, 2, 11); }
   }
+  // The rear of an ENORMOUS castle behind the one with the rooms, in two depth layers (the far one smaller and hazed into
+  // the sky). Real architecture, lit from the moon's side: round towers (shaded drums, string courses, a corbelled
+  // parapet with battlements, cone roofs with finials and pennants), a great keep (buttresses, corner turrets, a hipped
+  // roof, rows of arched windows, a rose window), long hall roofs with dormers, and curtain walls with battlements.
+  function drawFar(g) {
+    const W = E.w, H = E.h, MX = W * 0.62, hx = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+    const mix = (a, b, t) => { const A = hx(a), B = hx(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+    const SKY = '#24425a';
+    const paintLayer = (q, k, sc, seed) => {
+      const r = U.rng(seed), C = { body: mix('#4a4e72', SKY, k * 0.45), lit: mix('#737aa2', SKY, k * 0.4), dark: mix('#2a2c48', SKY, k * 0.45), roof: mix('#33305c', SKY, k * 0.45), roofLit: mix('#5a5890', SKY, k * 0.4), win: k ? 'rgba(255,210,140,.45)' : 'rgba(255,214,140,.8)' };
+      const base = H + 4, litR = (x) => x < MX; // towers left of the moon are lit on their right side
+      const hgrad = (x0, x1, lr) => { const G = q.createLinearGradient(x0, 0, x1, 0); if (lr) { G.addColorStop(0, C.dark); G.addColorStop(0.45, C.body); G.addColorStop(0.82, C.lit); G.addColorStop(1, C.body); } else { G.addColorStop(0, C.body); G.addColorStop(0.18, C.lit); G.addColorStop(0.55, C.body); G.addColorStop(1, C.dark); } return G; };
+      const merlons = (x0, x1, y, mw) => { q.fillStyle = C.body; for (let x = x0; x + mw <= x1; x += mw * 1.8) q.fillRect(x, y - mw * 0.9, mw, mw * 0.9 + 1); };
+      const archWin = (x, y, w, h, lit) => { q.fillStyle = lit ? C.win : C.dark; q.beginPath(); q.moveTo(x - w / 2, y + h); q.lineTo(x - w / 2, y + w / 2); q.arc(x, y + w / 2, w / 2, Math.PI, 0); q.lineTo(x + w / 2, y + h); q.closePath(); q.fill(); };
+      const cone = (x, y, w, h, lr) => { const G = q.createLinearGradient(x - w / 2, 0, x + w / 2, 0); G.addColorStop(0, lr ? C.roof : C.roofLit); G.addColorStop(0.5, C.roof); G.addColorStop(1, lr ? C.roofLit : C.roof); q.fillStyle = G; q.beginPath(); q.moveTo(x - w / 2, y); q.quadraticCurveTo(x - w * 0.18, y - h * 0.55, x, y - h); q.quadraticCurveTo(x + w * 0.18, y - h * 0.55, x + w / 2, y); q.quadraticCurveTo(x, y + w * 0.08, x - w / 2, y); q.fill();
+        q.strokeStyle = 'rgba(0,0,0,.18)'; q.lineWidth = 1; for (const f of [-0.25, 0.25]) { q.beginPath(); q.moveTo(x + f * w, y + 1); q.lineTo(x, y - h); q.stroke(); }
+        q.strokeStyle = C.dark; q.lineWidth = 1.4 * sc; q.beginPath(); q.moveTo(x, y - h); q.lineTo(x, y - h - 12 * sc); q.stroke(); q.fillStyle = C.lit; U.circle(q, x, y - h - 2 * sc, 1.8 * sc); q.fill();
+        if (r() < 0.6) { q.fillStyle = ['#7a2a3a', '#2a4a7a', '#7a6a2a'][(r() * 3) | 0]; q.beginPath(); q.moveTo(x, y - h - 12 * sc); q.lineTo(x + 11 * sc, y - h - 9 * sc); q.lineTo(x, y - h - 6 * sc); q.fill(); } };
+      const tower = (x, w, top) => { const lr = litR(x); q.fillStyle = hgrad(x - w / 2, x + w / 2, lr); q.fillRect(x - w / 2, top, w, base - top);
+        q.fillStyle = 'rgba(0,0,0,.16)'; for (let y = top + 60 * sc; y < base; y += 64 * sc) q.fillRect(x - w / 2, y, w, 2.2 * sc); q.fillStyle = 'rgba(255,255,255,.05)'; for (let y = top + 62 * sc; y < base; y += 64 * sc) q.fillRect(x - w / 2, y, w, 1.2 * sc);
+        for (let y = top + 34 * sc, f = 0; y < base - 30 * sc; y += 64 * sc, f++) archWin(x + (f % 2 ? -0.18 : 0.12) * w, y, 5 * sc, 14 * sc, r() < 0.4);
+        const pw = w + 10 * sc, py = top - 4 * sc; q.fillStyle = hgrad(x - pw / 2, x + pw / 2, lr); q.fillRect(x - pw / 2, py - 12 * sc, pw, 12 * sc); q.fillStyle = C.dark; for (let cx = x - pw / 2 + 3 * sc; cx < x + pw / 2 - 2 * sc; cx += 7 * sc) { q.beginPath(); q.moveTo(cx, py); q.lineTo(cx + 4 * sc, py); q.lineTo(cx + 2 * sc, py + 6 * sc); q.fill(); } // machicolations
+        if (r() < 0.65) cone(x, py - 12 * sc, pw + 6 * sc, (pw + 6 * sc) * (1.4 + r() * 0.6), lr); else merlons(x - pw / 2, x + pw / 2, py - 12 * sc, 6 * sc); };
+      const wall = (x0, x1, top) => { const G = q.createLinearGradient(0, top, 0, base); G.addColorStop(0, C.body); G.addColorStop(1, C.dark); q.fillStyle = G; q.fillRect(x0, top, x1 - x0, base - top);
+        merlons(x0, x1, top, 7 * sc); q.fillStyle = 'rgba(0,0,0,.25)'; q.fillRect(x0, top + 3 * sc, x1 - x0, 2 * sc);
+        for (let x = x0 + 50 * sc; x < x1 - 30 * sc; x += 96 * sc) { q.fillStyle = 'rgba(255,255,255,.05)'; q.fillRect(x, top + 16 * sc, 12 * sc, base - top); q.fillStyle = 'rgba(0,0,0,.18)'; q.fillRect(x + 12 * sc, top + 16 * sc, 3 * sc, base - top); }
+        for (let x = x0 + 24 * sc; x < x1 - 10 * sc; x += 48 * sc) archWin(x, top + 30 * sc, 4 * sc, 10 * sc, r() < 0.25); };
+      const hall = (x0, x1, eave) => { const w = x1 - x0, rh = Math.min(70 * sc, w * 0.3); q.fillStyle = C.body; q.fillRect(x0, eave, w, base - eave);
+        q.fillStyle = C.roof; q.beginPath(); q.moveTo(x0 - 6 * sc, eave); q.lineTo(x0 + rh * 0.6, eave - rh); q.lineTo(x1 - rh * 0.6, eave - rh); q.lineTo(x1 + 6 * sc, eave); q.closePath(); q.fill();
+        q.fillStyle = C.roofLit; q.fillRect(x0 + rh * 0.6, eave - rh, w - rh * 1.2, 2 * sc);
+        for (let x = x0 + 30 * sc; x < x1 - 30 * sc; x += 44 * sc) { q.fillStyle = C.body; q.beginPath(); q.moveTo(x - 7 * sc, eave - rh * 0.25); q.lineTo(x, eave - rh * 0.6); q.lineTo(x + 7 * sc, eave - rh * 0.25); q.lineTo(x + 7 * sc, eave - rh * 0.05); q.lineTo(x - 7 * sc, eave - rh * 0.05); q.fill(); archWin(x, eave - rh * 0.42, 4 * sc, 7 * sc, r() < 0.5); }
+        for (let x = x0 + 20 * sc; x < x1 - 14 * sc; x += 28 * sc) archWin(x, eave + 16 * sc, 6 * sc, 18 * sc, r() < 0.45); };
+      const keep = (x, w, top) => { const lr = litR(x); q.fillStyle = hgrad(x - w / 2, x + w / 2, lr); q.fillRect(x - w / 2, top, w, base - top);
+        q.fillStyle = C.roof; const rh = w * 0.34; q.beginPath(); q.moveTo(x - w / 2 + 8 * sc, top - 10 * sc); q.lineTo(x - w * 0.2, top - 10 * sc - rh); q.lineTo(x + w * 0.2, top - 10 * sc - rh); q.lineTo(x + w / 2 - 8 * sc, top - 10 * sc); q.closePath(); q.fill(); q.fillStyle = C.roofLit; q.fillRect(x - w * 0.2, top - 10 * sc - rh, w * 0.4, 2 * sc);
+        merlons(x - w / 2, x + w / 2, top, 8 * sc);
+        for (const f of [-0.33, 0, 0.33]) { q.fillStyle = 'rgba(0,0,0,.14)'; q.fillRect(x + f * w - 6 * sc, top + 20 * sc, 3 * sc, base - top); }
+        for (let y = top + 40 * sc, row = 0; y < base - 40 * sc; y += 58 * sc, row++) for (let i = 0; i < 5; i++) { if (row === 1 && i === 2) continue; archWin(x - w * 0.4 + i * w * 0.2, y, 8 * sc, 22 * sc, r() < 0.45); }
+        const ry = top + 40 * sc + 58 * sc + 14 * sc; q.fillStyle = C.dark; U.circle(q, x, ry, 16 * sc); q.fill(); q.strokeStyle = C.win; q.lineWidth = 1.4 * sc; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; q.beginPath(); q.moveTo(x, ry); q.lineTo(x + Math.cos(a) * 14 * sc, ry + Math.sin(a) * 14 * sc); q.stroke(); } U.circle(q, x, ry, 14 * sc); q.stroke();
+        for (const sd of [-1, 1]) { const tx = x + sd * (w / 2), tw = Math.max(26 * sc, w * 0.18); tower(tx, tw, top - 46 * sc); } };
+      // composition: a skyline of towers joined by walls and halls across the whole width, the keep off-centre
+      const n = Math.max(4, Math.round(W / (420 * sc))), xs = [], wallTop = (x) => curtTop(x) - curtH * (0.9 + k * 0.5) * sc;
+      for (let i = 0; i < n; i++) xs.push((i + 0.5) / n * W + (r() - 0.5) * W / n * 0.35);
+      for (let i = 0; i <= n; i++) { const a = i ? xs[i - 1] : -20, b = i < n ? xs[i] : W + 20; if (r() < 0.45 && b - a > 220 * sc) hall(a + 30 * sc, b - 30 * sc, wallTop((a + b) / 2) - 30 * sc); else wall(a, b, wallTop((a + b) / 2)); }
+      const kx = xs[(n / 2 - (k ? 1 : 0)) | 0] + (xs[1] - xs[0]) * 0.5, kw = Math.min(300 * sc, W * 0.16);
+      for (const x of xs) if (Math.abs(x - kx) > kw * 0.8) tower(x, (54 + r() * 30) * sc, Math.max(H * 0.12, wallTop(x) - (140 + r() * 170) * sc));
+      keep(kx, kw, Math.max(H * 0.16, wallTop(kx) - 260 * sc));
+    };
+    // far layer, hazed into the sky, then the nearer layer; mist where they meet the curtain wall
+    const far = U.cache(W, H, (q) => { paintLayer(q, 1, 0.72, 811); q.globalCompositeOperation = 'source-atop'; const G = q.createLinearGradient(0, H * 0.1, 0, H); G.addColorStop(0, 'rgba(60,96,120,.45)'); G.addColorStop(1, 'rgba(60,96,120,.2)'); q.fillStyle = G; q.fillRect(0, 0, W, H); });
+    g.drawImage(far, 0, 0, W, H);
+    paintLayer(g, 0, 1, 4242);
+    const mz = g.createLinearGradient(0, curtTop(W / 2) - curtH * 1.2, 0, curtTop(W / 2) + 10); mz.addColorStop(0, 'rgba(70,110,130,0)'); mz.addColorStop(1, 'rgba(70,110,130,.35)'); g.fillStyle = mz; g.fillRect(0, curtTop(W / 2) - curtH * 1.2, W, curtH * 1.2 + 12);
+  }
   function drawBack(g) { // distant wings and spires behind the curtain wall
     const r = U.rng(77), a = Math.max(-40, castleL - 80), b = Math.min(E.w + 40, castleR + 80), spires = [];
     g.fillStyle = '#28234a'; g.beginPath(); g.moveTo(a, E.h); let x = a;
@@ -287,7 +333,7 @@ Modes.castle = function (E) {
     curtH = U.clamp(H * 0.17, 100, 240);
     makeKeeps();
     const xs = keeps.flatMap((k) => [k.x0, k.x1, k.sx0, k.sx1]).concat(routes.flatMap((rt) => rt.pts.map((p) => p[0])));
-    castleL = Math.max(0, Math.min(...xs) - 30); castleR = Math.min(W, Math.max(...xs) + 30);
+    castleL = -24; castleR = W + 24; // one continuous castle: the curtain wall runs from edge to edge (xs kept for reference)
     // towers: over rooms with open sky above them (never against the top of the screen, never over another room)
     const skyMin = (E.safeTop || 0) + 10;
     for (const rm of rooms) {
@@ -304,7 +350,7 @@ Modes.castle = function (E) {
       if (by0 < (E.safeTop || 0) + 4 || towers.some((t) => Math.abs(t.x - x) < t.w / 2 + 24) || rooms.some((o) => o !== k.room && o.L - WALL - 4 < bx1 && o.R + WALL + 4 > bx0 && o.T - WALL - 4 < by1 && o.F + WALL > by0) || E.icons.some((ic) => ic.grow > 0.05 && ic.cx + 42 > bx0 && ic.cx - 42 < bx1 && ic.cy + 68 > by0 && ic.cy - 34 < by1) || bartizans.some((b) => Math.abs(b.x - x) < 40 && Math.abs(b.y - y) < 80)) continue;
       bartizans.push({ x, y, col: ROOF[(k.seed >>> 3) % ROOF.length] }); } }
     const gaps = gapTowers();
-    drawBack(g); drawCurtain(g);
+    drawFar(g); drawCurtain(g);
     for (const t of gaps) drawTower(g, t);
     for (const k of keeps.slice().sort((a, b) => a.top - b.top)) drawKeep(g, k);
     for (const rt of routes) drawGallery(g, rt);
@@ -454,7 +500,7 @@ Modes.castle = function (E) {
   // ------------------------------------------------------------ rooms (static interior + positions of animated things)
   function drawRoom(g, rm) {
     const { L, T, R, F, type } = rm, r = U.rng(rm.seed + 3), W2 = R - L, H2 = F - T;
-    const WALLC = { hall: ['#6a5248', '#4e3a34'], library: ['#4e3426', '#3a2418'], potions: ['#3e4c44', '#2c3832'], observatory: ['#232a52', '#161a3a'], greenhouse: ['#2e5244', '#1e3a30'], owlery: ['#5c5048', '#463c36'], kitchens: ['#6e3e2c', '#52301e'], dungeon: ['#34343e', '#24242c'] }[type];
+    const WALLC = { dorm: ['#5a3e4a', '#3e2a34'], hall: ['#6a5248', '#4e3a34'], library: ['#4e3426', '#3a2418'], potions: ['#3e4c44', '#2c3832'], observatory: ['#232a52', '#161a3a'], greenhouse: ['#2e5244', '#1e3a30'], owlery: ['#5c5048', '#463c36'], kitchens: ['#6e3e2c', '#52301e'], dungeon: ['#34343e', '#24242c'] }[type];
     // stone frame + carved interior
     g.fillStyle = rm.frameC || '#4a4660'; g.fillRect(L - WALL, T - WALL, W2 + WALL * 2, H2 + WALL * 2 - 4);
     const ig = g.createLinearGradient(0, T, 0, F); ig.addColorStop(0, WALLC[1]); ig.addColorStop(0.5, WALLC[0]); ig.addColorStop(1, WALLC[1]); g.fillStyle = ig; g.fillRect(L, T, W2, H2);
@@ -472,7 +518,7 @@ Modes.castle = function (E) {
     // empty (virtual) rooms: a tall stained-glass window where icons would be
     if (rm.virt) stained(g, (rm.bx0 + rm.bx1) / 2, rm.by0, rm.bx1 - rm.bx0, rm.by1 - rm.by0, r);
     // floor
-    const fc = { hall: '#7a5a3a', library: '#5a3a22', kitchens: '#8a6a4a', greenhouse: '#5a4a32', owlery: '#8a7a4a', dungeon: '#3a3a42', potions: '#4a4040', observatory: '#3a3a5a' }[type];
+    const fc = { dorm: '#6a4a3a', hall: '#7a5a3a', library: '#5a3a22', kitchens: '#8a6a4a', greenhouse: '#5a4a32', owlery: '#8a7a4a', dungeon: '#3a3a42', potions: '#4a4040', observatory: '#3a3a5a' }[type];
     g.fillStyle = fc; g.fillRect(L, F, W2, 5); g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(L, F, W2, 1);
     // alcove furniture, floor strip, top band
     const al = rm.al, ar = rm.ar, aw = (a) => a.x1 - a.x0, tall = Math.min(150, H2 - 16);
@@ -486,10 +532,25 @@ Modes.castle = function (E) {
       for (const a of both) for (let y = T + 160; y < F - 100; y += 46) candles.push({ x: (a.x0 + a.x1) / 2 + (r() - 0.5) * 12, y, ph: r() * TAU, room: rm });
       if (both.length > 1 && aw(both[1]) >= 60 && H2 >= 130) swings.push(mkSwing(both[1], rm, r));
     } else if (type === 'library') {
-      both.forEach((a, i) => { const sh = { x0: a.x0, x1: a.x1, y0: F - tall, y1: F, room: rm }; bookshelf(g, sh, r); shelves.push(sh); if (i === 0 && aw(a) >= 40) ladders.push({ sh, x: a.x0 + 8, tx: a.x0 + 8, t: 0 }); });
+      // the great magical library: shelves from floor to vaulted ceiling in both alcoves, a railed reading gallery
+      // halfway up them, ladders, and candles floating under the vault
+      both.forEach((a, i) => { const full = H2 - 10, sh = { x0: a.x0, x1: a.x1, y0: F - full, y1: F, room: rm }; bookshelf(g, sh, r); shelves.push(sh); if (aw(a) >= 40) ladders.push({ sh, x: a.x0 + 8, tx: a.x0 + 8, t: 0 });
+        if (full > 140) { const gy = F - Math.round(full * 0.5); g.fillStyle = '#3a2414'; g.fillRect(a.x0 - 2, gy, aw(a) + 4, 5); g.fillStyle = '#c9a43a'; g.fillRect(a.x0 - 2, gy, aw(a) + 4, 1.2); g.fillStyle = '#4a3020'; g.fillRect(a.x0 - 2, gy - 14, aw(a) + 4, 2); for (let x = a.x0 + 2; x < a.x1; x += 7) g.fillRect(x, gy - 13, 1.6, 13); } });
+      if (rm.band >= 26) for (let x = L + 22; x < R - 16; x += 38) candles.push({ x: x + (r() - 0.5) * 10, y: T + 10 + r() * Math.max(4, rm.band - 26), ph: r() * TAU, room: rm });
       if (both.length && aw(both[both.length - 1]) >= 60 && H2 >= 130) swings.push(mkSwing(both[both.length - 1], rm, r));
       if (rm.walk) readingTables(g, rm, r);
       if (rm.band >= 44) frameRow(rm, T + 8, r);
+    } else if (type === 'dorm') {
+      // sleeping chamber: four-poster beds in house colours (curtains drawn back), trunks at their feet, a rug; more
+      // beds along the floor strip under the icons, and night lights on the wall
+      const bed = (x, w, col) => { const y = F, hh = Math.min(70, H2 - 20); g.fillStyle = '#4a2e1a'; for (const px of [x, x + w - 4]) g.fillRect(px, y - hh, 4, hh); g.fillRect(x - 2, y - hh - 4, w + 4, 5);
+        g.fillStyle = col; g.fillRect(x, y - hh, w, 8); g.beginPath(); g.moveTo(x + 4, y - hh + 8); g.quadraticCurveTo(x + 12, y - hh * 0.5, x + 5, y - 18); g.lineTo(x + 4, y - 18); g.fill(); g.beginPath(); g.moveTo(x + w - 4, y - hh + 8); g.quadraticCurveTo(x + w - 12, y - hh * 0.5, x + w - 5, y - 18); g.lineTo(x + w - 4, y - 18); g.fill();
+        g.fillStyle = '#5a3a22'; g.fillRect(x + 2, y - 14, w - 4, 6); g.fillStyle = '#efe6d0'; g.fillRect(x + 4, y - 20, w - 8, 6); g.fillStyle = col; g.beginPath(); g.roundRect(x + w * 0.32, y - 22, w * 0.62, 9, 3); g.fill(); g.fillStyle = '#c9a43a'; g.fillRect(x + w * 0.32, y - 19, w * 0.62, 1.2); g.fillStyle = '#fff8ea'; g.beginPath(); g.roundRect(x + 6, y - 24, w * 0.24, 7, 3); g.fill();
+        g.fillStyle = '#5a3a22'; g.fillRect(x + 3, y - 8, 4, 8); g.fillRect(x + w - 7, y - 8, 4, 8); };
+      both.forEach((a, i) => { if (aw(a) < 40) return; const w = Math.min(64, aw(a) - 6); bed(a.x0 + (aw(a) - w) / 2, w, HOUSE[(rm.seed + i) % 4]); g.fillStyle = '#7a4a2a'; g.fillRect(a.x0 + (aw(a) - w) / 2 + w * 0.3, F - 8, w * 0.4, 8); sconce((a.x0 + a.x1) / 2, F - Math.min(70, H2 - 20) - 26); });
+      if (rm.walk && rm.strip >= 40) for (let x = rm.bx0 + 10; x + 50 < rm.bx1; x += 64) { if (E.icons.some((ic) => ic.cx + 46 > x && ic.cx - 46 < x + 50 && ic.cy + 70 > F - 40)) continue; const y = F; g.fillStyle = '#4a2e1a'; g.fillRect(x, y - 26, 4, 26); g.fillRect(x + 46, y - 18, 4, 18); g.fillStyle = '#efe6d0'; g.fillRect(x + 3, y - 18, 44, 6); g.fillStyle = HOUSE[((x / 64) | 0) % 4]; g.beginPath(); g.roundRect(x + 16, y - 21, 31, 8, 3); g.fill(); g.fillStyle = '#fff8ea'; g.beginPath(); g.roundRect(x + 5, y - 22, 11, 6, 3); g.fill(); }
+      g.fillStyle = 'rgba(140,40,50,.35)'; g.fillRect(L + W2 * 0.2, F - 2, W2 * 0.6, 2);
+      if (rm.band >= 30) for (let x = L + 30; x < R - 20; x += 70) { if (U.onIcon(E.icons, x, T + 14, 10)) continue; g.strokeStyle = '#5a5054'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + 12); g.stroke(); candles.push({ x, y: T + 14, ph: r() * TAU, room: rm }); }
     } else if (type === 'potions') {
       both.forEach((a, i) => { const cx = (a.x0 + a.x1) / 2; if (aw(a) >= 40) { shelfJars(g, a.x0 + 2, a.x1 - 2, F - 90, r); if (H2 > 150) shelfJars(g, a.x0 + 2, a.x1 - 2, F - 128, r); cauldrons.push({ x: cx, y: F, R: Math.min(20, aw(a) * 0.34), col: ['#7dff6a', '#ff6ad5', '#6ad8ff', '#ffb84a'][(rm.seed + i) % 4], ph: r() * 6, room: rm, xa: a.x0 + 4, xb: a.x1 - 4 }); }
         if (i === 1 && H2 > 190 && aw(a) >= 50) { blackboard(g, a.x0 + 4, T + 14, aw(a) - 8, 40); a.busy = true; } });
@@ -530,6 +591,7 @@ Modes.castle = function (E) {
   function filler(g, type, x, y, w, h, r, rm) {
     const sh = (yy) => { g.fillStyle = '#4a3020'; g.fillRect(x - w / 2, yy, w, 3); };
     if (type === 'greenhouse') { sh(y + h - 10); for (let k = -1; k <= 1; k++) { const px = x + k * 13; g.fillStyle = '#a85a32'; g.fillRect(px - 5, y + h - 19, 10, 9); const c = ['#5aae4e', '#3f8a44', '#7acb5a'][(r() * 3) | 0]; g.fillStyle = c; for (let q = 0; q < 3; q++) { U.ellipse(g, px + (q - 1) * 3, y + h - 24 - r() * 5, 2.6, 5, (q - 1) * 0.5); g.fill(); } } }
+    else if (type === 'dorm') { g.fillStyle = '#7a3a30'; g.fillRect(x - 16, y + 6, 32, 26); g.strokeStyle = '#c9a43a'; g.lineWidth = 1.5; g.strokeRect(x - 16, y + 6, 32, 26); g.beginPath(); g.moveTo(x - 16, y + 19); g.lineTo(x + 16, y + 19); g.moveTo(x, y + 6); g.lineTo(x, y + 32); g.stroke(); }
     else if (type === 'library') bookshelf(g, { x0: x - w / 2, x1: x + w / 2, y0: y, y1: y + h, room: rm }, r); // (no flying books from these: they sit between icons)
     else if (type === 'hall') { for (let k = 0; k < 3; k++) candles.push({ x: x + (k - 1) * 13, y: y + 10 + (k % 2) * 8, ph: r() * TAU, room: rm }); }
     else if (type === 'potions') { shelfJars(g, x - w / 2, x + w / 2, y + h - 6, r); shelfJars(g, x - w / 2, x + w / 2, y + h - 28, r); }
@@ -664,6 +726,10 @@ Modes.castle = function (E) {
     if (bgKey !== E.w + 'x' + E.h) makeBg();
     terrain.tick(); if (terrain.version !== version) planAll();
     const t = E.time, m = E.mouse; quipCool -= dt;
+    // wizards on brooms crossing the sky far behind the castle: they enter off one edge, cruise across with a gentle
+    // bob and leave off the other (never popping in); at most two at a time
+    farT -= dt; if (farT < 0 && farWiz.length < 2) { farT = U.rand(9, 22); const dir = Math.random() < 0.5 ? 1 : -1, s = U.rand(0.55, 0.95); farWiz.push({ dir, s, x: dir > 0 ? -60 : E.w + 60, y: U.rand(E.h * 0.08, E.h * 0.34), sp: U.rand(55, 95) * s, ph: Math.random() * TAU, sparks: [], hat: ['#3a2a6a', '#2a4a6a', '#5a2a3a'][(Math.random() * 3) | 0] }); }
+    for (let i = farWiz.length - 1; i >= 0; i--) { const w = farWiz[i]; w.x += w.dir * w.sp * dt; w.ph += dt; if (Math.random() < dt * 10) w.sparks.push({ x: w.x - w.dir * 22 * w.s, y: w.y + Math.sin(w.ph * 1.6) * 6 + 4 * w.s, t: 0 }); for (let k = w.sparks.length - 1; k >= 0; k--) { w.sparks[k].t += dt; w.sparks[k].y += 6 * dt; if (w.sparks[k].t > 1.2) w.sparks.splice(k, 1); } if ((w.dir > 0 && w.x > E.w + 80) || (w.dir < 0 && w.x < -80)) farWiz.splice(i, 1); }
     for (const w of walkers) { stepWalker(w, dt); w.said -= dt;
       if (w.kind !== 'cat' && w.said < 0 && quipCool < 0 && Math.random() < dt * 0.04) { w.said = 20; const rm = w.room;
         if (w.kind === 'keeper') say(w.x, w.y - 40, ['Students in the corridors after dark. Typical.', 'Who keeps polishing the floors with jam?', 'My lantern and I have seen things in this castle.', 'Back to bed, the lot of you!']);
@@ -707,7 +773,9 @@ Modes.castle = function (E) {
     for (let i = bolts.length - 1; i >= 0; i--) { const b = bolts[i]; b.t += dt; b.x += b.dir * 420 * dt; const mid = duel ? (duel.x0 + duel.x1) / 2 : E.w / 2; if ((b.dir > 0 && b.x > mid + U.rand(-30, 30)) || (b.dir < 0 && b.x < mid + U.rand(-30, 30)) || b.t > 2) { for (let q = 0; q < 12; q++) { const a = Math.random() * TAU; sparks.push({ x: b.x, y: b.y, vx: Math.cos(a) * 80, vy: Math.sin(a) * 50 - 20, t: 0, dur: 0.5, col: b.col, g: 60 }); } bolts.splice(i, 1); } }
     for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += s.g * dt; s.vx *= 1 - dt * 1.2; if (s.t > s.dur) sparks.splice(i, 1); }
     // wand trail
-    if (m.power > 0.3) { trail.push({ x: m.x + 22, y: m.y - 22, t: 0, vx: U.rand(-10, 10), vy: U.rand(-6, 14), c: Math.random() < 0.5 ? '255,220,120' : '200,150,255' }); }
+    rider.dir = Math.abs(m.vx) > 50 ? (m.vx > 0 ? 1 : -1) : rider.dir; rider.bank += (U.clamp(m.vy * 0.0012, -0.35, 0.35) - rider.bank) * Math.min(1, dt * 6); rider.ph += dt; rider.cast = Math.max(0, rider.cast - dt * 3);
+    for (let i = spells.length - 1; i >= 0; i--) { const q = spells[i]; q.t += dt; if (q.k === 'rocket' && q.t > 0.7 && !q.boom) { q.boom = true; const col = q.col; bursts.push({ x: q.x, y: q.y - 230, t: 0, col, rot: Math.random() * TAU }); for (let k = 0; k < 40; k++) { const a = Math.random() * TAU, v = U.rand(60, 190); sparks.push({ x: q.x, y: q.y - 230, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, dur: U.rand(0.8, 1.5), col, g: 60 }); } } if (q.t > 1.6) spells.splice(i, 1); }
+    if (m.power > 0.3 && Math.hypot(m.vx, m.vy) > 30) { const [bx, by] = bristles(m); trail.push({ x: bx, y: by, t: 0, vx: U.rand(-10, 10), vy: U.rand(-6, 14), c: Math.random() < 0.5 ? '255,220,120' : '200,150,255' }); }
     for (let i = trail.length - 1; i >= 0; i--) { const p = trail[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.9) trail.splice(i, 1); }
     for (let i = bursts.length - 1; i >= 0; i--) { bursts[i].t += dt; if (bursts[i].t > 1) bursts.splice(i, 1); }
     starT -= dt; if (starT < 0) { starT = U.rand(8, 18); shoot = { x: U.rand(E.w * 0.2, E.w), y: U.rand(10, E.h * 0.25), t: 0 }; } if (shoot) { shoot.t += dt; if (shoot.t > 1) shoot = null; }
@@ -756,6 +824,14 @@ Modes.castle = function (E) {
     const t = E.time, m = E.mouse;
     g.drawImage(bg, 0, 0, E.w, E.h);
     if (shoot) { g.strokeStyle = `rgba(255,255,255,${1 - shoot.t})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(shoot.x - shoot.t * 300, shoot.y + shoot.t * 90); g.lineTo(shoot.x - shoot.t * 300 + 60, shoot.y + shoot.t * 90 - 18); g.stroke(); }
+    // far wizards: dusky silhouettes (cloak, pointed hat, broom with bristles) with a faint spark trail
+    for (const w of farWiz) { const y = w.y + Math.sin(w.ph * 1.6) * 6; for (const q of w.sparks) { g.fillStyle = `rgba(220,210,255,${0.5 * (1 - q.t / 1.2)})`; g.fillRect(q.x, q.y, 1.6, 1.6); }
+      g.save(); g.translate(w.x, y); g.scale(w.dir * w.s, w.s); g.rotate(-0.06 + Math.sin(w.ph * 1.6 + 1) * 0.04);
+      g.strokeStyle = '#3a2e4a'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(-26, 6); g.lineTo(22, 2); g.stroke(); g.fillStyle = '#4a3a3a'; g.beginPath(); g.moveTo(-24, 6); g.lineTo(-38, 0); g.lineTo(-40, 7); g.lineTo(-37, 13); g.closePath(); g.fill();
+      const fl = Math.sin(w.ph * 7) * 2; g.fillStyle = '#221c3c'; g.beginPath(); g.moveTo(4, -12); g.quadraticCurveTo(-6, -6, -16 + fl, 4); g.lineTo(-4, 6); g.lineTo(8, 4); g.quadraticCurveTo(8, -4, 4, -12); g.fill();
+      g.fillStyle = '#c8b0a0'; g.beginPath(); g.arc(7, -14, 3.2, 0, TAU); g.fill(); g.fillStyle = '#d8d8e0'; g.beginPath(); g.moveTo(8, -13); g.quadraticCurveTo(10, -6, 6, -4); g.lineTo(5, -11); g.fill();
+      g.fillStyle = w.hat; g.beginPath(); g.moveTo(1, -16); g.lineTo(13, -16); g.lineTo(2 - fl * 0.5, -30); g.closePath(); g.fill(); g.fillRect(-1, -17, 16, 2);
+      g.restore(); }
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, E.w, E.h);
     // flags on the towers
     for (const f of flags) { g.fillStyle = f.col; g.beginPath(); g.moveTo(f.x, f.y); for (let k = 0; k <= 6; k++) g.lineTo(f.x + k * 3.4, f.y + 3 + Math.sin(t * 5 + k * 0.8 + f.x) * 1.6 * k / 6); for (let k = 6; k >= 0; k--) g.lineTo(f.x + k * 3.4, f.y + 9 - k * 0.5 + Math.sin(t * 5 + k * 0.8 + f.x) * 1.6 * k / 6); g.fill(); }
@@ -787,7 +863,8 @@ Modes.castle = function (E) {
     g.save(); g.globalCompositeOperation = 'lighter'; for (const p of trail) { const a = (1 - p.t / 0.9) * m.power; g.fillStyle = `rgba(${p.c},${a})`; U.circle(g, p.x, p.y, 2.2 * (1 - p.t / 0.9) + 0.5); g.fill(); }
     for (const b of bursts) { const u = b.t; g.strokeStyle = `rgba(${b.col},${1 - u})`; g.lineWidth = 3 * (1 - u) + 0.5; U.circle(g, b.x, b.y, 10 + u * 70); g.stroke(); for (let k = 0; k < 10; k++) { const a = k / 10 * TAU + b.rot, r1 = 8 + u * 50, r2 = r1 + 12; g.beginPath(); g.moveTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1); g.lineTo(b.x + Math.cos(a) * r2, b.y + Math.sin(a) * r2); g.stroke(); } U.glow(g, b.x, b.y, 40 * (1 - u) + 10, `rgba(${b.col},A)`, 1 - u); }
     g.restore();
-    if (m.power > 0.05) { g.globalAlpha = m.power; g.save(); g.translate(m.x, m.y); g.rotate(-0.78); g.fillStyle = '#4a2e1a'; g.fillRect(-2.5, 0, 5, 30); g.fillStyle = '#6a4428'; g.fillRect(-3, 22, 6, 10); g.fillStyle = '#c9a43a'; g.fillRect(-3, 20, 6, 2); g.restore(); U.glow(g, m.x, m.y, 18 + Math.sin(E.time * 8) * 3, 'rgba(255,230,150,A)', 0.9); g.fillStyle = '#fff8d8'; U.circle(g, m.x, m.y, 2.6); g.fill(); g.globalAlpha = 1; }
+    drawSpells(g);
+    if (m.power > 0.05 && !U.onIcon(E.icons, m.x, m.y, 0)) drawRider(g, m);
   }
   // ------------------------------------------------------------ big event: a GRYPHON (kept on the old `dragon` key/timing)
   // Side view in full flight: a long tawny lion body stretched out, lion hind legs, eagle forelegs with talons ready
@@ -897,7 +974,54 @@ Modes.castle = function (E) {
     g.restore();
   }
 
+  // ------------------------------------------------------------ the broom rider (cursor) and its spells
+  // figure units: the wand tip is (0, 0); the rider sits behind it on the broom, facing +x (mirrored for dir -1)
+  const RK = 1.35;
+  function bristles(m) { const d = rider.dir; return [m.x - d * 52 * RK, m.y + 20 * RK]; }
+  function drawRider(g, m) {
+    const t = E.time, d = rider.dir, bob = Math.sin(rider.ph * 3) * 2, cast = rider.cast;
+    g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.scale(d * RK, RK); g.rotate(rider.bank * d);
+    g.translate(0, bob * 0.3);
+    g.fillStyle = 'rgba(0,0,0,.18)'; U.ellipse(g, -22, 34, 22, 3); g.fill();                                                             // faint shadow below
+    g.strokeStyle = '#6a4428'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(-44, 19); g.lineTo(-4, 13); g.stroke();      // broom handle
+    g.fillStyle = '#c9a43a'; g.beginPath(); g.moveTo(-42, 17); g.lineTo(-58, 12 + Math.sin(t * 9) * 1.5); g.lineTo(-60, 20); g.lineTo(-58, 27 + Math.sin(t * 9 + 1) * 1.5); g.lineTo(-42, 22); g.closePath(); g.fill(); // bristles
+    g.strokeStyle = '#8a6a2a'; g.lineWidth = 0.8; g.beginPath(); for (const yy of [15, 19.5, 24]) { g.moveTo(-43, yy * 0.9 + 2); g.lineTo(-57, yy * 0.9 + 1 + (yy - 19.5) * 0.6); } g.stroke();
+    g.fillStyle = '#5a3a1e'; g.fillRect(-44, 16, 3, 6);                                                                                  // binding
+    const flap = Math.sin(t * 10) * 2;
+    g.fillStyle = '#2a2238'; g.beginPath(); g.moveTo(-26, 0); g.lineTo(-40 - flap, 6); g.lineTo(-36, 12 + flap * 0.5); g.lineTo(-22, 12); g.closePath(); g.fill(); // cape streaming back
+    g.fillStyle = '#231d33'; g.beginPath(); g.moveTo(-30, 15); g.lineTo(-25, -4); g.lineTo(-15, -4); g.lineTo(-12, 15); g.closePath(); g.fill(); // robe on the broom
+    g.fillStyle = '#1a1420'; g.fillRect(-16, 14, 3, 6); g.fillRect(-21, 15, 3, 5);                                                       // legs dangling
+    g.fillStyle = rider.col; g.fillRect(-25, -4, 10, 3); g.fillRect(-26 - flap * 0.5, -3, 6, 2.4);                                        // house scarf, end flapping
+    const reach = cast > 0 ? 0.25 : 0; g.strokeStyle = '#231d33'; g.lineWidth = 4; g.beginPath(); g.moveTo(-17, -1); g.lineTo(-9 + reach * 6, -2 - reach * 6); g.stroke(); // arm to the wand
+    g.fillStyle = '#f0c8a0'; U.circle(g, -8 + reach * 6, -3 - reach * 6, 2.2); g.fill();
+    g.save(); g.translate(-8 + reach * 6, -3 - reach * 6); g.rotate(Math.atan2(3 + reach * 6, 8 - reach * 6)); g.fillStyle = '#4a2e1a'; g.fillRect(0, -1, Math.hypot(8 - reach * 6, 3 + reach * 6), 2); g.restore(); // wand
+    g.fillStyle = '#f0c8a0'; U.circle(g, -20, -9, 4.8); g.fill(); g.fillStyle = '#3a2a1a'; g.beginPath(); g.arc(-20.5, -10, 5, Math.PI * 0.95, Math.PI * 2.05); g.fill(); // head + hair
+    g.fillStyle = '#1a1420'; U.circle(g, -17.6, -9, 0.9); g.fill();                                                                       // eye
+    g.fillStyle = '#1a1626'; g.beginPath(); g.moveTo(-28, -11); g.lineTo(-12, -11); g.lineTo(-27 - flap * 0.6, -28); g.closePath(); g.fill(); // hat, tip swept back
+    g.fillStyle = rider.col; g.fillRect(-26, -13, 12, 2);
+    g.restore();
+    const fl = 0.9 + Math.sin(t * 8) * 0.1 + cast; U.glow(g, m.x, m.y, 18 * fl, 'rgba(255,230,150,A)', 0.9 * m.power); g.fillStyle = '#fff8d8'; U.circle(g, m.x, m.y, 2.4); g.fill();
+  }
+  function drawSpells(g) {
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const q of spells) { const u = q.t;
+      if (q.k === 'flame') { const a = Math.max(0, 1 - u / 1.2); U.glow(g, q.x, q.y, 30 + u * 60, 'rgba(255,140,40,A)', a); U.glow(g, q.x, q.y - u * 30, 14 + u * 20, 'rgba(255,230,150,A)', a); for (let k = 0; k < 7; k++) { const e = (u * 1.4 + k / 7) % 1; g.fillStyle = `rgba(255,${150 + k * 12},60,${a * (1 - e)})`; U.circle(g, q.x + Math.sin(k * 2.3 + u * 4) * 14 * e, q.y - e * 70, 2.6 * (1 - e) + 0.6); g.fill(); } }
+      else if (q.k === 'frost') { const a = Math.max(0, 1 - u / 1.3); U.glow(g, q.x, q.y, 50, 'rgba(140,220,255,A)', a * 0.8); g.strokeStyle = `rgba(200,240,255,${a})`; g.lineWidth = 2; for (let k = 0; k < 12; k++) { const an = k / 12 * TAU, r1 = 8 + u * 60, r2 = r1 + 10 + (k % 2) * 6; g.beginPath(); g.moveTo(q.x + Math.cos(an) * r1, q.y + Math.sin(an) * r1 * 0.8); g.lineTo(q.x + Math.cos(an) * r2, q.y + Math.sin(an) * r2 * 0.8); g.stroke(); }
+        g.fillStyle = `rgba(235,248,255,${a})`; for (let k = 0; k < 10; k++) { const fx = q.x + Math.sin(k * 7.1) * 50, fy = q.y + (k * 9) % 30 + u * 40; g.fillRect(fx - 1.2, fy - 1.2, 2.4, 2.4); } }
+      else if (q.k === 'bolt') { const a = Math.max(0, 1 - u / 0.6) * (0.6 + 0.4 * Math.abs(Math.sin(u * 40))); if (a > 0) { U.glow(g, q.x, q.y, 50, 'rgba(200,170,255,A)', a); g.lineJoin = 'round'; for (const pts of q.forks) { g.strokeStyle = `rgba(220,200,255,${a})`; g.lineWidth = 2.6; U.poly(g, pts, false); g.stroke(); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 1; U.poly(g, pts, false); g.stroke(); } } }
+      else if (q.k === 'rocket' && !q.boom) { const y = q.y - (u / 0.7) * 230; U.glow(g, q.x, y, 12, `rgba(${q.col},A)`, 1); g.fillStyle = 'rgba(255,240,200,.9)'; U.circle(g, q.x, y, 2); g.fill(); for (let k = 1; k < 6; k++) { g.fillStyle = `rgba(${q.col},${0.5 - k * 0.08})`; U.circle(g, q.x + Math.sin(u * 30 + k) * 1.5, y + k * 8, 1.6); g.fill(); } }
+    }
+    g.restore();
+  }
+  function cast(x, y) {
+    let k = ['flame', 'frost', 'bolt', 'rocket'][rider.next++ % 4];
+    if (k === 'rocket' && (y < 260 || [0, 60, 120, 180, 230].some((dy) => U.onIcon(E.icons, x, y - dy, 50)))) k = 'flame'; // the rocket's climb must stay clear of icons
+    const q = { k, x, y, t: 0, col: U.pick(['255,200,90', '200,140,255', '120,220,255', '255,120,160', '140,255,170']) };
+    if (k === 'bolt') { q.forks = [0, 1, 2, 3].map((i) => { const a = i / 4 * TAU + U.rand(-0.4, 0.4), pts = [[x, y]]; let r = 0; while (r < 62) { r += U.rand(10, 18); const w = a + U.rand(-0.35, 0.35); pts.push([x + Math.cos(w) * r, y + Math.sin(w) * r]); } return pts; }); } // forks crackle out from the wand tip
+    spells.push(q); if (spells.length > 6) spells.shift(); rider.cast = 1;
+  }
   function click(x, y) {
+    cast(x, y);
     const col = U.pick(['255,200,90', '200,140,255', '120,220,255', '255,120,160', '140,255,170']);
     bursts.push({ x, y, t: 0, col, rot: Math.random() * TAU });
     for (let q = 0; q < 26; q++) { const a = Math.random() * TAU, v = U.rand(40, 150); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, dur: U.rand(0.5, 1.1), col, g: 50 }); }

@@ -1,14 +1,19 @@
 'use strict';
 // HAUNTED GRAVEYARD - side view, black silhouettes against a huge full moon. Every icon group is a graveyard hill:
 // crooked tombstones and crosses along the crest, an iron fence, a gnarled dead tree with an owl, a crypt with a
-// glowing door, jack-o'-lanterns. A haunted mansion sits on the far hill, fog rolls along the ground, clouds slide
-// over the moon, bats circle, will-o'-wisps bob over the graves and ghosts drift about.
-// Cursor = a lantern (ghosts flee it, bats follow it), click = lightning (and a ghost climbs out of the ground).
+// glowing door, jack-o'-lanterns. Far behind them a green-lit gothic cathedral stands in a clearing of a black forest
+// with a few black houses (art in ../graveyard-art.js), fog rolls along the ground, clouds slide over the moon, bats
+// circle, will-o'-wisps bob over the graves and ghosts drift about.
+// Cursor = a swinging spirit lantern with a green flame (ghosts flee it, bats follow it). Click = the lantern pulses and
+// wakes the nearest grave: dirt bursts, a hand claws out (or a whole zombie), and a ghost climbs out and trails the
+// lantern in a little procession for a while before drifting off.
 // Big event: the Headless Horseman gallops across the whole sky at moon height, lantern-pumpkin held high.
 Modes.graveyard = function (E) {
   const TAU = U.TAU;
-  let bg = null, fog = null, moonSpr = null, moon = null, mansion = [], hills = [], lights = [], wisps = [], ghosts = [], bats = [], crows = [], clouds = [], owl = null;
-  let rider = null, riderT = 45, embers = [], riderCv = null, riderRim = null, bolt = null, flash = 0, quipCool = 6, blinkT = 3, graves = [], hands = [], zombie = null, zombieT = 18, dirt = [];
+  let skyCv = null, skyKey = '';
+  let bg = null, land = null, landKey = '', cathX = 0, fog = null, moonSpr = null, moon = null, houseWins = [], hills = [], lights = [], wisps = [], ghosts = [], bats = [], crows = [], clouds = [], owl = null;
+  let rider = null, riderT = 45, embers = [], riderCv = null, riderRim = null, quipCool = 6, blinkT = 3, graves = [], hands = [], zombie = null, zombieT = 18, dirt = [];
+  let lantA = 0, lantV = 0, pulses = [], motes = [];
   const groundY = () => E.h - (E.safeBottom || 0) - 40;
 
   function deadTree(g, x, y, s, q) {
@@ -26,28 +31,27 @@ Modes.graveyard = function (E) {
     g.restore();
   }
 
+  // the backdrop is composed 1080 units tall and scaled to the screen
+  const unit = () => E.h / 1080;
+  // cathedral + forest: repainted only when the cathedral or the street lamp has to move
+  function paintLand(cx, lampX) {
+    const key = [E.w, E.h, U.bgScale, Math.round(cx), Math.round(lampX)].join('|'); if (key === landKey) return; landKey = key; cathX = cx;
+    const u = unit(), gy = groundY(), y0 = Math.max(0, Math.floor(gy - 580 * u)), wins = [];
+    if (land) land.c.width = land.c.height = 0;
+    land = { y: y0, h: E.h - y0, c: U.cache(E.w, E.h - y0, (g) => { g.translate(0, -y0); g.scale(u, u); GraveArt.land(g, E.w / u, E.h / u, gy / u, { cx: cx / u, lampX: lampX / u, wins }); }) };
+    houseWins = wins.map((w, i) => ({ x: w.x * u, y: w.y * u, ph: i * 2.3 }));
+  }
   function makeBg() {
-    const W = E.w, H = E.h, gy = groundY(), q = U.rng(13);
-    moon = { x: W * 0.43, y: H * 0.27, r: Math.min(W, H) * 0.12 };
-    mansion = [];
-    bg = U.cache(W, H, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, gy); gr.addColorStop(0, '#04050d'); gr.addColorStop(0.45, '#121736'); gr.addColorStop(0.85, '#2a2552'); gr.addColorStop(1, '#3b2f5c'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < W * H / 4000; i++) { g.fillStyle = `rgba(220,225,255,${0.15 + q() * 0.6})`; const s = q() < 0.95 ? 1 : 2; g.fillRect(q() * W, q() * gy * 0.8, s, s); }
-      // far hills, dead forest, haunted mansion
-      g.fillStyle = '#1b1a3a'; U.range(g, W, gy - 150, 60, 21, 220, H); g.fill();
-      const mx = W * 0.72, my = gy - 175; g.fillStyle = '#121128';
-      g.beginPath(); g.moveTo(mx - 260, gy); g.quadraticCurveTo(mx, my - 40, mx + 260, gy); g.fill();
-      const hx = mx - 40, hy = my - 6; g.fillRect(hx - 50, hy - 50, 100, 50); g.fillRect(hx - 70, hy - 30, 30, 30); g.fillRect(hx + 40, hy - 70, 26, 70);
-      g.beginPath(); g.moveTo(hx - 56, hy - 50); g.lineTo(hx - 10, hy - 84); g.lineTo(hx + 50, hy - 50); g.fill(); g.beginPath(); g.moveTo(hx + 36, hy - 70); g.lineTo(hx + 53, hy - 104); g.lineTo(hx + 70, hy - 70); g.fill(); g.fillRect(hx - 30, hy - 96, 8, 20);
-      for (const [wx, wy] of [[-36, -40], [-14, -40], [8, -40], [-36, -20], [20, -20], [48, -58], [48, -34], [-62, -20]]) { g.fillStyle = '#0a0918'; g.fillRect(hx + wx, hy + wy, 7, 9); mansion.push({ x: hx + wx + 3.5, y: hy + wy + 4.5, ph: q() * 6, on: q() < 0.6 }); }
-      g.fillStyle = '#0d0c22'; for (let x = 0; x < W; x += 6 + q() * 14) { const h = 20 + q() * 46, y = gy - 70 + Math.sin(x * 0.01) * 14; if (Math.abs(x - mx) < 220) continue; g.beginPath(); g.moveTo(x - 4, y + 60); g.lineTo(x, y - h); g.lineTo(x + 4, y + 60); g.fill(); g.strokeStyle = '#0d0c22'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x, y - h * 0.6); g.lineTo(x + 10, y - h * 0.8); g.moveTo(x, y - h * 0.4); g.lineTo(x - 9, y - h * 0.55); g.stroke(); }
-      const hz = g.createLinearGradient(0, gy - 200, 0, gy); hz.addColorStop(0, 'rgba(90,80,150,0)'); hz.addColorStop(1, 'rgba(90,80,150,.35)'); g.fillStyle = hz; g.fillRect(0, gy - 200, W, 200);
-    });
-    const R = moon.r; moonSpr = U.cache(Math.ceil(R * 12), Math.ceil(R * 12), (g, w, h) => { const c = w / 2; U.glow(g, c, c, R * 6, 'rgba(150,170,255,A)', 0.35); U.glow(g, c, c, R * 2.2, 'rgba(235,235,210,A)', 0.55);
+    const W = E.w, H = E.h, gy = groundY(), u = unit();
+    moon = { x: W * 0.34, y: H * 0.33, r: Math.min(W, H) * 0.19 };
+    bg = U.cache(W, H, (g) => { g.scale(u, u); GraveArt.backdrop(g, W / u, H / u, gy / u); });
+    landKey = ''; paintLand(W * 0.68, W * 0.15);
+    const R = moon.r; moonSpr = U.cache(Math.ceil(R * 4.6), Math.ceil(R * 4.6), (g, w) => { const c = w / 2; U.glow(g, c, c, R * 2.2, 'rgba(235,235,210,A)', 0.55);
       const mg = g.createRadialGradient(c - R * 0.3, c - R * 0.3, R * 0.1, c, c, R); mg.addColorStop(0, '#fffbe6'); mg.addColorStop(1, '#e6e0bf'); g.fillStyle = mg; U.circle(g, c, c, R); g.fill();
       g.fillStyle = 'rgba(170,160,130,.35)'; for (const [dx, dy, rr] of [[-0.35, -0.2, 0.2], [0.25, 0.15, 0.16], [-0.05, 0.4, 0.12], [0.4, -0.35, 0.09], [-0.5, 0.3, 0.08]]) { U.circle(g, c + dx * R, c + dy * R, rr * R); g.fill(); } }, true);
     fog = U.cache(1600, 240, (g) => { const q2 = U.rng(9); for (let i = 0; i < 70; i++) { const x = 40 + q2() * 1520, y = 70 + q2() * 120, r = 40 + q2() * 100; for (const ox of [-1600, 0, 1600]) U.glow(g, x + ox, y, r, 'rgba(170,185,230,A)', 0.2); } }, true);
-    clouds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random() * W, y: moon.y + U.rand(-moon.r, moon.r * 1.2), w: U.rand(160, 300), v: U.rand(6, 14), seed: i * 77 }));
+    // a bank of torn clouds across the lower half of the moon: offsets from the moon in painting units
+    clouds = [[-58, 76, 210, 77, 5], [173, 76, 230, 154, 7], [365, 70, 200, 231, 6], [-250, 151, 170, 5, 9]].map(([dx, dy, w, seed, v]) => ({ x: moon.x + dx * u, y: moon.y + dy * u, dy: dy * u, w: w * u, v, seed }));
   }
   makeBg();
 
@@ -56,7 +60,19 @@ Modes.graveyard = function (E) {
     const W = E.w, H = E.h, gy = groundY();
     hills = U.landforms(icons).map((p) => ({ ...p, pts: U.massif(E, p, { shape: 'dome', lift: 40, padX: 46, spread: 0.2, rough: 0.5 }) }));
     lights = []; crows = []; owl = null; graves = [];
-    { let bx = W * 0.45, bs = -1e9; for (let x = W * 0.12; x <= W * 0.88; x += 20) { let sc = 1e9; for (const h of hills) { const ry = U.ridgeY(h.pts, x); if (ry != null && ry < H * 0.55) sc = Math.min(sc, -1); sc = Math.min(sc, Math.abs(x - (h.x0 + h.x1) / 2) - (h.x1 - h.x0) / 2); } if (sc > bs) { bs = sc; bx = x; } } moon.x = bx; for (const c of clouds) c.y = moon.y + U.rand(-moon.r, moon.r * 1.2); }
+    // the cathedral takes the least hidden spot (preferably right of centre), then the moon finds open sky away from it
+    const u = unit();
+    {
+      let best = W * 0.68, cost = 1e9;
+      for (let f = 0.16; f <= 0.845; f += 0.02) {
+        const x = W * f; let hid = 0;
+        for (let i = 0; i < 7; i++) for (let j = 0; j < 8; j++) { const sx = x + (i - 3) * 50 * u, sy = gy - (160 + j * 50) * u; if (U.onIcon(icons, sx, sy, 0) || hills.some((h) => inHill(h, sx, sy))) hid += 4 - Math.abs(i - 3); } // the middle of the front matters most
+        const c = (hid / 128) * 4 + Math.abs(f - 0.68) * 0.5; if (c < cost) { cost = c; best = x; }
+      }
+      cathX = best;
+      let bx = W * 0.34, bs = -1e9; for (let x = W * 0.12; x <= W * 0.88; x += 20) { let sc = Math.min(moon.r, Math.abs(x - best) - moon.r - 200 * u); for (const h of hills) { const ry = U.ridgeY(h.pts, x); if (ry != null && ry < H * 0.55) sc = Math.min(sc, -1); sc = Math.min(sc, Math.abs(x - (h.x0 + h.x1) / 2) - (h.x1 - h.x0) / 2); } sc -= Math.abs(x - W * 0.34) * 0.2; if (sc > bs) { bs = sc; bx = x; } }
+      const shift = bx - moon.x; moon.x = bx; for (const c of clouds) c.x += shift;
+    }
     const order = hills.slice().sort((a, b) => b.icons.length - a.icons.length);
     for (const h of hills) {
       const q = U.rng(h.seed + 5), pts = h.pts, cx = (h.x0 + h.x1) / 2, litRight = cx < moon.x;
@@ -78,7 +94,7 @@ Modes.graveyard = function (E) {
     const q = U.rng(3); g.fillStyle = '#05060d'; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, gy - 4 - Math.sin(x * 0.01) * 6 - Math.sin(x * 0.033) * 3); g.lineTo(W, H); g.fill();
     g.strokeStyle = '#05060d'; g.lineWidth = 1.4; for (let x = 0; x < W; x += 3) { const y = gy - 4 - Math.sin(x * 0.01) * 6 - Math.sin(x * 0.033) * 3; g.beginPath(); g.moveTo(x, y + 2); g.lineTo(x + (q() - 0.5) * 5, y - 3 - q() * 8); g.stroke(); }
     for (let i = 0; i < 14; i++) { const x = q() * W, y = gy - 6 - Math.sin(x * 0.01) * 6; if (U.onIcon(icons, x, y - 16, 4)) continue; tomb(g, x, y, 0.9 + q() * 0.5, (q() * 3) | 0, (q() - 0.5) * 0.4); if (!U.onIcon(icons, x + 20, y - 40, 8)) graves.push({ x: x + 20, y: y + 2, front: true }); if (q() < 0.35) lights.push({ x: x + 14, y: y - 6, k: 'pumpkin', s: q() * 6 }); }
-    const lx = W * 0.08 + q() * W * 0.1; g.fillStyle = '#05060d'; g.fillRect(lx - 2, gy - 120, 4, 120); g.fillRect(lx - 9, gy - 132, 18, 14); g.beginPath(); g.moveTo(lx - 11, gy - 132); g.lineTo(lx, gy - 142); g.lineTo(lx + 11, gy - 132); g.fill(); g.fillStyle = '#ffd88a'; g.fillRect(lx - 6, gy - 129, 12, 9); lights.push({ x: lx, y: gy - 125, k: 'lamp', s: 1 });
+    const lx = W * 0.08 + q() * W * 0.1; paintLand(cathX, lx); g.fillStyle = '#05060d'; g.fillRect(lx - 2, gy - 120, 4, 120); g.fillRect(lx - 9, gy - 132, 18, 14); g.beginPath(); g.moveTo(lx - 11, gy - 132); g.lineTo(lx, gy - 142); g.lineTo(lx + 11, gy - 132); g.fill(); g.fillStyle = '#bff8d0'; g.fillRect(lx - 6, gy - 129, 12, 9); lights.push({ x: lx, y: gy - 125, k: 'lamp', s: 1 });
     for (const l of lights) if (l.k === 'pumpkin') { g.fillStyle = '#d4630f'; U.ellipse(g, l.x, l.y, 8, 6.5); g.fill(); g.fillStyle = '#ffd36b'; g.beginPath(); g.moveTo(l.x - 5, l.y - 2); g.lineTo(l.x - 2, l.y - 4); g.lineTo(l.x - 1, l.y - 1); g.fill(); g.beginPath(); g.moveTo(l.x + 5, l.y - 2); g.lineTo(l.x + 2, l.y - 4); g.lineTo(l.x + 1, l.y - 1); g.fill(); g.fillRect(l.x - 4, l.y + 1.5, 8, 1.8); g.fillStyle = '#2e4a1c'; g.fillRect(l.x - 1, l.y - 9, 2, 4); }
   });
 
@@ -96,10 +112,25 @@ Modes.graveyard = function (E) {
 
   let handsV = -1;
   function update(dt) {
-    const W = E.w, H = E.h, t = E.time, m = E.mouse, gy = groundY(); quipCool -= dt; flash = Math.max(0, flash - dt * 1.8);
+    const W = E.w, H = E.h, t = E.time, m = E.mouse, gy = groundY(); quipCool -= dt;
     terrain.tick();
-    for (const c of clouds) { c.x += c.v * dt; if (c.x - c.w > W) { c.x = -c.w; c.y = moon.y + U.rand(-moon.r, moon.r * 1.2); } }
+    for (const c of clouds) { c.x += c.v * dt; if (c.x - c.w > W) { c.x = -c.w; c.y = moon.y + c.dy; } }
+    // lantern swings like a pendulum when the cursor moves
+    lantV += ((U.clamp(-m.vx * 0.0016, -0.7, 0.7) - lantA) * 70 - lantV * 7) * dt; lantA = U.clamp(lantA + lantV * dt, -0.9, 0.9);
+    for (let i = pulses.length - 1; i >= 0; i--) { pulses[i].t += dt; if (pulses[i].t > 1.1) pulses.splice(i, 1); }
+    for (let i = motes.length - 1; i >= 0; i--) { const q = motes[i]; q.t += dt; q.x += (q.vx + Math.sin(t * 3 + q.ph) * 12) * dt; q.y += q.vy * dt; q.vy *= 1 - dt * 0.6; if (q.t > q.life) motes.splice(i, 1); }
+    // summoned ghosts follow the lantern in a procession, each one behind the one before
+    let lead = m.power > 0.3 ? { x: m.x, y: m.y + 18 } : null, nth = 0;
     for (const gh of ghosts) {
+      if (!(gh.follow > 0)) continue;
+      gh.follow -= dt * (lead ? 1 : 3); gh.rise = Math.min(1, gh.rise + dt * 0.7);
+      if (gh.rise < 0.55) { gh.vy += (-38 - gh.vy) * dt * 3; gh.y += gh.vy * dt; gh.vx *= 1 - dt * 3; continue; } // still climbing out
+      if (lead) { const side = (nth++ % 2 ? 1 : -1), tx = lead.x + side * 26 - Math.sign(m.vx || 1) * 34, ty = lead.y + 14; gh.vx += ((tx - gh.x) * 2.6 - gh.vx) * dt * 2.4; gh.vy += ((ty - gh.y) * 2.6 - gh.vy) * dt * 2.4; lead = gh; }
+      gh.x += gh.vx * dt; gh.y += gh.vy * dt;
+      if (gh.follow <= 0) { gh.tx = U.rand(40, W - 40); gh.ty = U.rand(H * 0.2, gy - 80); }
+    }
+    for (const gh of ghosts) {
+      if (gh.follow > 0) continue;
       gh.rise = Math.min(1, gh.rise + dt * 0.5);
       if (Math.hypot(gh.tx - gh.x, gh.ty - gh.y) < 40 || Math.random() < dt * 0.05) { gh.tx = U.rand(40, W - 40); gh.ty = U.rand(H * 0.2, gy - 80); }
       const a = Math.atan2(gh.ty - gh.y, gh.tx - gh.x); gh.vx += (Math.cos(a) * 30 - gh.vx) * dt; gh.vy += (Math.sin(a) * 22 - gh.vy) * dt;
@@ -115,7 +146,8 @@ Modes.graveyard = function (E) {
     blinkT -= dt; if (blinkT < -0.18) blinkT = U.rand(2, 6);
     if (terrain.version !== handsV) { handsV = terrain.version; placeHands(); }
     // zombie hands rise, claw at the air and sink back into their graves
-    for (const hd of hands) { hd.t -= dt; if (hd.t < 0) { hd.target = hd.target ? 0 : 1; hd.t = hd.target ? U.rand(8, 20) : U.rand(4, 12); if (hd.target) for (let k = 0; k < 6; k++) dirt.push({ x: hd.x + U.rand(-4, 4), y: hd.y, vx: U.rand(-25, 25), vy: U.rand(-60, -20), t: 0 }); }
+    for (let i = hands.length - 1; i >= 0; i--) { const hd = hands[i]; if (hd.temp) { hd.t -= dt; if (hd.t < 0) hd.target = 0; hd.h += U.clamp(hd.target - hd.h, -0.7 * dt, 1.8 * dt); if (!hd.target && hd.h <= 0) hands.splice(i, 1); } }
+    for (const hd of hands) { if (hd.temp) continue; hd.t -= dt; if (hd.t < 0) { hd.target = hd.target ? 0 : 1; hd.t = hd.target ? U.rand(8, 20) : U.rand(4, 12); if (hd.target) for (let k = 0; k < 6; k++) dirt.push({ x: hd.x + U.rand(-4, 4), y: hd.y, vx: U.rand(-25, 25), vy: U.rand(-60, -20), t: 0 }); }
       const sp = hd.target ? 0.35 : 0.6; hd.h += U.clamp(hd.target - hd.h, -sp * dt, sp * dt);
       if (m.power > 0.3 && hd.h > 0.6 && Math.hypot(m.x - hd.x, m.y - hd.y) < 70 && quipCool < 0) { E.say(hd.x, hd.y - 30, U.pick(['could someone give me a hand? I lost mine.', 'is it Halloween yet? I set an alarm.', 'six feet is a lot of feet']), 2); quipCool = 6; } }
     // a whole zombie claws its way out now and then, shambles about, then goes back to bed
@@ -126,8 +158,6 @@ Modes.graveyard = function (E) {
       else { z.rise -= dt * 0.5; if (z.rise <= 0) { zombie = null; zombieT = U.rand(35, 70); } } }
     for (let i = dirt.length - 1; i >= 0; i--) { const p = dirt[i]; p.t += dt; p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.8) dirt.splice(i, 1); }
     updRider(dt);
-    if (bolt) { bolt.t += dt; if (bolt.t > 0.45) bolt = null; }
-    for (const mw of mansion) if (Math.random() < dt * 0.15) mw.on = !mw.on;
   }
 
   // ------------------------------------------------------------ big event: the Headless Horseman
@@ -257,13 +287,18 @@ Modes.graveyard = function (E) {
 
   function draw(g) {
     const W = E.w, H = E.h, t = E.time, m = E.mouse, gy = groundY();
-    g.drawImage(bg, 0, 0, W, H);
-    if (moonSpr) g.drawImage(moonSpr, moon.x - moon.r * 6, moon.y - moon.r * 6, moon.r * 12, moon.r * 12);
-    // clouds sliding across the moon (dark with moonlit rims)
-    for (const c of clouds) { g.save(); g.translate(c.x, c.y); const q = U.rng(c.seed); for (let i = 0; i < 9; i++) { const x = (q() - 0.5) * c.w, y = (q() - 0.5) * 18, r = 22 + q() * 30; U.glow(g, x, y - 6, r * 1.3, 'rgba(170,180,230,A)', 0.18); g.fillStyle = 'rgba(16,18,40,.55)'; U.ellipse(g, x, y, r * 1.8, r * 0.45); g.fill(); } g.restore(); }
-    g.save(); g.globalCompositeOperation = 'lighter'; for (const mw of mansion) if (mw.on) U.glow(g, mw.x, mw.y, 14, 'rgba(255,200,90,A)', 0.55 + Math.sin(t * 7 + mw.ph) * 0.1); g.restore();
-    g.fillStyle = '#ffd36b'; for (const mw of mansion) if (mw.on) g.fillRect(mw.x - 3.5, mw.y - 4.5, 7, 9);
-    for (const b of bats) { const f = Math.sin(b.ph); g.save(); g.translate(b.x, b.y); g.scale(b.vx < 0 ? -1 : 1, 1); g.fillStyle = '#05060d'; U.ellipse(g, 0, 0, 5, 3); g.fill(); g.beginPath(); g.moveTo(-2, 0); g.lineTo(-10, -6 * f); g.lineTo(-14, -2 * f); g.lineTo(-8, 2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(2, 0); g.lineTo(10, -6 * f); g.lineTo(14, -2 * f); g.lineTo(8, 2); g.closePath(); g.fill(); g.restore(); }
+    // the sky, the moon's huge halo and the moon never change between layouts: baked into one layer (the halo alone
+    // was a ~2-screen blend every frame)
+    { const k = [bg, moonSpr, moon.x, moon.y, moon.r, W, H].map((v) => (v && v.width ? (v.__bid || (v.__bid = ++U._bid)) : v)).join(',');
+      if (skyKey !== k) { skyKey = k; skyCv = U.cache(W, H, (q) => { q.drawImage(bg, 0, 0, W, H); U.glow(q, moon.x, moon.y, moon.r * 6, 'rgba(150,170,255,A)', 0.35); if (moonSpr) q.drawImage(moonSpr, moon.x - moon.r * 2.3, moon.y - moon.r * 2.3, moon.r * 4.6, moon.r * 4.6); }); }
+      g.drawImage(skyCv, 0, 0, W, H); }
+    // torn clouds sliding across the moon, moonlit along their upper rims
+    for (const c of clouds) GraveArt.cloud(g, c);
+    if (land) g.drawImage(land.c, 0, land.y, W, land.h);
+    g.save(); g.globalCompositeOperation = 'lighter';
+    for (const w of houseWins) U.glow(g, w.x, w.y, 16, 'rgba(255,190,100,A)', Math.max(0, 0.28 + Math.sin(t * 7 + w.ph) * 0.1 + Math.sin(t * 2.3 + w.ph * 5) * 0.12));
+    for (const [i, p] of GraveArt.lamps(gy / unit(), cathX / unit()).entries()) U.glow(g, p.x * unit(), p.y * unit(), p.r * unit(), GraveArt.GREEN, 0.14 + Math.sin(t * 1.3 + i * 2) * 0.08);
+    g.restore();
     if (terrain.canvas) g.drawImage(terrain.canvas, 0, 0, W, H);
     drawRider(g, t); // in front of the hills: he never disappears behind a mountain
     for (const hd of hands) drawHand(g, hd.x, hd.y, hd.h, hd.s, hd.ph, t, hd.dir);
@@ -273,21 +308,57 @@ Modes.graveyard = function (E) {
     if (owl && blinkT > 0) { g.fillStyle = '#ffd84a'; U.circle(g, owl.x - 4, owl.y, 2.6); g.fill(); U.circle(g, owl.x + 4, owl.y, 2.6); g.fill(); g.fillStyle = '#000'; U.circle(g, owl.x - 4, owl.y, 1); g.fill(); U.circle(g, owl.x + 4, owl.y, 1); g.fill(); }
     for (const c of crows) { g.save(); g.translate(c.x, c.y - (c.flap > 0 ? Math.sin((1.2 - c.flap) * Math.PI / 1.2) * 18 : 0)); g.fillStyle = '#04050b'; U.ellipse(g, 0, 0, 6, 4.5); g.fill(); U.circle(g, 5, -4, 3); g.fill(); g.beginPath(); g.moveTo(7, -4); g.lineTo(12, -3); g.lineTo(7, -2); g.fill(); g.beginPath(); g.moveTo(-5, 0); g.lineTo(-12, 4); g.lineTo(-5, 3); g.fill(); if (c.flap > 0) { const f = Math.sin(t * 30); g.beginPath(); g.moveTo(-2, -2); g.lineTo(-8, -12 * f); g.lineTo(4, -2); g.fill(); } g.restore(); }
     g.save(); g.globalCompositeOperation = 'lighter';
-    for (const l of lights) { const f = 0.8 + Math.sin(t * 9 + l.s * 3) * 0.1 + Math.sin(t * 23 + l.s) * 0.06; if (l.k === 'pumpkin') U.glow(g, l.x, l.y, 34, 'rgba(255,140,40,A)', 0.6 * f); else if (l.k === 'crypt') U.glow(g, l.x, l.y, 46, 'rgba(110,255,170,A)', 0.4 + Math.sin(t * 1.5) * 0.1); else U.glow(g, l.x, l.y, 90, 'rgba(255,200,110,A)', 0.5 * f); }
+    for (const l of lights) { const f = 0.8 + Math.sin(t * 9 + l.s * 3) * 0.1 + Math.sin(t * 23 + l.s) * 0.06; if (l.k === 'pumpkin') U.glow(g, l.x, l.y, 34, 'rgba(255,140,40,A)', 0.6 * f); else if (l.k === 'crypt') U.glow(g, l.x, l.y, 46, 'rgba(110,255,170,A)', 0.4 + Math.sin(t * 1.5) * 0.1); else U.glow(g, l.x, l.y, 90, GraveArt.GREEN, 0.5 * f); }
     for (const w of wisps) { const f = 0.7 + Math.sin(t * 6 + w.ph) * 0.3; U.glow(g, w.x, w.y, 26, 'rgba(90,170,255,A)', 0.6 * f); U.glow(g, w.x, w.y, 8, 'rgba(210,240,255,A)', 0.9 * f); }
     g.restore();
     for (const gh of ghosts) { let vis = 0.45; if (m.power > 0.05) vis += U.clamp(1 - Math.hypot(gh.x - m.x, gh.y - m.y) / 260, 0, 1) * 0.55 * m.power; ghost(g, gh, t, vis); }
+    for (const b of bats) { const f = Math.sin(b.ph); g.save(); g.translate(b.x, b.y); g.scale(b.vx < 0 ? -1 : 1, 1); g.fillStyle = '#05060d'; U.ellipse(g, 0, 0, 5, 3); g.fill(); g.beginPath(); g.moveTo(-2, 0); g.lineTo(-10, -6 * f); g.lineTo(-14, -2 * f); g.lineTo(-8, 2); g.closePath(); g.fill(); g.beginPath(); g.moveTo(2, 0); g.lineTo(10, -6 * f); g.lineTo(14, -2 * f); g.lineTo(8, 2); g.closePath(); g.fill(); g.restore(); }
     // rolling fog
-    const ox = (t * 14) % 1600; g.globalAlpha = 0.9; for (let x = -ox; x < W; x += 1600) g.drawImage(fog, x, gy - 170, 1600, 240); const ox2 = (t * 7) % 1600; g.globalAlpha = 0.55; for (let x = -ox2 - 500; x < W; x += 1600) g.drawImage(fog, x, gy - 300, 1600, 240); g.globalAlpha = 1;
-    if (m.power > 0.05) { g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, m.x, m.y, 200, 'rgba(255,200,120,A)', 0.42 * m.power * (0.93 + Math.sin(t * 11) * 0.05)); g.restore(); g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.strokeStyle = '#1a1a22'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, -4, 5, Math.PI, 0); g.stroke(); g.fillStyle = '#1a1a22'; g.fillRect(-6, -3, 12, 2.5); g.fillStyle = '#ffdc8f'; g.fillRect(-4.5, -0.5, 9, 9); g.fillStyle = '#1a1a22'; g.fillRect(-6, 8.5, 12, 2.5); g.restore(); }
-    if (bolt) { const a = 1 - bolt.t / 0.45; g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(200,220,255,${a})`; g.lineWidth = 3.5; g.lineJoin = 'round'; U.poly(g, bolt.pts, false); g.stroke(); g.strokeStyle = `rgba(255,255,255,${a})`; g.lineWidth = 1.4; U.poly(g, bolt.pts, false); g.stroke(); g.restore(); }
-    if (flash > 0) { g.fillStyle = `rgba(200,210,255,${flash * 0.5})`; g.fillRect(0, 0, W, H); }
+    const ox = (t * 14) % 1600; g.globalAlpha = 0.34; for (let x = -ox; x < W; x += 1600) g.drawImage(fog, x, gy - 170, 1600, 240); const ox2 = (t * 7) % 1600; g.globalAlpha = 0.16; for (let x = -ox2 - 500; x < W; x += 1600) g.drawImage(fog, x, gy - 300, 1600, 240); g.globalAlpha = 1;
+    if (pulses.length) { g.save(); g.globalCompositeOperation = 'lighter'; for (const p of pulses) { const k = p.t / 1.1, a = (1 - k) * (1 - k); g.strokeStyle = `rgba(140,255,190,${0.55 * a})`; g.lineWidth = 2.5; U.ellipse(g, p.x, p.y, 20 + k * 150, (20 + k * 150) * 0.42); g.stroke(); if (p.gx != null) U.glow(g, p.gx, p.gy - 10, 70, GraveArt.GREEN, 0.7 * a); } g.restore(); }
+    if (motes.length) { g.save(); g.globalCompositeOperation = 'lighter'; for (const q of motes) { if (q.t < 0) continue; const a = Math.min(1, q.t * 4) * (1 - q.t / q.life); U.glow(g, q.x, q.y, 9, GraveArt.GREEN, 0.8 * a); g.fillStyle = `rgba(220,255,230,${a})`; U.circle(g, q.x, q.y, 1.3); g.fill(); } g.restore(); }
+    if (m.power > 0.05) drawLantern(g, m, t);
+  }
+
+  // the cursor: an iron spirit lantern hanging from its ring (the hotspot), green flame behind the glass
+  function drawLantern(g, m, t) {
+    const fl = 0.9 + Math.sin(t * 11) * 0.06 + Math.sin(t * 27.3) * 0.04, LS = 1.4, bx = m.x - Math.sin(lantA) * 20 * LS, by = m.y + Math.cos(lantA) * 20 * LS;
+    g.save(); g.globalCompositeOperation = 'lighter'; U.glow(g, bx, by, 210, 'rgba(150,255,200,A)', 0.3 * m.power * fl); U.glow(g, bx, by, 46, 'rgba(190,255,215,A)', 0.55 * m.power * fl); g.restore();
+    g.save(); g.globalAlpha = m.power; g.translate(m.x, m.y); g.rotate(lantA); g.scale(LS, LS); g.lineJoin = 'round';
+    const iron = '#14131b', rim = 'rgba(170,190,255,.55)';
+    g.strokeStyle = iron; g.lineWidth = 2.2; U.circle(g, 0, 0, 3.6); g.stroke();                       // hanging ring
+    g.fillStyle = iron; g.beginPath(); g.moveTo(-3, 4); g.lineTo(3, 4); g.lineTo(9, 10); g.lineTo(-9, 10); g.closePath(); g.fill(); // cap
+    g.fillRect(-10, 10, 20, 2.6);
+    g.fillStyle = `rgba(40,120,80,${0.55 * fl})`; g.fillRect(-7.5, 12.6, 15, 15);                    // glass, lit from inside
+    const fy = 26.5, fh = 12 + Math.sin(t * 9) * 1.5;                                                       // the flame
+    g.fillStyle = '#5dffa0'; g.beginPath(); g.moveTo(0, fy - fh); g.quadraticCurveTo(5.4, fy - 4, 0, fy); g.quadraticCurveTo(-5.4, fy - 4, 0, fy - fh); g.fill();
+    g.fillStyle = '#efffef'; g.beginPath(); g.moveTo(Math.sin(t * 13) * 0.8, fy - fh * 0.62); g.quadraticCurveTo(2.6, fy - 2.5, 0, fy - 0.5); g.quadraticCurveTo(-2.6, fy - 2.5, Math.sin(t * 13) * 0.8, fy - fh * 0.62); g.fill();
+    g.strokeStyle = iron; g.lineWidth = 1.8; g.beginPath(); for (const x of [-7.5, 0, 7.5]) { g.moveTo(x, 12.6); g.lineTo(x, 27.6); } g.stroke(); // cage bars
+    g.fillStyle = iron; g.fillRect(-10, 27.4, 20, 2.6); g.beginPath(); g.moveTo(-8, 30); g.lineTo(8, 30); g.lineTo(4, 34); g.lineTo(-4, 34); g.closePath(); g.fill(); // base
+    g.strokeStyle = rim; g.lineWidth = 1; g.beginPath(); g.moveTo(9, 10.4); g.lineTo(9.4, 12.4); g.moveTo(8.6, 12.8); g.lineTo(8.6, 27.4); g.stroke(); // moonlit edge
+    g.restore();
   }
 
   function click(x, y) {
-    const pts = [[x + U.rand(-120, 120), -10]]; let px = pts[0][0], py = -10; while (py < y) { py += U.rand(30, 60); px += U.rand(-40, 40) + (x - px) * 0.25; pts.push([px, Math.min(py, y)]); } pts.push([x, y]);
-    bolt = { pts, t: 0 }; flash = 1; ghosts.push(newGhost(x, y)); if (ghosts.length > 7) ghosts.shift();
-    E.say(x, y - 20, U.pick(['something woke up. it is grumpy.', 'who disturbs my eternal nap?', 'the dead would like a word']), 2.4);
+    // wake the nearest grave the lantern points at (not one that is already busy)
+    let gp = null, bd = 440; for (const q of graves) { if (hands.some((h) => h.temp && h.x === q.x && h.y === q.y)) continue; const d = Math.hypot(q.x - x, (q.y - y) * 0.7); if (d < bd) { bd = d; gp = q; } }
+    const p = { x, y: y + 18, t: 0 }; pulses.push(p); if (pulses.length > 4) pulses.shift();
+    const followers = ghosts.filter((q) => q.follow > 0);
+    if (!gp) { // nothing to wake: the nearest wandering ghost is drawn to the lantern instead
+      let best = null, gd = 1e9; for (const q of ghosts) if (!(q.follow > 0)) { const d = Math.hypot(q.x - x, q.y - y); if (d < gd) { gd = d; best = q; } }
+      if (best && followers.length < 4) best.follow = 14;
+      return;
+    }
+    p.gx = gp.x; p.gy = gp.y;
+    for (let k = 0; k < 14; k++) dirt.push({ x: gp.x + U.rand(-8, 8), y: gp.y, vx: U.rand(-55, 55), vy: U.rand(-150, -50), t: 0 });
+    for (let k = 0; k < 18; k++) motes.push({ x: gp.x + U.rand(-12, 12), y: gp.y - U.rand(0, 8), vx: U.rand(-10, 10), vy: -U.rand(30, 90), t: -k * 0.06, life: U.rand(1.4, 2.4), ph: Math.random() * TAU });
+    if (motes.length > 80) motes.splice(0, motes.length - 80);
+    if (!zombie && Math.random() < 0.3) { zombie = { x: gp.x, y: gp.y, x0: gp.x, rise: 0, state: 'up', t: 0, dir: Math.random() < 0.5 ? -1 : 1, ph: 0 }; zombieT = U.rand(35, 70); }
+    else hands.push({ x: gp.x, y: gp.y, h: 0, target: 1, t: U.rand(3.5, 5), ph: Math.random() * TAU, s: U.rand(1.7, 1.9), dir: x < gp.x ? -1 : 1, temp: true });
+    if (followers.length >= 4) followers[0].follow = 0; // the oldest drifts off to make room
+    const gh = newGhost(gp.x, gp.y - 6); gh.follow = 16; gh.vy = -20; gh.s = U.rand(0.8, 1.05); ghosts.push(gh);
+    while (ghosts.length > 10) { const i = ghosts.findIndex((q) => !(q.follow > 0)); ghosts.splice(i < 0 ? 0 : i, 1); }
+    if (quipCool < 1.5) { E.say(gp.x, gp.y - 40, U.pick(['five more minutes...', 'who disturbs my eternal nap?', 'I will follow the light. it is what we do.', 'the dead would like a word', 'is it morning? it feels like 1847.']), 2.4); quipCool = 5; }
   }
   return { dbg: () => ({ rider, summon(k) { if (k === 'horseman') riderT = 0; } }), update, draw, click, resize() { makeBg(); init(); terrain.tick(); } };
 };

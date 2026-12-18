@@ -5,12 +5,14 @@
 //   npm run smoketest -- --world=lava,neon  only some worlds
 // Exit code 1 when any world throws an error. Report: tools/tester/last-smoke-report.md
 'use strict';
+// a closed terminal must not turn every log line into an error dialog
+for (const s of [process.stdout, process.stderr]) s.on('error', () => {});
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
-const arg = (name) => { const a = process.argv.find((x) => x.startsWith('--' + name + '=')); return a ? a.split('=')[1] : null; };
+const arg = (name) => { const a = process.argv.find((x) => x.startsWith('--' + name + '=')); return a ? a.slice(a.indexOf('=') + 1) : null; };
 const opts = { quick: process.argv.includes('--quick'), worlds: (arg('world') || '').split(',').filter(Boolean), scenarios: arg('scenario') ? arg('scenario').split(',') : undefined };
 
 app.setPath('userData', path.join(os.tmpdir(), 'sablja-smoketest'));
@@ -39,6 +41,28 @@ app.whenReady().then(async () => {
         const wd = path.join(dir, w); fs.rmSync(wd, { recursive: true, force: true }); fs.mkdirSync(wd, { recursive: true });
         urls.forEach((u, i) => fs.writeFileSync(path.join(wd, String(i).padStart(3, '0') + '.png'), Buffer.from(u.split(',')[1], 'base64')));
         console.log('frames', w, urls.length);
+      }
+      server.close(); app.exit(0); return;
+    }
+    if (arg('cursorclip')) { // --cursorclip=DIR --world=a --opts='{"path":[[x,y,hold]..],"crop":[..],"js":"..."}' [--tag]
+      const dir = path.resolve(arg('cursorclip')); fs.mkdirSync(dir, { recursive: true });
+      const o = Object.assign({ layout: 'mine', seconds: 6, size: '1920x1080', taskbar: 0 }, JSON.parse(arg('opts') || '{}'));
+      for (const w of opts.worlds) {
+        const urls = await win.webContents.executeJavaScript(`Lab.cursorClip(${JSON.stringify(w)}, ${JSON.stringify(o)})`), wd = path.join(dir, w + '-' + (arg('tag') || 'c')); fs.mkdirSync(wd, { recursive: true });
+        urls.forEach((u, i) => fs.writeFileSync(path.join(wd, String(i).padStart(3, '0') + '.png'), Buffer.from(u.split(',')[1], 'base64')));
+        const probs = await win.webContents.executeJavaScript(`[...Lab.issues.values()].map((i) => i.kind + ' ' + i.where + ' ' + i.msg.slice(0, 160))`);
+        console.log('cursorclip', w, urls.length, probs.length ? 'PROBLEMS: ' + probs.join(' | ') : 'ok');
+      }
+      server.close(); app.exit(0); return;
+    }
+    if (arg('clickshots')) { // --clickshots=DIR --world=a [--at=0.5,0.55] [--times=0,0.4,1,2] [--clicks=1] [--gap=0.8] [--layout] [--seconds=8]: cursor + click frames
+      const dir = path.resolve(arg('clickshots')); fs.mkdirSync(dir, { recursive: true });
+      for (const w of opts.worlds) {
+        const o = { layout: arg('layout') || 'mine', seconds: Number(arg('seconds') || 8), size: arg('size') || '1920x1080', taskbar: 0, at: (arg('at') || '0.5,0.55').split(',').map(Number), times: arg('times') ? arg('times').split(',').map(Number) : undefined, clicks: Number(arg('clicks') || 1), gap: Number(arg('gap') || 0.8), probe: arg('probe') || undefined, after: arg('after') ? arg('after').split(',').map(Number) : undefined, outW: Number(arg('outw') || 1600) };
+        const urls = await win.webContents.executeJavaScript(`Lab.clickFrames(${JSON.stringify(w)}, ${JSON.stringify(o)})`);
+        urls.forEach((u, i) => fs.writeFileSync(path.join(dir, `${w}-${arg('tag') || 'c'}-${i}.png`), Buffer.from(u.split(',')[1], 'base64')));
+        const probs = await win.webContents.executeJavaScript(`[...Lab.issues.values()].map((i) => i.kind + ' ' + i.where + ' ' + i.msg.slice(0, 160))`);
+        console.log('clickshots', w, urls.length, probs.length ? 'PROBLEMS: ' + probs.join(' | ') : 'ok');
       }
       server.close(); app.exit(0); return;
     }

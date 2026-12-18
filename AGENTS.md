@@ -10,9 +10,9 @@
 ## Architecture Map (Electron + koffi, Windows 11; free/donation on itch.io, Microsoft Store, GitHub; proprietary license)
 - `src/main.js` — Main process: tray, multi-monitor wallpaper windows, settings window (created on demand, destroyed on close), idle pause when desktop covered/locked/asleep, icon/mouse polling backoff
 - `src/native.js` — `koffi` Win32 bindings: parents window to `Progman` -> `WorkerW` (Win11 24H2 compatible), reads desktop icon rects + labels from `SysListView32`, global cursor/click polling
-- `src/preload.js` & `src/modes-meta.js` — IPC bridge & world metadata registry (20 worlds)
+- `src/preload.js` & `src/modes-meta.js` — IPC bridge & world metadata registry (19 worlds)
 - `src/renderer/engine.js`, `util.js`, `index.html`, `preview.js`, `settings.html` — Vsync `requestAnimationFrame` loop (15/20/30/60/120 fps), merged icon clustering (<135 px -> single organic shape), speech bubbles, settings UI
-- `src/renderer/modes/*.js` — Procedural 2D canvas worlds (`ants`, `aquarium`, `autumn`, `castle`, `cats`, `dark`, `dwarf`, `graveyard`, `islands`, `lava`, `mushroom`, `neon`, `oasis`, `pond`, `sky`, `space`, `terrarium`, `village`, `winter`, `zen`)
+- `src/renderer/modes/*.js` — Procedural 2D canvas worlds (`ants`, `aquarium`, `autumn`, `castle`, `cats`, `dark`, `dwarf`, `graveyard`, `lava`, `library`, `mushroom`, `neon`, `oasis`, `pond`, `sky`, `space`, `terrarium`, `winter`, `zen`)
 - `tools/tester/` — Browser Test Lab (`Test Lab.bat` / `npm run tester`) + headless smoke runner (`run-smoke.js`)
 
 ## Performance & Rendering Invariants (Non-Negotiable)

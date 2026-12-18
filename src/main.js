@@ -9,24 +9,42 @@ const openKofi = () => shell.openExternal(KOFI_URL).catch(() => { /* no browser 
 const selftest = (process.argv.find((a) => a.startsWith('--selftest=')) || '').split('=')[1];
 const startMode = (process.argv.find((a) => a.startsWith('--mode=')) || '').split('=')[1]; // test launcher can jump straight to a world
 const devWindowed = process.argv.includes('--windowed'); // don't attach, just show a normal window
+// debug switches for frame-pacing tests (session only, never saved)
+const argFps = +((process.argv.find((a) => a.startsWith('--fps=')) || '').split('=')[1]) || 0;
+const argScale = +((process.argv.find((a) => a.startsWith('--scale=')) || '').split('=')[1]) || 0;
+const argStrip = (process.argv.find((a) => a.startsWith('--strip=')) || '').split('=')[1] || '';
+const argEvent = (process.argv.find((a) => a.startsWith('--event=')) || '').split('=')[1] || ''; // debug: loop a world's big event
+const noPause = process.argv.includes('--nopause'), noGraphite = process.argv.includes('--no-graphite');
+const onlyPrimary = process.argv.includes('--primary-only'); // debug: one-monitor frame-time runs
+// Every monitor past the first runs in its own helper process (this same app, started with --helper=<displayId>).
+// One process per monitor gives each its own GPU process: with both monitors' windows in ONE GPU process, two active
+// screens dragged each other into stalls (Neon 2-mon: 111-140 fps, 21-49 ms hitches -> 144/144, 0 late, 7 ms).
+// The main process keeps the tray, settings, hotkeys and all polling and forwards everything a wallpaper needs.
+const helperId = (process.argv.find((a) => a.startsWith('--helper=')) || '').split('=')[1] || '';
+const singleProcess = process.argv.includes('--single-process'); // debug: old layout (all monitors in one process) for A/B tests
+const helperInbox = []; let helperOnMsg = null; // messages can arrive before the helper's window exists
+if (helperId) process.on('message', (m) => { if (helperOnMsg) helperOnMsg(m); else helperInbox.push(m); });
 
 // Keep Chromium lean: no network helpers, no native occlusion tracking (we do our own pausing).
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,MediaRouter,TranslateUI,AutofillServerCommunication');
+// Skia Graphite rasterises canvas paths on the GPU: busy vector worlds (the library) run ~2.4x faster on two
+// monitors and the GPU process uses less memory. Chromium falls back to Ganesh by itself where it is unsupported.
+if (!noGraphite) app.commandLine.appendSwitch('enable-features', 'SkiaGraphite');
 app.commandLine.appendSwitch('disable-background-networking');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-sync');
 app.commandLine.appendSwitch('no-default-browser-check');
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=128');
-app.commandLine.appendSwitch('renderer-process-limit', '1'); // both monitors share one renderer process (~40-60 MB less)
+if (!process.argv.includes('--multi-renderer')) app.commandLine.appendSwitch('renderer-process-limit', '1'); // both monitors share one renderer process (~40-60 MB less)
 
 app.setName('Sablja Alive Wallpaper');
 try { app.setAppUserModelId('com.sablja.alivewallpaper'); } catch { /* not windows */ }
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+if (!helperId && !app.requestSingleInstanceLock()) { app.quit(); }
 
 const nat = process.platform === 'win32' ? require('./native') : null;
 
 // ------------------------------------------------------------------ settings
-const defaults = { mode: 'islands', perMonitor: false, monitorModes: {}, favorites: [], rotateFavoritesOnly: false, userPaused: false, autoRotate: false, rotateMinutes: 10, ver: 2, fps: 60, scale: 0.75, mouse: true, humor: true, startup: false, lowPower: false, autoBattery: true };
+const defaults = { mode: 'aquarium', perMonitor: false, monitorModes: {}, favorites: [], rotateFavoritesOnly: false, userPaused: false, autoRotate: false, rotateMinutes: 10, ver: 2, fps: 60, scale: 0.75, mouse: true, humor: true, startup: false, lowPower: false, autoBattery: true };
 let settingsFile; let settings = { ...defaults };
 function loadSettings() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
@@ -42,9 +60,11 @@ function loadSettings() {
   settings.scale = Math.min(1, Math.max(0.4, settings.scale));
 }
 function saveSettings() { try { fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2)); } catch { /* ignore */ } }
+// A closed console pipe (app started from a shell that has since exited) must never crash the app.
+for (const s of [process.stdout, process.stderr]) s && s.on && s.on('error', () => {});
 function log(...a) {
   const line = '[' + new Date().toISOString() + '] ' + a.join(' ');
-  console.log(line);
+  try { console.log(line); } catch { /* no console (closed pipe) */ }
   try { fs.appendFileSync(path.join(app.getPath('userData'), 'log.txt'), line + '\n'); } catch { /* ignore */ }
 }
 
@@ -70,7 +90,7 @@ let locked = false, asleep = false, paused = false;
 function recomputePause() {
   let all = wallpapers.size > 0, woke = false;
   for (const e of wallpapers.values()) {
-    const p = !!(e.covered || locked || asleep || settings.userPaused);
+    const p = !!((e.covered && !noPause) || locked || asleep || settings.userPaused);
     if (p !== e.paused) { e.paused = p; if (!p) woke = true; if (!e.win.isDestroyed()) e.win.webContents.send('paused', p); }
     if (!p) all = false;
   }
@@ -97,22 +117,81 @@ function createWallpaper(display) {
   });
   const entry = { win, display, phys: physicalBounds(display), covered: false, paused: false };
   wallpapers.set(display.id, entry);
-  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { display: String(display.id), ...(selftest || process.argv.includes('--perf') ? { perf: '1' } : {}) } });
+  win.loadFile(path.join(__dirname, 'renderer', 'index.html'), { query: { display: String(display.id), ...(selftest || process.argv.includes('--perf') ? { perf: '1' } : {}), ...(argStrip ? { strip: argStrip } : {}), ...(argEvent ? { event: argEvent } : {}) } });
   win.once('ready-to-show', () => {
     win.showInactive();
+    if (helperId && process.send) process.send({ type: 'ready' });
     if (nat && !devWindowed) {
       const res = nat.attachWallpaper(win.getNativeWindowHandle(), entry.phys);
       log('attach display', display.id, JSON.stringify(entry.phys), JSON.stringify(res));
     }
     forceIcons = true;
   });
-  win.on('closed', () => wallpapers.delete(display.id));
+  // a rebuild creates the new window before the old one's 'closed' fires: only forget the entry if it is still ours
+  win.on('closed', () => { const cur = wallpapers.get(display.id); if (cur && cur.win === win) wallpapers.delete(display.id); });
 }
 
 function rebuildWallpapers() {
   for (const e of wallpapers.values()) { try { e.win.destroy(); } catch { /* */ } }
   wallpapers.clear();
-  for (const d of screen.getAllDisplays()) createWallpaper(d);
+  const prim = screen.getPrimaryDisplay().id;
+  for (const d of screen.getAllDisplays()) {
+    if (onlyPrimary && d.id !== prim) continue;
+    if (d.id === prim || singleProcess) createWallpaper(d); else createRemoteWallpaper(d);
+  }
+}
+
+// ---- helper processes (one per extra monitor). ntry.win is a stand-in with the three calls the rest of this file uses.
+const { spawn } = require('child_process');
+const PASS_ARGS = /^--(nopause|windowed|perf|no-graphite|strip=|event=)/;
+const helperCrashes = new Map();
+function createRemoteWallpaper(display) {
+  const own = process.argv.slice(app.isPackaged ? 1 : 2).filter((a) => PASS_ARGS.test(a));
+  const args = [...(app.isPackaged ? [] : [app.getAppPath()]), '--helper=' + display.id, ...own, ...(selftest ? ['--perf'] : [])];
+  const child = spawn(process.execPath, args, { stdio: ['ignore', 'ignore', 'ignore', 'ipc'], windowsHide: true });
+  let dead = false, killedByUs = false;
+  const send = (ch, p) => { if (!dead && child.connected) { try { child.send({ ch, p }); } catch { /* exiting */ } } };
+  const proxy = {
+    isDestroyed: () => dead,
+    webContents: { send },
+    destroy: () => { if (dead) return; killedByUs = true; send('__quit'); dead = true; setTimeout(() => { try { child.kill(); } catch { /* gone */ } }, 1500); }
+  };
+  const entry = { win: proxy, display, phys: physicalBounds(display), covered: false, paused: false, remote: true };
+  wallpapers.set(display.id, entry);
+  send('settings', effective(display.id));
+  child.on('message', (m) => {
+    if (!m) return;
+    if (m.type === 'ready') { forceIcons = true; send('paused', entry.paused); }
+    else if (m.type === 'call' && HELPER_CALLS[m.name]) HELPER_CALLS[m.name](...(m.args || []));
+  });
+  child.on('exit', (code) => {
+    dead = true;
+    const cur = wallpapers.get(display.id); if (cur && cur.win === proxy) wallpapers.delete(display.id);
+    if (killedByUs || quitting) return;
+    const n = (helperCrashes.get(display.id) || 0) + 1; helperCrashes.set(display.id, n);
+    log('helper exited', display.id, 'code', code, 'restart', n);
+    if (n <= 5) setTimeout(() => { const d = screen.getAllDisplays().find((x) => x.id === display.id); if (d && !wallpapers.has(d.id)) createRemoteWallpaper(d); }, 2000 * n);
+  });
+}
+// requests a helper's wallpaper page makes, carried out here in the main process
+const HELPER_CALLS = { 'set-mode': (id, d) => setMode(id, d), 'step-mode': (d) => stepMode(Number(d) || 1), 'trigger-big-event': () => sendAll('big-event'), 'update-settings': (p) => updateSettings(p), 'open-kofi': () => openKofi() };
+
+// helper side: one wallpaper window for one monitor; everything else comes from the main process
+let helperSettings = null, helperReady = null; const helperSettingsP = new Promise((r) => { helperReady = r; });
+function runHelper() {
+  const d = screen.getAllDisplays().find((x) => String(x.id) === helperId);
+  if (!d) { log('helper: no display', helperId); app.quit(); return; }
+  createWallpaper(d);
+  const entry = wallpapers.get(d.id);
+  helperOnMsg = (m) => {
+    if (!m) return;
+    if (m.ch === '__quit') { app.quit(); return; }
+    if (m.ch === 'settings') { helperSettings = m.p; helperReady(); }
+    if (!entry.win.isDestroyed()) entry.win.webContents.send(m.ch, m.p);
+  };
+  for (const m of helperInbox.splice(0)) helperOnMsg(m);
+  process.on('disconnect', () => app.quit()); // main process gone: never leave an orphan wallpaper behind
+  entry.win.on('closed', () => app.quit());
 }
 
 function sendAll(channel, payload) {
@@ -264,6 +343,8 @@ function trayIcon() {
 function buildTray() {
   if (!tray) { tray = new Tray(trayIcon()); tray.setToolTip('Sablja Alive Wallpaper'); tray.on('click', openSettings); tray.on('double-click', openSettings); }
   tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '☕  Support Sablja on Ko-fi', click: openKofi },
+    { type: 'separator' },
     ...MODES.map((m) => ({ label: `${m.emoji}  ${m.name}`, type: 'radio', checked: settings.mode === m.id, click: () => setMode(m.id) })),
     { type: 'separator' },
     { label: '✨  Trigger big event  (Ctrl+Alt+↑)', click: () => sendAll('big-event') },
@@ -273,8 +354,6 @@ function buildTray() {
     { label: 'Auto-rotate modes', type: 'checkbox', checked: settings.autoRotate, click: (i) => updateSettings({ autoRotate: i.checked }) },
     { label: 'Mouse interaction', type: 'checkbox', checked: settings.mouse, click: (i) => updateSettings({ mouse: i.checked }) },
     { label: 'Settings…', click: openSettings },
-    { type: 'separator' },
-    { label: '☕  Support on Ko-fi', click: openKofi },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() }
   ]));
@@ -304,17 +383,19 @@ function displayIdFor(sender) {
   for (const e of wallpapers.values()) if (!e.win.isDestroyed() && e.win.webContents === sender) return e.display.id;
   return null;
 }
-ipcMain.handle('get-init', (e) => ({
-  settings: settingsWin && e.sender === settingsWin.webContents ? settings : effective(displayIdFor(e.sender)),
+ipcMain.handle('get-init', async (e) => ({
+  settings: helperId ? (await helperSettingsP, helperSettings) :settingsWin && e.sender === settingsWin.webContents ? settings : effective(displayIdFor(e.sender)),
   modes: MODES,
   displays: displayList(),
   insets: insetsFor(e.sender)
 }));
-ipcMain.on('set-mode', (_e, id, displayId) => setMode(id, displayId));
-ipcMain.on('step-mode', (_e, delta) => stepMode(Number(delta) || 1));
-ipcMain.on('trigger-big-event', () => sendAll('big-event'));
-ipcMain.on('update-settings', (_e, patch) => updateSettings(patch));
-ipcMain.on('open-kofi', openKofi); // fixed URL only: the page can't make the app open arbitrary links
+// in a helper these go to the main process, which owns settings, modes and the other monitors
+const callMain = (name, fn) => (_e, ...args) => { if (helperId) { if (process.send) process.send({ type: 'call', name, args }); } else fn(...args); };
+ipcMain.on('set-mode', callMain('set-mode', (id, displayId) => setMode(id, displayId)));
+ipcMain.on('step-mode', callMain('step-mode', (delta) => stepMode(Number(delta) || 1)));
+ipcMain.on('trigger-big-event', callMain('trigger-big-event', () => sendAll('big-event')));
+ipcMain.on('update-settings', callMain('update-settings', (patch) => updateSettings(patch)));
+ipcMain.on('open-kofi', callMain('open-kofi', () => openKofi())); // fixed URL only: the page can't make the app open arbitrary links
 ipcMain.on('renderer-error', (_e, msg) => log('renderer error:', msg));
 
 // ------------------------------------------------------------------ boot
@@ -324,9 +405,13 @@ function logMetrics(tag) {
   log('metrics', tag, 'cpu%', cpu.toFixed(1), 'ramMB', mem.toFixed(0), 'procs', m.map((p) => p.type + ':' + p.cpu.percentCPUUsage.toFixed(1)).join(','));
 }
 
+let quitting = false;
 app.whenReady().then(() => {
+  if (helperId) { runHelper(); return; }
   loadSettings();
   if (startMode && MODES.some((m) => m.id === startMode)) settings.mode = startMode; // session-only override (no save)
+  if (argFps) settings.fps = argFps;
+  if (argScale) settings.scale = argScale;
   try { onBattery = powerMonitor.isOnBatteryPower(); } catch { /* desktop */ }
   log('start', 'electron', process.versions.electron, 'mode', settings.mode, 'selftest', selftest || 'off');
   rebuildWallpapers();
@@ -352,5 +437,5 @@ app.whenReady().then(() => {
     setTimeout(() => app.quit(), n * 1000);
   }
 });
-app.on('window-all-closed', (e) => { if (!selftest) e.preventDefault(); });
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('window-all-closed', (e) => { if (!selftest && !helperId) e.preventDefault(); });
+app.on('will-quit', () => { quitting = true; if (helperId) return; globalShortcut.unregisterAll(); for (const e of wallpapers.values()) if (e.remote) e.win.destroy(); });
