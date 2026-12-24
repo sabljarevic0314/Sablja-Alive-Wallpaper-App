@@ -1,16 +1,16 @@
 # Sablja Alive Wallpaper
 
 A live wallpaper for Windows that **reacts to your real desktop icons and your mouse**.
-Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a planet...). Built with Electron.
+Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a planet...). A small native app written in Rust.
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/sabljarevic)
 
-## What's new in 2.0
+## What's new in 3.0
 
-- New world: **Wizard's Library**
-- Redesigned worlds with richer backdrops, creatures and events
-- New cursors and click effects for each world
-- Updated world previews in Settings
+- Rewritten as a native app: the browser engine around the wallpaper is gone, so it is one process instead of eight and uses less memory and graphics power
+- Smoother: every monitor is drawn at its own refresh rate
+- Much smaller download
+- Same 19 worlds, same settings. If you use a different world per monitor, you may have to pick them again once
 
 ## Features
 
@@ -25,19 +25,21 @@ Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a 
 **Sablja Alive Wallpaper** is available for **free (with an optional donation)** on:
 - **[Microsoft Store](https://apps.microsoft.com/detail/9NVF7TD24LMP)**
 - **itch.io**
-- **GitHub Releases** — download **`SabljaAliveWallpaper-Setup.exe`** (or **`SabljaAliveWallpaper.msix`**) from the [latest release](../../releases/latest) and run it.
+- **GitHub Releases** — download **`SabljaAliveWallpaper-Setup.exe`** from the [latest release](../../releases/latest) and run it. It updates an older version in place.
 
 ## Run from source
 
+Needs [Rust](https://rustup.rs), the Visual Studio Build Tools (C++) and Windows 10 or 11.
+
 ```powershell
-npm install                              # first time only
-node node_modules/electron/install.js    # first time only (downloads the Electron binary)
-npm run build                            # packages dist\Sablja Alive Wallpaper-win32-x64\SabljaAliveWallpaper.exe
+cd native
+cargo run --release
 ```
 
-Then run `Test Wallpaper.bat --build` (rebuilds and launches the packaged exe; without `--build` it runs the live source). The packaged build shows up in
-**Task Manager as "Sablja Alive Wallpaper"** with its own icon (not "Electron"). `npm start` runs the dev build instead.
-A tray icon (the Sablja cat peeking over the S) appears: right-click to switch worlds, double-click for settings. `Ctrl+Alt+→` / `←` cycles worlds.
+A tray icon (the Sablja cat peeking over the S) appears: right-click to switch worlds, click for settings. `Ctrl+Alt+→` / `←` cycles worlds.
+
+The older Electron version in `src/` is still used to develop and test worlds (`npm install`, then `npm start` or the Test Lab below).
+Both versions run the same world files.
 
 ## Merged units (no more stacked sprites)
 
@@ -78,57 +80,38 @@ Every world has a rare big event. Press `Ctrl+Alt+Up` to play the current one ri
 | OS | Windows 10 version 1809, 64-bit | Windows 11, 64-bit |
 | Processor | 64-bit dual-core, 2 GHz | Quad-core, 2.5 GHz or better |
 | Memory | 4 GB | 8 GB or more |
-| Graphics | DirectX 11 integrated | DirectX 12 integrated or dedicated |
-| Disk space | 500 MB | 500 MB |
+| Graphics | Any with DirectX 12 support | DirectX 12 integrated or dedicated |
+| Disk space | 150 MB | 150 MB |
 | Display | 1280x720 | 1920x1080 or higher |
 
-## Performance (lightweight by design)
+The settings window uses the Microsoft Edge WebView2 Runtime, which is part of Windows 11 and of most Windows 10 PCs. Without it, everything is still in the tray menu.
 
-- **60 fps default** (15 / 20 / 30 / 60 / 120 in settings). The loop is vsync-aligned (`requestAnimationFrame` + frame skipping to hit the cap exactly).
-  A `setTimeout` loop looks choppy on Windows (15.6 ms timer ticks drift against the refresh), and 30 fps looks choppy on 120 Hz screens.
-  Measured on a 120 Hz display: exactly 60.0 fps, ~1-2 ms draw time per frame, ~6 % of one core in total. Idle (zero cost) when paused.
-- **Render quality 75% of screen resolution by default**, never above 1 backing pixel per CSS pixel.
-- **Fully idle** (no drawing, ~no polling) while a maximised/fullscreen window covers the desktop, the PC is locked, or it is asleep.
-- Icons polled ~1 s, backing off to 4 s while nothing changes, and only re-sent to the renderer when they change.
-  Mouse is polled only while rendering is active, slower at low fps, and only forwarded while the cursor is over the desktop.
-- Static backgrounds, sprites, glows and vignettes are pre-rendered to offscreen canvases. No `shadowBlur`, no per-frame gradients for glows.
+## Performance
+
+- **60 fps by default** (15 / 20 / 30 / 60 / 120 in settings), in step with each monitor's refresh rate.
+- **Render quality 75% of screen resolution by default.** Lower it to save graphics power and memory.
+- **Fully idle** while a maximised or fullscreen window covers the desktop, the PC is locked, or it is asleep.
 - **Low power mode** (tray or settings): 15 fps at half resolution. **Battery saver** (on by default): caps to 30 fps / 60% resolution on battery.
-- Only the wallpaper windows (one per monitor) stay alive; the settings window is created on demand and destroyed on close.
-  Chromium background networking, component updates and sync are disabled; JS heap is capped at 128 MB.
+- The settings window only exists while it is open.
 
-**Measured** (Windows 11, 2 monitors, one covered by a maximised window so only one was rendering; 30 fps, 75% scale,
-`app.getAppMetrics()` after ~25 s of running; CPU is % of one core, RAM is the summed working set of all Electron processes,
-which over-counts memory shared between them):
+Measured on Windows 11 with a Radeon RX 6700 XT, 2560x1440 at 144 Hz + 1920x1080 at 60 Hz, both drawing, 60 fps setting, 75% quality
+(CPU is % of one core):
 
-| Mode | CPU (all processes) | RAM |
-|------|--------------------|-----|
-| Darkness | ~1.1 % | ~570 MB |
+| World | CPU 2.0 → 3.0 | GPU 2.0 → 3.0 | RAM 2.0 → 3.0 | Video memory 2.0 → 3.0 |
+|------|------|------|------|------|
+| Aquarium | 118 → 66 % | 34 → 18 % | 294 → 220 MB | 501 → 419 MB |
+| Wizard's Library | 57 → 26 % | 18 → 12 % | 293 → 220 MB | 440 → 277 MB |
+| Cat Laser | 116 → 108 % | 28 → 22 % | 314 → 211 MB | 388 → 159 MB |
 
-Those runs rendered an empty monitor (your icons were on the covered one), so a desktop full of icons will cost somewhat more.
-RAM is the weak spot: an Electron app costs a few hundred MB. If that matters, use Low power mode or ask for a native renderer.
-
-## Memory: is ~200 MB good?
-
-Measured on the packaged exe, **2 monitors (2560x1440 + 1920x1080) both rendering**, summing *private* bytes of every
-`SabljaAliveWallpaper.exe` process after ~25 s: **~360-420 MB** (Darkness 376, Sky 363, Space 387,
-Aquarium ~590 because of its many fish/decor sprites). Roughly half of that is the GPU process holding the screen-sized
-backdrops, the rest is Chromium itself (browser ~45 MB, utility ~12 MB, renderer ~50 MB).
-For a **single monitor** expect roughly 250-300 MB. So 200 MB total is not realistic for an Electron app with two big
-canvases; for comparison Lively / Wallpaper Engine web wallpapers sit in the same 150-400 MB range.
-What was done to shrink it: big cached backdrops + terrain are stored at the render scale (default 75%), blur is done by
-down/up-sampling instead of canvas `filter` (which allocated hundreds of MB of temporaries), JS heap capped at 128 MB,
-unused Chromium services disabled. Lower **Render quality** or enable **Low power mode** to save more. A native (non-Chromium)
-renderer would be the only way to get under ~100 MB.
+Part of the saving is that 2.0 drew 72 fps on the 60 Hz monitor.
 
 ## How it works
 
-- `src/native.js` (koffi, no compiling): parents the window to Progman's `WorkerW` so it sits behind the
-  icons (Windows 11 24H2 layout supported), reads icon rectangles + names from Explorer's `SysListView32`
-  via cross-process memory, and polls the global cursor / mouse button.
-- One wallpaper window per monitor; each monitor only gets the icons that sit on it.
-- Rendering pauses automatically while a maximised / fullscreen window covers the desktop.
-- Mouse only reacts while the cursor is over the actual desktop (not over other windows).
 - `src/renderer/modes/*.js` — one file per world, drawn procedurally on a 2D canvas (no asset downloads).
+- `native/` — the app: runs those files in V8 and draws their canvas commands with Skia on Direct3D 12. No browser.
+- One wallpaper window per monitor, parented to Progman's `WorkerW` so it sits behind the icons (Windows 11 24H2 layout supported).
+  Icon rectangles and names are read from Explorer's `SysListView32`; each monitor only gets the icons that sit on it.
+- Mouse only reacts while the cursor is over the actual desktop (not over other windows).
 
 ## Dev tools
 
@@ -138,7 +121,7 @@ npm run preview              # http://localhost:5173/index.html?mode=aquarium  (
 npm run selftest             # attach to the real desktop for 8 seconds, then quit
 ```
 
-Settings live in `%APPDATA%\sablja-alive-wallpaper\settings.json`; log in `log.txt` next to it.
+Settings live in `%APPDATA%\Sablja Alive Wallpaper\settings.json`; log in `log.txt` next to it.
 
 ## Testing
 
@@ -172,12 +155,11 @@ add it to `index.html` and `src/modes-meta.js`. `E.icons` has every icon (`cx, c
 
 ## Build the installer
 
-Needs Inno Setup 6.
+Needs Inno Setup 6. The version comes from `native/Cargo.toml`.
 
 ```powershell
-npm run build        # packages the app
-npm run installer    # -> dist\SabljaAliveWallpaper-Setup.exe
-npm run msix         # -> dist\SabljaAliveWallpaper.msix (needs the Windows SDK)
+npm run installer    # -> native\target\installer\SabljaAliveWallpaper-Setup.exe
+npm run msix         # -> dist\SabljaAliveWallpaper.msix (Microsoft Store package, needs the Windows SDK)
 ```
 
 ## Licence

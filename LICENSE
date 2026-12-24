@@ -98,10 +98,11 @@ to this license. If you do not agree, do not install or use the Software.
 
 9. THIRD-PARTY COMPONENTS
 
-   The Software is built with Electron and Chromium (MIT, BSD and related
-   licenses) and koffi (MIT license). Those components remain under their own
-   licenses, whose texts are included in the installation folder (LICENSE,
-   LICENSES.chromium.html and resources\app\node_modules\koffi\LICENSE.txt). This license covers everything else in the Software.
+   The Software includes V8 and Skia (BSD licenses), Microsoft runtime files and
+   other open-source libraries (MIT, BSD, Apache 2.0, Unicode and similar
+   licenses). Those components remain under their own licenses, whose texts are
+   included in the installation folder (THIRD-PARTY-NOTICES.txt). This license
+   covers everything else in the Software.
 
 
 10. GENERAL

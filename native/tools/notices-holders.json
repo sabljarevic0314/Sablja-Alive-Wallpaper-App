@@ -1,0 +1,8 @@
+{
+  "v8": "Copyright (c) 2018-2019 the Deno authors",
+  "skia-safe": "Copyright (c) 2019 LongYinan & Armin Sander\nCopyright (c) 2019 rust-skia Contributors",
+  "skia-bindings": "Copyright (c) 2019 LongYinan & Armin Sander\nCopyright (c) 2019 rust-skia Contributors",
+  "webview2-com": "Copyright (c) 2021 Bill Avery",
+  "webview2-com-macros": "Copyright (c) 2021 Bill Avery",
+  "webview2-com-sys": "Copyright (c) 2021 Bill Avery"
+}

@@ -1,5 +1,5 @@
 // Builds a Microsoft Store-ready MSIX package -> dist/SabljaAliveWallpaper.msix
-// Run `npm run build` first, then `npm run msix`.
+// Packs the native (Rust) app: run `npm run installer` first, then `npm run msix`. The version comes from native/Cargo.toml.
 // Before uploading to Microsoft Partner Center, update installer/msix.json with the exact
 // identityName, publisher (CN=...), and publisherDisplayName shown in Partner Center -> Product Identity.
 'use strict';
@@ -8,14 +8,13 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const root = path.join(__dirname, '..');
-const pkg = require(path.join(root, 'package.json'));
 const cfg = require(path.join(root, 'installer', 'msix.json'));
-const srcApp = path.join(root, 'dist', 'Sablja Alive Wallpaper-win32-x64');
+const srcApp = path.join(root, 'native', 'target', 'installer-files');
 const stage = path.join(root, 'build', 'msix-stage');
 const outMsix = path.join(root, 'dist', 'SabljaAliveWallpaper.msix');
 
 if (!fs.existsSync(path.join(srcApp, 'SabljaAliveWallpaper.exe'))) {
-  console.error('Packaged app not found in dist/. Run `npm run build` first.');
+  console.error('App files not found. Run `npm run installer` first.');
   process.exit(1);
 }
 
@@ -39,14 +38,14 @@ if (!makeappx) {
   process.exit(1);
 }
 
-const verParts = String(pkg.version || '1.0.0').split('.').map((n) => parseInt(n, 10) || 0);
+const verParts = fs.readFileSync(path.join(root, 'native', 'Cargo.toml'), 'utf8').match(/^version = "([^"]+)"/m)[1].split('.').map((n) => parseInt(n, 10) || 0);
 while (verParts.length < 4) verParts.push(0);
 const msixVer = verParts.slice(0, 4).join('.');
 
 fs.rmSync(stage, { recursive: true, force: true });
 fs.mkdirSync(path.join(stage, 'Assets'), { recursive: true });
 
-// Copy packaged Electron app into stage/app
+// Copy the app into stage/app
 console.log('Copying packaged app to MSIX staging directory...');
 fs.cpSync(srcApp, path.join(stage, 'app'), { recursive: true });
 
