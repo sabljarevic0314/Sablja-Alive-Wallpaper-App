@@ -77,6 +77,34 @@ impl Settings {
     }
 }
 
+/// Installed from the Microsoft Store (MSIX)?
+pub fn packaged() -> bool {
+    let mut n = 0u32;
+    let r = unsafe { windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName(&mut n, None) };
+    r != windows::Win32::Foundation::APPMODEL_ERROR_NO_PACKAGE
+}
+
+/// "Start with Windows" for the Store version: Windows ignores a packaged app's Run entry, the package has a startup task instead
+/// (TaskId in tools/msix.js). `done` gets what Windows really does: a task the user switched off in Task Manager or Windows
+/// Settings can only be switched on there, so `clicked` opens that page.
+pub fn store_startup(on: bool, clicked: bool, done: impl FnOnce(bool) + Send + 'static) {
+    use windows::ApplicationModel::{StartupTask, StartupTaskState as S};
+    std::thread::spawn(move || {
+        let run = || -> windows::core::Result<bool> {
+            let t = StartupTask::GetAsync(&HSTRING::from("SabljaStartup"))?.join()?;
+            let mut s = t.State()?;
+            if on && s == S::Disabled { s = t.RequestEnableAsync()?.join()?; }
+            if !on && clicked && s == S::Enabled { t.Disable()?; s = t.State()?; }
+            if on && clicked && s == S::DisabledByUser {
+                unsafe { windows::Win32::UI::Shell::ShellExecuteW(None, w!("open"), w!("ms-settings:startupapps"), None, None, windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL); }
+            }
+            crate::log(&format!("start with Windows: wanted {on}, Windows says {}", s.0));
+            Ok(s == S::Enabled || s == S::EnabledByPolicy)
+        };
+        match run() { Ok(v) => done(v), Err(e) => crate::log(&format!("start with Windows: {e}")) }
+    });
+}
+
 /// The per-user "start with Windows" entry. Builds inside a target\ folder never register themselves.
 /// Same entry name as the Electron version, so its setting (and a choice made in Task Manager) carries over.
 const RUN_NAME: windows::core::PCWSTR = w!("com.sablja.alivewallpaper");

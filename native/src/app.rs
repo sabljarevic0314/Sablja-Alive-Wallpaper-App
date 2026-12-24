@@ -20,6 +20,7 @@ const MAIN_CLASS: PCWSTR = w!("SabljaAliveWallpaperMain");
 pub const WM_TRAY: u32 = WM_APP + 1;
 pub const WM_REBUILD: u32 = WM_APP + 2; // wparam: delay in ms
 pub const WM_OPEN: u32 = WM_APP + 3; // a second start of the app: show the settings
+pub const WM_STARTUP: u32 = WM_APP + 5; // Store version: wparam says whether Windows starts the app
 pub const WM_LOST: u32 = WM_APP + 4; // a wallpaper thread stopped (graphics driver restarted...)
 const T_REBUILD: usize = 1;
 const T_ROTATE: usize = 2;
@@ -98,11 +99,16 @@ impl Shared {
             let mut s = self.settings.lock().unwrap();
             if let Some(o) = patch.as_object() { for (k, v) in o { s.set(k, v.clone()); } }
             s.save();
-            if patch.get("startup").is_some() { crate::settings::run_at_login(s.flag("startup")); }
+            if patch.get("startup").is_some() { self.startup(s.flag("startup"), true); }
         }
         self.recompute_pause();
         self.push_settings();
         rotation(self);
+    }
+    fn startup(&self, on: bool, clicked: bool) {
+        if !crate::settings::packaged() { if clicked { crate::settings::run_at_login(on); } return; }
+        let main = self.main.load(Relaxed);
+        crate::settings::store_startup(on, clicked, move |v| unsafe { let _ = PostMessageW(Some(HWND(main as *mut _)), WM_STARTUP, WPARAM(v as usize), LPARAM(0)); });
     }
     fn recompute_pause(&self) {
         let off = self.locked.load(Relaxed) || self.asleep.load(Relaxed) || self.settings.lock().unwrap().flag("userPaused");
@@ -299,6 +305,11 @@ unsafe extern "system" fn proc_main(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
     match msg {
         WM_TRAY => match lp.0 as u32 { WM_LBUTTONUP => ui::open(sh), WM_RBUTTONUP => tray_menu(&sh), _ => {} },
         WM_OPEN => ui::open(sh),
+        WM_STARTUP => { // the checkbox shows what Windows really does
+            let v = wp.0 != 0;
+            { let mut s = sh.settings.lock().unwrap(); if s.flag("startup") == v { return LRESULT(0); } s.set("startup", json!(v)); s.save(); }
+            sh.push_settings();
+        }
         WM_HOTKEY => match wp.0 { 1 => sh.step_mode(1), 2 => sh.step_mode(-1), 3 => sh.big_event(), _ => {} },
         WM_REBUILD => later(wp.0 as u32),
         WM_LOST => {
@@ -393,6 +404,8 @@ pub fn run() -> i32 {
         tray(&sh, icon, true);
         rebuild();
         rotation(&sh);
+        let on = sh.settings.lock().unwrap().flag("startup");
+        sh.startup(on, false);
         for (id, key) in [(1, VK_RIGHT), (2, VK_LEFT), (3, VK_UP)] {
             if RegisterHotKey(Some(main), id, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, key.0 as u32).is_err() { log("a Ctrl+Alt+arrow hotkey is taken by another program"); }
         }
