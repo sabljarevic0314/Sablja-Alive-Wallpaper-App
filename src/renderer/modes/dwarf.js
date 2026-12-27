@@ -470,7 +470,7 @@ Modes.dwarf = function (E) {
     const m = E.mouse;
     for (const b of bats) {
       b.ph += dt;
-      if (b.state === 'hang') { if (m.power > 0.3 && U.dist(m.x, m.y, b.hx, b.hy) < 90) { b.state = 'fly'; b.t = U.rand(5, 9); b.vx = U.rand(-60, 60); b.vy = U.rand(40, 80); if (quipCool < 0 && Math.random() < 0.3) { E.say(b.hx, b.hy + 20, U.pick(['some of us work nights!', 'lights OFF, this is a bat dormitory', 'you woke the whole colony. happy?']), 1.8); quipCool = 6; } } }
+      if (b.state === 'hang') { if (m.power > 0.3 && U.dist(m.x, m.y, b.hx, b.hy) < 90) { b.state = 'fly'; b.t = U.rand(5, 9); b.vx = U.rand(-60, 60); b.vy = U.rand(40, 80); if (quipCool < 0 && Math.random() < 0.3) { E.say(b.hx, b.hy + 20, Quip('dwarf.bat'), 1.8); quipCool = 6; } } }
       else { b.t -= dt; const tx = b.t > 1.5 ? b.hx + Math.cos(b.ph * 2.3) * 60 : b.hx, ty = b.t > 1.5 ? b.hy + 20 + Math.sin(b.ph * 3.1) * 16 : b.hy; b.vx += (tx - b.x) * 3 * dt; b.vy += (ty - b.y) * 3 * dt; b.vx *= 1 - dt * 1.5; b.vy *= 1 - dt * 1.5; b.x += b.vx * dt; b.y += b.vy * dt; if (b.t < 0 && U.dist(b.x, b.y, b.hx, b.hy) < 6) { b.state = 'hang'; b.x = b.hx; b.y = b.hy; } }
     }
   }
@@ -484,7 +484,7 @@ Modes.dwarf = function (E) {
     // smoke from the nostrils + snore
     for (let k = 0; k < 2; k++) { const u = (t * 0.35 + k * 0.5) % 1; g.fillStyle = `rgba(235,200,190,${0.32 * Math.sin(u * Math.PI)})`; U.circle(g, x - (162 + u * 30) * s, dy - lift_ + (2 - u * 40) * s, (3 + u * 9) * s); g.fill(); }
     if (!stir) { g.fillStyle = 'rgba(255,230,200,.85)'; g.font = '700 12px "Segoe UI", sans-serif'; g.textAlign = 'left'; for (let k = 0; k < 3; k++) { const v = (t * 0.4 + k / 3) % 1; g.globalAlpha = Math.sin(v * Math.PI); g.fillText('Z', x - (112 - v * 26) * s + k * 3, dy - (36 + v * 46) * s); } g.globalAlpha = 1; }
-    else if (quipCool < 0) { E.say(x - 100 * s, dy - 60 * s, U.pick(['I can smell a burglar. and lantern oil.', 'every coin is counted. twice.', 'touch the gold and you become the gold', 'five more centuries, then I get up']), 2.4); quipCool = 8; }
+    else if (quipCool < 0) { E.say(x - 100 * s, dy - 60 * s, Quip('dwarf.dragon'), 2.4); quipCool = 8; }
   }
   function drawTunnelLife(g, t) {
     g.save(); g.globalCompositeOperation = 'lighter';
@@ -562,7 +562,7 @@ Modes.dwarf = function (E) {
       else { d.wait -= dt; if (!d.next && !d.goal && clearance(d, h, d.x) < 24) d.wait = Math.min(d.wait, 0); /* someone is standing here: move along */ if (d.wait < 0 && !d.next && !d.goal) { const thing = Math.random() < 0.6 ? findThing(d, h) : null; if (thing) { d.goal = thing; d.tx = thing.x; d.wait = 0; if (thing.kind === 'dance' && Math.random() < 0.7) party(h, thing.x); } }
       if (d.wait < 0 && !d.next && !d.goal) { const opts = tunnels.filter((q) => (q.a === h || q.b === h) && tunnelFree(d, q, q.a === h ? 1 : -1)); if (opts.length && Math.random() < 0.6) { const q = U.pick(opts), fromA = q.a === h; const [ex] = routePoint(q, fromA ? 0 : 1); d.tx = ex; d.next = { t: q, dir: fromA ? 1 : -1 }; } else { d.tx = freeX(d, h); d.next = null; } d.wait = U.rand(1.5, 5); } }
       if (d.next && Math.abs(d.tx - d.x) <= 3 && doorClear(d.next.t, d.next.dir)) { d.route = d.next; d.u = d.next.dir > 0 ? 0 : 1; d.next = null; d.hall = null; }
-      if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(d.x, d.y - 40, U.pick(['we dug too deep. again. worth it.', 'my beard has its own pension plan', 'who drank my ale? it was me. I forgive me.', 'an honest day of hitting rocks', 'elves would have put a fountain here', 'more halls, more icons']), 2.4); quipCool = 9; }
+      if (quipCool < 0 && Math.random() < dt * 0.02) { E.say(d.x, d.y - 40, Quip('dwarf.miner'), 2.4, d); quipCool = 9; }
     }
     // minecarts shuttle on the level stretches of rail (never up a ladder, never into a hall)
     if (carts.length < Math.min(3, rails.length) && Math.random() < dt * 0.3) { const q = U.pick(rails); if (!carts.some((c) => c.r === q)) carts.push({ r: q, x: U.rand(q.x0, q.x1), y: q.y, dir: Math.random() < 0.5 ? 1 : -1, load: U.pick(['gold', 'gems', 'coal']), a: 0 }); }
@@ -588,7 +588,7 @@ Modes.dwarf = function (E) {
     for (let i = rubble.length - 1; i >= 0; i--) { const p = rubble[i]; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; if (p.y > p.floor) { p.y = p.floor; p.vy *= -0.3; p.vx *= 0.6; p.rest += dt; } if (p.rest > 4) rubble.splice(i, 1); }
     for (let i = dust.length - 1; i >= 0; i--) { const p = dust[i]; p.t += dt; p.r += dt * 30; if (p.t > 1.4) dust.splice(i, 1); }
     pick.swing = Math.max(0, pick.swing - dt * 3.2);
-    for (let i = flyGems.length - 1; i >= 0; i--) { const f = flyGems[i]; f.t += dt; if (f.t >= f.dur) { flyGems.splice(i, 1); const c = f.cart; if (c && carts.includes(c)) { (c.mined = c.mined || []).push(f.c); c.wait = 0.4; if (c.mined.length >= 5 && !c.full) { c.full = true; c.dir = (c.x - c.r.x0 < c.r.x1 - c.x) ? -1 : 1; if (quipCool < 1) { E.say(c.x, c.y - 40, U.pick(['cart full! roll out!', 'that is a dwarf pension right there', 'mind your toes, rich cart coming through']), 2.2); quipCool = 6; } } } else loot.push({ x: f.x1, y: f.y1, vy: -80, t: 0, c: f.c, glow: 'rgba(255,230,160,A)', floor: f.y1 + 30 }); } }
+    for (let i = flyGems.length - 1; i >= 0; i--) { const f = flyGems[i]; f.t += dt; if (f.t >= f.dur) { flyGems.splice(i, 1); const c = f.cart; if (c && carts.includes(c)) { (c.mined = c.mined || []).push(f.c); c.wait = 0.4; if (c.mined.length >= 5 && !c.full) { c.full = true; c.dir = (c.x - c.r.x0 < c.r.x1 - c.x) ? -1 : 1; if (quipCool < 1) { E.say(c.x, c.y - 40, Quip('dwarf.cart'), 2.2, c); quipCool = 6; } } } else loot.push({ x: f.x1, y: f.y1, vy: -80, t: 0, c: f.c, glow: 'rgba(255,230,160,A)', floor: f.y1 + 30 }); } }
     for (let i = loot.length - 1; i >= 0; i--) { const p = loot[i]; p.t += dt; p.vy += 500 * dt; p.y = Math.min(p.floor, p.y + p.vy * dt); if (p.t > 6) loot.splice(i, 1); }
   }
 
@@ -618,13 +618,13 @@ Modes.dwarf = function (E) {
     if (E.icons.some((ic) => !ic.dying && Math.abs(ic.cx - T.x) < TR * 1.3 + 46 && ic.cy + 70 > lavaLine() - TR * 1.75)) { splash(T.x, 14, 90); troll = null; T.alarm = false; DwarfDemon.free(); return; } // icons moved here: it dives back under
     if (T.state === 'crack') { if (Math.random() < dt * (3 + T.t * 4)) splash(T.x, 1, 40); // the lake starts to boil
       if (T.t > 2.8) { T.state = 'burst'; T.t = 0; splash(T.x, 46, 130);
-        if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, U.pick(['DEMON! Sound the horn! Grab your axes!', 'Something is swimming. In the LAVA.', 'Who dug too deep? Nobody? Then who invited THAT?']), 3); quipCool = 6; } } }
+        if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, Quip('dwarf.demon'), 3, T); quipCool = 6; } } }
     else if (T.state === 'burst') { T.alarm = T.t > 0.6; if (T.t > 1.2) { T.state = 'roar'; T.t = 0; } }
     else if (T.state === 'roar') { if (Math.random() < dt * 4 && halls.length) { const h = U.pick(halls); drips.push({ x: U.rand(h.x0 + 20, h.x1 - 20), y: h.ceil + 8, vy: 0, floor: h.floor }); }
-      if (T.t > 4.5 && !T.lit) { T.lit = true; flare = 1; if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, U.pick(['Light every torch! Demons hate a well-lit room!', 'Lanterns UP, lads! Show it some sunshine!', 'All torches! Blind the big ember!']), 3); quipCool = 6; } }
-      if (T.t > 6.5) { T.state = 'flinch'; T.t = 0; if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, U.pick(['Too bright! Who puts this many torches in a MOUNTAIN?', 'My eyes! Fine, keep your gold, shiny little men.', 'I will return. When it is DARKER.']), 3); quipCool = 6; } } }
+      if (T.t > 4.5 && !T.lit) { T.lit = true; flare = 1; if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, Quip('dwarf.torches'), 3, T); quipCool = 6; } }
+      if (T.t > 6.5) { T.state = 'flinch'; T.t = 0; if (quipCool < 0) { E.say(T.x, T.y - TR * 1.3, Quip('dwarf.flinch'), 3, T); quipCool = 6; } } }
     else if (T.state === 'flinch') { if (T.t > 2.2) { T.state = 'back'; T.t = 0; splash(T.x, 24, 80); } }
-    else if (T.state === 'back') { if (T.t > 2) { T.state = 'seal'; T.t = 0; T.alarm = false; if (quipCool < 0) { E.say(T.x, T.y - TR, U.pick(['And STAY out! Ale for everyone!', 'Somebody brick that up before lunch.', 'Worst. Neighbour. Ever.']), 2.6); quipCool = 6; } } }
+    else if (T.state === 'back') { if (T.t > 2) { T.state = 'seal'; T.t = 0; T.alarm = false; if (quipCool < 0) { E.say(T.x, T.y - TR, Quip('dwarf.sealed'), 2.6, T); quipCool = 6; } } }
     else if (T.state === 'seal') { if (T.t > 2) { troll = null; DwarfDemon.free(); } }
   }
   // the Pit Beast (dwarf-demon.js) comes up out of the lake: the lava domes and boils, its horns break the surface,
@@ -750,7 +750,7 @@ Modes.dwarf = function (E) {
     const f = { x0: x, y0: y, x1: x, y1: y + 30, c: col, t: 0, dur: 0.75, h: 70, cart: c || null };
     f.tx = () => (f.cart && carts.includes(f.cart) ? f.cart.x : f.x1); f.ty = () => (f.cart && carts.includes(f.cart) ? f.cart.y - 22 : f.y1);
     flyGems.push(f); if (c) c.wait = Math.max(c.wait || 0, 0.9);
-    if (quipCool < 0 && Math.random() < 0.4) { E.say(x, y - 30, U.pick(['ooh, shiny', 'into the cart with you', 'the mountain gives, the dwarf takes']), 1.8); quipCool = 6; }
+    if (quipCool < 0 && Math.random() < 0.4) { E.say(x, y - 30, Quip('dwarf.click'), 1.8); quipCool = 6; }
   }
   return { dbg: () => ({ spots, halls, tunnels, dwarves, carts, rails, lift, troll, summon(k) { if (k === 'troll') trollT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

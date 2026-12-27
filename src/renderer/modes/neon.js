@@ -12,10 +12,9 @@ Modes.neon = function (E) {
   const TAU = U.TAU;
   const NEON = ['#ff2bd6', '#00e5ff', '#ffe600', '#7cff4f', '#ff5a3c', '#b56bff', '#ff3d7f', '#38ffd1'];
   const RGB = { '#ff2bd6': '255,43,214', '#00e5ff': '0,229,255', '#ffe600': '255,230,0', '#7cff4f': '124,255,79', '#ff5a3c': '255,90,60', '#b56bff': '181,107,255', '#ff3d7f': '255,61,127', '#38ffd1': '56,255,209' };
-  const VSIGNS = ['ラーメン', 'ネオン', '電脳街', '酒場', 'ホテル', '寿司', 'カラオケ', '夜市', '未来', 'サイバー', '薬局', '24時間'];
-  const HSIGNS = ['NOODLES', 'BUY RAM', '404 CAFE', 'CTRL+Z', 'HOTEL ∞', 'SABLJA', 'PING 1ms', 'DEFRAG', 'SUSHI', 'NO SIGNAL', 'OPEN 25/7', 'CYBER BAR', 'PACHINKO', 'DATA BANK'];
-  const ADS = ['BUY MORE RAM', 'YOUR ICONS DESERVE BETTER', 'NOW WITH 20% MORE NEON', 'CLEAN YOUR DESKTOP', 'SABLJA CORP: WE OWN THE SKY', 'FREE COOKIES (TRACKING)', 'UPGRADE YOUR EYES TODAY'];
-  const JP = '"Yu Gothic UI", "Yu Gothic", Meiryo, "MS Gothic", sans-serif';
+  const VSIGNS = Text.has('neon.vertical') ? Text.list('neon.vertical') : ['ラーメン', 'ネオン', '電脳街', '酒場', 'ホテル', '寿司', 'カラオケ', '夜市', '未来', 'サイバー', '薬局', '24時間'];
+  const ADS = Text.list('neon.ads');
+  const JP = Text.lang === 'zh' || Text.lang === 'ko' ? Text.font : '"Yu Gothic UI", "Yu Gothic", Meiryo, "MS Gothic", sans-serif';
   let bg = null, bgKey = '', towers = [], wires = [], billboards = [], vsigns = [], hsigns = [], cars = [], streams = [], peds = [], vents = [], steam = [], stall = null;
   let blimp = null, train = null, trainT = 8, police = null, policeT = 20, surge = 0, quipCool = 6, drone = { x: 0, y: 0 };
   const streetY = () => E.h - (E.safeBottom || 0) - 34;
@@ -311,9 +310,9 @@ Modes.neon = function (E) {
   function bay(g, t) { const p = (m, rad) => { g.beginPath(); for (const ic of t.c.icons) g.roundRect(ic.cx - 47 - m, ic.cy - 40 - m, 94 + m * 2, 112 + m * 2, rad); };
     p(5.5, 9); g.fillStyle = `rgba(${RGB[t.col]},.55)`; g.fill(); p(4, 8); g.fillStyle = '#080616'; g.fill();
     g.save(); p(4, 8); g.clip(); g.strokeStyle = 'rgba(160,150,255,.075)'; g.lineWidth = 1; g.beginPath(); for (let x = t.x0; x < t.x1; x += 22) { g.moveTo(x, t.top); g.lineTo(x, t.c.y1 + 90); } for (let y = t.top; y < t.c.y1 + 90; y += 18) { g.moveTo(t.x0, y); g.lineTo(t.x1, y); } g.stroke(); g.restore(); }
-  function ticker(g, t, a, b, y) { if (y + 18 > streetY() - 92 || !freeOf(E.icons, a, y, b, y + 16, 2) || b - a < 90) return false; g.fillStyle = '#030208'; g.fillRect(a, y, b - a, 16); g.fillStyle = 'rgba(255,255,255,.06)'; for (let x = a + 2; x < b - 2; x += 3) g.fillRect(x, y + 1, 1, 14); t.tickers.push({ x: a + 2, y, w: b - a - 4, c: t.col2, text: ['  ◆ SABLJA CORP ◆ BUY MORE RAM ◆ 年中無休 ◆ ', '  ▲ NIKKEI +4.2% ▲ BTC ∞ ▲ NEON 100% ▲ ', '  ◇ NOW HIRING NETRUNNERS ◇ サイバー ◇ ', '  ● LIVE ● NEON DREAMS ● 24/7 ● 電脳 ● '][t.i % 4] }); return true; }
-  function boardOn(g, t, a, b, y0, y1) { const bw = Math.min(b - a - 24, 118), bh = 58; if (bw < 70) return; for (let i = 0; i < 30; i++) { const x = a + 12 + t.r() * (b - a - bw - 24), y = y0 + t.r() * Math.max(1, y1 - y0 - bh); if (y + bh > Math.min(y1 + 1, streetY() - 94) || !inside(t, x + bw / 2, y + bh / 2) || !freeOf(E.icons, x, y, x + bw, y + bh, 12) || t.tickers.some((k) => y < k.y + 22 && y + bh > k.y - 6)) continue; billboards.push({ x, y, w: bw, h: bh, kind: t.i % 2 ? 3 : (t.i / 2) % 3 | 0, pat: t.i % 4, ph: t.i * 2.3, c: t.col, c2: t.col2, text: ['日本', 'BUY', '寿司', 'LOVE', 'AI', '夢'][t.i % 6] }); g.fillStyle = '#020108'; g.fillRect(x - 4, y - 4, bw + 8, bh + 8); g.strokeStyle = '#2a2648'; g.lineWidth = 2; g.strokeRect(x - 4, y - 4, bw + 8, bh + 8); return; } }
-  function roofSign(t, x, y, base) { const text = ['NOODLES', 'BUY RAM', '404 CAFE', 'CTRL+Z', 'HOTEL ∞', 'SABLJA', 'SUSHI', 'OPEN 25/7'][t.i % 8], hw = text.length * 8 + 14; for (const xx of [x, t.x0 + hw, t.x1 - hw]) if (xx - hw > 4 && xx + hw < E.w - 4 && y > 20 && y + 20 < streetY() - NeonArt.SHOP_H && freeOf(E.icons, xx - hw, y - 18, xx + hw, y + 18, 4)) { hsigns.push({ x: xx, y, text, c: t.col, base, seed: t.seed }); return; } }
+  function ticker(g, t, a, b, y) { if (y + 18 > streetY() - 92 || !freeOf(E.icons, a, y, b, y + 16, 2) || b - a < 90) return false; g.fillStyle = '#030208'; g.fillRect(a, y, b - a, 16); g.fillStyle = 'rgba(255,255,255,.06)'; for (let x = a + 2; x < b - 2; x += 3) g.fillRect(x, y + 1, 1, 14); t.tickers.push({ x: a + 2, y, w: b - a - 4, c: t.col2, text: '  ' + Text.list('neon.ticker')[t.i % Text.list('neon.ticker').length] + ' ' }); return true; }
+  function boardOn(g, t, a, b, y0, y1) { const bw = Math.min(b - a - 24, 118), bh = 58; if (bw < 70) return; for (let i = 0; i < 30; i++) { const x = a + 12 + t.r() * (b - a - bw - 24), y = y0 + t.r() * Math.max(1, y1 - y0 - bh); if (y + bh > Math.min(y1 + 1, streetY() - 94) || !inside(t, x + bw / 2, y + bh / 2) || !freeOf(E.icons, x, y, x + bw, y + bh, 12) || t.tickers.some((k) => y < k.y + 22 && y + bh > k.y - 6)) continue; billboards.push({ x, y, w: bw, h: bh, kind: t.i % 2 ? 3 : (t.i / 2) % 3 | 0, pat: t.i % 4, ph: t.i * 2.3, c: t.col, c2: t.col2, text: ['日本', Sign('BUY'), '寿司', Sign('LOVE'), 'AI', '夢'][t.i % 6] }); g.fillStyle = '#020108'; g.fillRect(x - 4, y - 4, bw + 8, bh + 8); g.strokeStyle = '#2a2648'; g.lineWidth = 2; g.strokeRect(x - 4, y - 4, bw + 8, bh + 8); return; } }
+  function roofSign(t, x, y, base) { const text = Sign(['NOODLES', 'BUY RAM', '404 CAFE', 'CTRL+Z', 'HOTEL ∞', 'SABLJA', 'SUSHI', 'OPEN 25/7'][t.i % 8]), hw = Text.len(text) * 8 + 14; for (const xx of [x, t.x0 + hw, t.x1 - hw]) if (xx - hw > 4 && xx + hw < E.w - 4 && y > 20 && y + 20 < streetY() - NeonArt.SHOP_H && freeOf(E.icons, xx - hw, y - 18, xx + hw, y + 18, 4)) { hsigns.push({ x: xx, y, text, c: t.col, base, seed: t.seed }); return; } }
   function sideSign(g, t, x, y) { const spr = vsignSpr(VSIGNS[(t.i * 3) % VSIGNS.length], t.col2); for (const yy of [y, y + 80, y + 170]) if (x > 4 && x + 34 < E.w - 4 && yy + spr.height < streetY() - 92 && freeOf(E.icons, x - 3, yy, x + 37, yy + spr.height, 6)) { g.fillStyle = '#2b2642'; g.fillRect(x - 6, yy + 12, 46, 4); g.fillRect(x - 6, yy + spr.height - 16, 46, 4); vsigns.push({ x, y: yy, spr, c: t.col2, seed: t.seed }); return; } }
   function mast(g, t, x, y, h) { if (!freeOf(E.icons, x - 6, y - h - 4, x + 6, y - 2, 2)) return; g.fillStyle = '#2a2350'; g.fillRect(x - 1.5, y - h, 3, h); for (let yy = y - h + 6; yy < y - 6; yy += 9) g.fillRect(x - 5, yy, 10, 1.5); t.ant = [x, y - h]; }
   const deckBottom = (t) => Math.min(streetY() - 34, t.c.y1 + 82);
@@ -473,7 +472,7 @@ Modes.neon = function (E) {
     return st;
   }
   function signSprite(s) {
-    const m = document.createElement('canvas').getContext('2d'); m.font = '900 22px "Segoe UI", sans-serif'; const w = Math.ceil(m.measureText(s.text).width) + 24;
+    const m = document.createElement('canvas').getContext('2d'); m.font = '900 22px ' + Text.font; const w = Math.ceil(m.measureText(s.text).width) + 24;
     return { w, cv: U.cache(w + 12, 44, (g) => { const cx = (w + 12) / 2; g.font = m.font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = s.c; g.globalAlpha = 0.35; g.lineWidth = 7; g.strokeText(s.text, cx, 23); g.globalAlpha = 1; g.lineWidth = 2.2; g.strokeText(s.text, cx, 23); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillText(s.text, cx, 23); g.globalAlpha = 0.8; g.lineWidth = 1.6; g.beginPath(); g.roundRect(cx - w / 2, 5, w, 32, 8); g.stroke(); }, true) };
   }
   // everything that glows but never changes is painted into the cached tower layer
@@ -549,14 +548,14 @@ Modes.neon = function (E) {
     for (let i = sky.length - 1; i >= 0; i--) if ((sky[i].t += dt) > sky[i].life) sky.splice(i, 1);
     for (const s of streams) { s.x += s.dir * s.sp * dt; if (s.x > W + 10) s.x = -10; if (s.x < -10) s.x = W + 10; }
     for (let i = 0; i < cars.length; i++) { const c = cars[i]; c.x += c.sp * dt; c.bob += dt; if (c.dir > 0 ? c.x > W + 200 : c.x < -200) { cars.splice(i, 1); cars.push(mkCar(false)); i--; } }
-    for (let i = 0; i < peds.length; i++) { const p = peds[i]; p.x += p.dir * p.sp * dt; p.ph += dt * p.step; if (p.x < -80 || p.x > W + 80) { peds.splice(i, 1); peds.push(mkPed(false)); peds.sort(byLane); i--; continue; } if (stall && Math.abs(p.x - stall.x) < 4 && Math.random() < 0.3 && quipCool < 0) { E.say(p.x, sy - 40, U.pick(['one ramen, extra noodles, hold the dystopia', 'is the soup synthetic? do not answer.', 'the usual. and a reason to live.']), 2.2); quipCool = 8; } }
+    for (let i = 0; i < peds.length; i++) { const p = peds[i]; p.x += p.dir * p.sp * dt; p.ph += dt * p.step; if (p.x < -80 || p.x > W + 80) { peds.splice(i, 1); peds.push(mkPed(false)); peds.sort(byLane); i--; continue; } if (stall && Math.abs(p.x - stall.x) < 4 && Math.random() < 0.3 && quipCool < 0) { E.say(p.x, sy - 40, Quip('neon.ramen'), 2.2); quipCool = 8; } }
     for (const v of vents) { v.t -= dt; if (v.t < 0) { v.t = U.rand(0.18, 0.3); steam.push({ x: v.x + U.rand(-6, 6), y: sy + 6, t: 0, s: U.rand(6, 10) }); } }
     for (let i = steam.length - 1; i >= 0; i--) { const s = steam[i]; s.t += dt; s.y -= 30 * dt; s.x += Math.sin(s.t * 2 + i) * 10 * dt; if (s.t > 2.4) steam.splice(i, 1); } if (steam.length > 60) steam.splice(0, steam.length - 60);
     if (blimp.wait > 0) blimp.wait -= dt; else { blimp.x += 22 * dt; if (blimp.x > W + 400) { blimp.x = -420; blimp.wait = U.rand(30, 60); blimp.y = U.rand(H * 0.08, H * 0.28); blimp.text = U.pick(ADS); } }
     trainT -= dt; if (!train && trainT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; train = { x: dir > 0 ? -700 : W + 700, dir }; } if (train) { train.x += train.dir * 180 * dt; if (train.x < -800 || train.x > W + 800) { train = null; trainT = U.rand(18, 40); } }
-    policeT -= dt; if (!police && policeT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; let y = U.rand(H * 0.2, H * 0.55); for (let k = 0; k < 16 && !laneClear(y, 1.1); k++) y = U.rand(60, sy - 170); police = { x: dir > 0 ? -100 : W + 100, y, dir, trail: [] }; } if (police) { police.x += police.dir * 200 * dt; if (quipCool < 0 && police.x > W * 0.3 && police.x < W * 0.7) { E.say(police.x, police.y - 18, U.pick(['pull over. in the sky. somehow.', 'license, registration, and soul', 'speed limit is 900 km/h, citizen']), 2); quipCool = 8; } if (police.x < -200 || police.x > W + 200) { police = null; policeT = U.rand(30, 60); } }
+    policeT -= dt; if (!police && policeT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; let y = U.rand(H * 0.2, H * 0.55); for (let k = 0; k < 16 && !laneClear(y, 1.1); k++) y = U.rand(60, sy - 170); police = { x: dir > 0 ? -100 : W + 100, y, dir, trail: [] }; } if (police) { police.x += police.dir * 200 * dt; if (quipCool < 0 && police.x > W * 0.3 && police.x < W * 0.7) { E.say(police.x, police.y - 18, Quip('neon.police'), 2, police); quipCool = 8; } if (police.x < -200 || police.x > W + 200) { police = null; policeT = U.rand(30, 60); } }
     if (m.power > 0.05) { drone.x += (m.x - drone.x) * Math.min(1, dt * 3); drone.y += (m.y - 50 - drone.y) * Math.min(1, dt * 3); } else { drone.x = m.x; drone.y = m.y - 50; }
-    if (quipCool < 0 && Math.random() < dt * 0.03 && cars.length) { const c = U.pick(cars); if (c.x > 50 && c.x < W - 50) { E.say(c.x, c.y - 16, U.pick(['who turned the sun up so high?', 'rent is 9000 credits. for a closet.', 'my car has more RGB than your PC', 'sky lane jams. the future is the same.']), 2.6); quipCool = 10; } }
+    if (quipCool < 0 && Math.random() < dt * 0.03 && cars.length) { const c = U.pick(cars); if (c.x > 50 && c.x < W - 50) { E.say(c.x, c.y - 16, Quip('neon.traffic'), 2.6, c); quipCool = 10; } }
   }
 
   // ------------------------------------------------------------ draw helpers
@@ -615,7 +614,7 @@ Modes.neon = function (E) {
     if (b.kind === 0) { const gr = g.createLinearGradient(0, 0, b.w, b.h); gr.addColorStop(0, b.c); gr.addColorStop(0.5 + Math.sin(ph) * 0.3, '#1a0a30'); gr.addColorStop(1, b.c2); g.fillStyle = gr; g.fillRect(0, 0, b.w, b.h); }
     else if (b.kind === 1) { g.fillStyle = '#0c0620'; g.fillRect(0, 0, b.w, b.h); for (let i = 0; i < 6; i++) { g.fillStyle = i % 2 ? b.c : b.c2; g.globalAlpha = 0.7; const bh = b.h * (0.3 + 0.6 * Math.abs(Math.sin(ph * 2 + i))); g.fillRect(6 + i * (b.w - 12) / 6, b.h - bh, (b.w - 12) / 6 - 3, bh); } g.globalAlpha = 1; }
     else { g.fillStyle = `hsl(${(ph * 40) % 360},80%,22%)`; g.fillRect(0, 0, b.w, b.h); g.strokeStyle = `hsl(${(ph * 40 + 180) % 360},100%,65%)`; g.lineWidth = 3; U.circle(g, b.w / 2, b.h / 2, Math.min(b.w, b.h) * (0.2 + 0.15 * Math.sin(ph * 3))); g.stroke(); }
-    g.font = `900 ${Math.round(b.h * 0.42)}px ${JP}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText(b.text, b.w / 2 + Math.sin(ph * 1.3) * 4, b.h / 2 + 1);
+    g.font = `900 ${Math.round(b.h * 0.42)}px ${/[\u3040-\u9fff]/.test(b.text) ? JP : Text.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(255,255,255,.92)'; g.fillText(b.text, b.w / 2 + Math.sin(ph * 1.3) * 4, b.h / 2 + 1, b.w - 12);
     g.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 0; y < b.h; y += 3) g.fillRect(0, y, b.w, 1);
   }
   function drawBillboard(g, b, t) {
@@ -652,7 +651,7 @@ Modes.neon = function (E) {
   const HK = { warn: 1.6, black: 2.8, on: 15, off: 16.2, end: 17.8 }; // seconds into the event
   let hack = null, hackT = 90, evilSpr = null, kindSpr = null, nextGood = Math.random() < 0.5; const loopHack = /event=(good)?hack/.test(location.search); if (/event=goodhack/.test(location.search)) nextGood = true; // --event=hack: replay it for performance tests
   // what the intruder puts up on the screens (two short lines each); a different set of three every time
-  const TAUNTS = [['PASSWORD123?', 'REALLY?'], ['I SAW YOUR', 'SEARCH HISTORY'], ['47 TABS OPEN.', 'SEEK HELP.'], ['SMILE.', 'YOUR WEBCAM IS ON'], ['YOU SKIPPED', 'THE UPDATE. TWICE.'], ['I AGREED TO', 'THE TERMS FOR YOU'], ['final_v2_REAL.doc', 'WE NEED TO TALK'], ['YOUR ANTIVIRUS', 'SAYS HI. TO ME.']];
+  const screens = (k) => Text.list(k).map((l) => l.split('/').map((s) => s.trim()));
   // an evil smiley as a NEON SIGN: bent glass tubes only (ring, slanted eyes, brows, a fanged grin), each drawn as a
   // wide soft glow, a saturated tube and a hot white core
   const evilFace = () => evilSpr || (evilSpr = U.sprite(256, (g) => {
@@ -680,13 +679,12 @@ Modes.neon = function (E) {
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [w, col] of [[22, 'rgba(20,255,110,.16)'], [13, 'rgba(30,255,120,.35)'], [7, '#22f57a'], [2.4, '#e0ffec']]) { g.strokeStyle = col; g.lineWidth = w; tubes(); }
   }));
-  const KINDNESS = [['PATCHED 41', 'SECURITY HOLES'], ['DELETED YOUR', 'SPAM. ALL OF IT.'], ['FREE WIFI', 'FOR EVERYONE'], ['RENT DIVIDED', 'BY TEN. ENJOY.'], ['DRINK WATER.', 'I MEAN IT.'], ['BACKUP DONE.', 'YOU ARE WELCOME.'], ['POP-UP ADS', 'BANNED CITYWIDE'], ['YOUR DESKTOP', 'LOOKS GREAT TODAY']];
   // everything that differs between the two
   const SIDES = {
-    evil: { screen: '#12000a', edge: '#ff1f2e', text: '#ff4650', big: '#ff5a62', glow: 'rgba(255,20,40,A)', dark: '2,0,4', sep: '   >:)   ', face: () => evilFace(), lines: TAUNTS, matrix: '1.15 0 0 0 0.04  0.07 0 0 0 0  0.12 0 0 0 0  0 0 0 0 1',
-      driver: 'uh... why is my dashboard laughing?', first: ['Relax. I only borrowed the whole city.', 'Your firewall was adorable.', 'Nice city. It would be a shame if someone themed it.'], street: ['My toaster just called me a loser.', 'Do not pay the ransom, it only takes ramen.', 'Have we tried turning the CITY off and on?'], last: ['I will be back. I saved your password.', 'Same time tomorrow? :)'] },
-    good: { screen: '#001208', edge: '#22f57a', text: '#5dff9e', big: '#7dffb4', glow: 'rgba(30,255,120,A)', dark: '0,4,2', sep: '   :)   ', face: () => kindFace(), lines: KINDNESS, matrix: '0.08 0 0 0 0  1.1 0 0 0 0.04  0.4 0 0 0 0  0 0 0 0 1',
-      driver: 'my dashboard just wished me a nice day?', first: ['Hi! Just fixing your city. Stay seated.', 'The evil one left the door open. I locked it.', 'No ransom. I just like things tidy.'], street: ['My toaster apologised to me!', 'Free noodle code? Is this legal?', 'My implant updated and nothing broke.'], last: ['All done. Change that password though :)', 'Be kind to your icons. Bye!'] }
+    evil: { screen: '#12000a', edge: '#ff1f2e', text: '#ff4650', big: '#ff5a62', glow: 'rgba(255,20,40,A)', dark: '2,0,4', sep: '   >:)   ', face: () => evilFace(), lines: screens('neon.taunts'), matrix: '1.15 0 0 0 0.04  0.07 0 0 0 0  0.12 0 0 0 0  0 0 0 0 1',
+      id: 'evil' },
+    good: { screen: '#001208', edge: '#22f57a', text: '#5dff9e', big: '#7dffb4', glow: 'rgba(30,255,120,A)', dark: '0,4,2', sep: '   :)   ', face: () => kindFace(), lines: screens('neon.kind'), matrix: '0.08 0 0 0 0  1.1 0 0 0 0.04  0.4 0 0 0 0  0 0 0 0 1',
+      id: 'good' }
   };
   // the big board: the largest free stretch of building facade (or, failing that, a billboard on a rooftop)
   function boardSpot() {
@@ -748,11 +746,11 @@ Modes.neon = function (E) {
     const k = hack; if (!k) return; const was = k.t, S = SIDES[k.good ? 'good' : 'evil']; k.t += dt;
     const crossed = (at) => was < at && k.t >= at;
     if (k.t < HK.warn) surge = Math.max(surge, 0.2 + k.t / HK.warn * 0.6);
-    if (crossed(0.2) && cars.length) { const c = U.pick(cars); E.say(U.clamp(c.x, 80, E.w - 80), c.y - 16, S.driver, 1.6); }
+    if (crossed(0.2) && cars.length) { const c = U.pick(cars); E.say(U.clamp(c.x, 80, E.w - 80), c.y - 16, Quip('neon.' + S.id + 'driver'), 2.4); }
     const bx = k.board ? k.board.x + k.board.w / 2 : E.w / 2, by = k.board ? k.board.y + 20 : E.h * 0.3;
-    if (crossed(HK.black + 0.7)) E.say(bx, by, U.pick(S.first), 3.6);
-    if (crossed(HK.black + 5.5) && stall) E.say(stall.x, streetY() - 50, U.pick(S.street), 3);
-    if (crossed(HK.black + 9)) E.say(bx, by, U.pick(S.last), 2.6);
+    if (crossed(HK.black + 0.7)) E.say(bx, by, Quip('neon.' + S.id + 'first'), 3.6);
+    if (crossed(HK.black + 5.5) && stall) E.say(stall.x, streetY() - 50, Quip('neon.' + S.id + 'street'), 3);
+    if (crossed(HK.black + 9)) E.say(bx, by, Quip('neon.' + S.id + 'last'), 2.6);
     if (crossed(HK.off)) surge = 1.1;
     if (k.t > 0.4 && k.t < HK.off && (!fx.red || fx.red.ver !== terrain.version)) makeRed();
     if (k.t > HK.end) { freeRed(); hack = null; surge = Math.max(surge, 0.4); }
@@ -777,7 +775,7 @@ Modes.neon = function (E) {
         put(cx, B.y + ih / 2 + 4, ih * 1.2, 0);
         { const each = (HK.off - HK.black - 0.4) / k.taunts.length, run = Math.max(0, h - HK.black - 0.4), lines = k.taunts[Math.min(k.taunts.length - 1, Math.floor(run / each))];
           let chars = Math.floor((run % each) * 26); // typed out letter by letter
-          const font = (px) => { g.font = '900 ' + px + 'px Consolas, "Courier New", monospace'; };
+          const font = (px) => { g.font = '900 ' + px + (Text.cjk ? 'px ' + Text.font : 'px Consolas, "Courier New", monospace'); };
           let px = Math.round(B.w * 0.105); font(px); while (px > 10 && Math.max(...lines.map((l) => g.measureText(l).width)) > B.w - 22) font(--px);
           g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = S.big;
           lines.forEach((l, q) => { const part = l.slice(0, Math.max(0, chars)), x = cx - g.measureText(l).width / 2, y = B.y + B.h * 0.76 + q * B.h * 0.145; if (part) g.fillText(part, x, y); if (chars >= 0 && chars < l.length && Math.floor(t * 6) % 2) g.fillRect(x + g.measureText(part).width + 2, y - px / 2, px * 0.5, px); chars -= l.length; });
@@ -808,7 +806,7 @@ Modes.neon = function (E) {
     // far cars, blimp
     for (const c of cars) if (!c.front) drawCar(g, c, t);
     if (blimp.wait <= 0 && blimp.x > -200 && blimp.x < W + 200) { const bx = blimp.x, by = blimp.y + Math.sin(t * 0.5) * 6; g.save(); g.fillStyle = '#1d1736'; U.ellipse(g, bx, by, 160, 44); g.fill(); g.fillStyle = '#2a2250'; U.ellipse(g, bx, by - 12, 150, 26); g.fill(); g.beginPath(); g.moveTo(bx - 150, by); g.lineTo(bx - 190, by - 32); g.lineTo(bx - 180, by); g.lineTo(bx - 190, by + 32); g.fill(); g.fillStyle = '#ff2b4a'; U.circle(g, bx + 158, by, 2.5); g.fill();
-      const fl = surge > 0 ? (Math.random() > 0.5 ? 1 : 0.2) : 1; g.globalAlpha = fl; g.fillStyle = '#05030c'; g.fillRect(bx - 115, by - 17, 230, 34); if (blimp.sprText !== blimp.text) { blimp.sprText = blimp.text; const hue = (Math.random() * 360) | 0, rs2 = Math.max(1, E.canvas.width / E.w); g.font = '800 15px "Segoe UI", sans-serif'; const tw0 = Math.ceil(g.measureText(blimp.text).width); blimp.k = rs2; blimp.tw = tw0; blimp.spr = U.cache(Math.ceil((tw0 + 460) * rs2), Math.ceil(34 * rs2), (c) => { c.scale(rs2, rs2); c.font = '800 15px "Segoe UI", sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = `hsl(${hue},100%,65%)`; c.fillText(blimp.text, 230, 18); }, true); }
+      const fl = surge > 0 ? (Math.random() > 0.5 ? 1 : 0.2) : 1; g.globalAlpha = fl; g.fillStyle = '#05030c'; g.fillRect(bx - 115, by - 17, 230, 34); if (blimp.sprText !== blimp.text) { blimp.sprText = blimp.text; const hue = (Math.random() * 360) | 0, rs2 = Math.max(1, E.canvas.width / E.w); g.font = '800 15px ' + Text.font; const tw0 = Math.ceil(g.measureText(blimp.text).width); blimp.k = rs2; blimp.tw = tw0; blimp.spr = U.cache(Math.ceil((tw0 + 460) * rs2), Math.ceil(34 * rs2), (c) => { c.scale(rs2, rs2); c.font = '800 15px ' + Text.font; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = `hsl(${hue},100%,65%)`; c.fillText(blimp.text, 230, 18); }, true); }
       g.save(); { const off = ((t * 50) % (blimp.tw + 230)); g.drawImage(blimp.spr, off * blimp.k, 0, 226 * blimp.k, 34 * blimp.k, bx - 113, by - 17, 226, 34); } g.fillStyle = 'rgba(0,0,0,.3)'; for (let yy = by - 17; yy < by + 17; yy += 3) g.fillRect(bx - 115, yy, 230, 1); g.restore();
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.18 * fl; g.fillStyle = `hsl(${(t * 40) % 360},100%,60%)`; g.beginPath(); g.moveTo(bx - 60, by + 40); g.lineTo(bx - 140, sy); g.lineTo(bx + 140, sy); g.lineTo(bx + 60, by + 40); g.fill(); g.restore(); }
     if (terrain.canvas) g.drawImage(red ? fx.red.town : terrain.canvas, 0, 0, W, H);

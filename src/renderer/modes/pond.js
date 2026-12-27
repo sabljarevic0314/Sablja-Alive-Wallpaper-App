@@ -262,7 +262,7 @@ Modes.pond = function (E) {
     if (!heron && heronT < 0) { heronT = 15; const wp = waterPoint(HERON_R);
       if (wp) { heronT = U.rand(120, 190); const side = Math.random() < 0.5, sx = side ? -200 : W + 200, sy = wp[1] - 320; heron = { x: sx, y: sy, sx, sy, tx: wp[0], ty: wp[1], state: 'in', t: 0, a: Math.atan2(wp[1] - sy, wp[0] - sx), strike: 0, look: 0, alt: 1, leg: 0, fish: 0, tries: 0, step: 0, stalks: 2 + ((Math.random() * 2) | 0) };
         for (const f of frogs) if (f.init && f.state !== 'hide') f.dive = true;
-        if (quipCool < 0) { const f = frogs.find((q) => q.init); E.say(f ? f.x : W / 2, f ? f.y : 100, U.pick(['HERON! Everybody under the water, NOW!', 'Big shadow! Big beak! Big nope!', 'Abandon pad! I repeat, abandon pad!']), 2.6); quipCool = 6; } } }
+        if (quipCool < 0) { const f = frogs.find((q) => q.init); E.say(f ? f.x : W / 2, f ? f.y : 100, Quip('pond.heron'), 2.6); quipCool = 6; } } }
     const h = heron; if (!h) return; h.t += dt; h.fish = Math.max(0, h.fish - dt);
     if (h.state === 'in') { const p = Math.min(1, h.t / 4), e = U.smooth(p); h.x = U.lerp(h.sx, h.tx, e); h.y = U.lerp(h.sy, h.ty, e); h.alt = 1 - e; if (p >= 1) { h.state = 'land'; h.t = 0; h.alt = 0; h.leg = 0; } }
     else if (h.state === 'land') { const p = Math.min(1, h.t / 0.9); h.leg = U.smooth(p);
@@ -273,8 +273,8 @@ Modes.pond = function (E) {
       if (h.next < 0) { h.next = U.rand(3, 5); h.tries++;
         if (h.tries % 2 === 0 && h.stalks > 0) { const wp = waterPoint(HERON_R, h.x, h.y, 160); if (wp) { h.state = 'wade'; h.wx = wp[0]; h.wy = wp[1]; h.stalks--; } }
         else { h.strike = 1; const sx = h.x + Math.cos(h.a + h.look) * 150, sy = h.y + Math.sin(h.a + h.look) * 150; ring(sx, sy, 44, 0.7); ring(sx, sy, 24, 0.7);
-          if (Math.random() < 0.45) { h.fish = 1.6; if (quipCool < 0) { E.say(h.x, h.y - 60, U.pick(['Sushi. Fresh from the pond, no reservation needed.', 'Patience is just a slow lunch.', 'One gulp. Very elegant. Nobody saw the wobble.']), 2.4); quipCool = 6; } }
-          else if (quipCool < 0 && Math.random() < 0.4) { E.say(h.x, h.y - 60, U.pick(['Missed. The water moved. Not my fault.', 'That fish has been practising.', 'Standing on one leg for THIS?']), 2.4); quipCool = 6; } } }
+          if (Math.random() < 0.45) { h.fish = 1.6; if (quipCool < 0) { E.say(h.x, h.y - 60, Quip('pond.heronate'), 2.4, h); quipCool = 6; } }
+          else if (quipCool < 0 && Math.random() < 0.4) { E.say(h.x, h.y - 60, Quip('pond.heronmiss'), 2.4, h); quipCool = 6; } } }
       if (h.t > 22 || h.tries > 7 || (m.power > 0.3 && U.dist(m.x, m.y, h.x, h.y) < 110)) { ring(h.x, h.y, 70, 0.6); leave(h); }
     } else if (h.state === 'wade') { // slow, careful steps through the shallows
       const d = U.dist(h.x, h.y, h.wx, h.wy), a = Math.atan2(h.wy - h.y, h.wx - h.x); h.a = U.turn(h.a, a, 2 * dt); h.step += dt * 3;
@@ -424,8 +424,8 @@ Modes.pond = function (E) {
     const hov = sp < 40 ? 1 : 0; F.x = m.x + F.dx + Math.sin(E.time * 3.1) * 2.5 * hov; F.y = m.y + F.dy + Math.sin(E.time * 4.3) * 1.8 * hov;
     const S = F.snap; if (S) { S.t += dt;
       if (!S.done && S.t > (S.caught ? 0.19 : 0.1)) { S.done = true;
-        if (S.caught) { F.gone = 2.2; S.f.caughtFly = true; if (quipCool < 1) { E.say(S.f.x, S.f.y - 30, U.pick(['crunchy!', 'the big one! nobody believes me about the big one', 'tastes like blue']), 1.8); quipCool = 4; } }
-        else { const a = F.a + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2; F.vx += Math.cos(a) * 900; F.vy += Math.sin(a) * 900; if (quipCool < 0 && Math.random() < 0.5) { E.say(S.f.x, S.f.y - 30, U.pick(['so close!', 'next time, bug', 'my tongue needs a gym']), 1.6); quipCool = 5; } } }
+        if (S.caught) { F.gone = 2.2; S.f.caughtFly = true; if (quipCool < 1) { E.say(S.f.x, S.f.y - 30, Quip('pond.caught'), 1.8); quipCool = 4; } }
+        else { const a = F.a + (Math.random() < 0.5 ? 1 : -1) * Math.PI / 2; F.vx += Math.cos(a) * 900; F.vy += Math.sin(a) * 900; if (quipCool < 0 && Math.random() < 0.5) { E.say(S.f.x, S.f.y - 30, Quip('pond.missed'), 1.6); quipCool = 5; } } }
       if (S.t > 1) F.snap = null; }
   }
   function drawFly(g, t) {
@@ -623,24 +623,24 @@ Modes.pond = function (E) {
       // the stone or pad under a sitting frog may have moved or gone: hop to the nearest place that exists
       if (f.state === 'sit' && f.seen !== terrain.version) { f.seen = terrain.version; const s = freeSeat(f, f.x, f.y); if (s) { f.spot = s; f.x = s.x; f.y = s.y; } else { f.state = 'hide'; f.hideT = 2; continue; } }
       f.t += dt;
-      if (f.state === 'hide') { if (!heron || heron.state === 'out') { f.hideT -= dt; if (f.hideT < 0) { const s = freeSeat(f); if (!s) { f.hideT = 1; continue; } f.spot = s; f.x = f.spot.x; f.y = f.spot.y; f.state = 'sit'; f.wait = U.rand(2, 6); f.tongue = 0; ring(f.x, f.y, 30, 0.5); if (quipCool < 0 && Math.random() < 0.5) { E.say(f.x, f.y, U.pick(['Is it gone? I was not scared. I was hydrating.', 'Coast is clear. Nobody saw me panic.', 'Back on the pad. Dignity: mostly intact.']), 2.4); quipCool = 5; } } } continue; }
+      if (f.state === 'hide') { if (!heron || heron.state === 'out') { f.hideT -= dt; if (f.hideT < 0) { const s = freeSeat(f); if (!s) { f.hideT = 1; continue; } f.spot = s; f.x = f.spot.x; f.y = f.spot.y; f.state = 'sit'; f.wait = U.rand(2, 6); f.tongue = 0; ring(f.x, f.y, 30, 0.5); if (quipCool < 0 && Math.random() < 0.5) { E.say(f.x, f.y, Quip('pond.coast'), 2.4, f); quipCool = 5; } } } continue; }
       if (f.state === 'sit' && f.dive) { f.dive = false; f.state = 'hide'; f.hideT = U.rand(0.5, 4); ring(f.x, f.y, 36, 0.6); continue; }
       if (f.state === 'sit') {
         f.tongue = Math.max(0, f.tongue - dt * (f.tRate || 3.5)); if (f.tongue <= 0) { f.tRate = 0; f.caughtFly = false; }
         if (f.tongue <= 0 && fly.on && fly.gone <= 0 && U.dist(f.x, f.y, fly.x, fly.y) < 300) f.a = U.turn(f.a, Math.atan2(fly.y - f.y, fly.x - f.x), 2.2 * dt); // watching the dragonfly
-        if (f.eat && f.tongue < 0.4) { f.eat.x = Math.random() * W; f.eat.y = Math.random() * H; f.eat = null; if (quipCool < 0) { E.say(f.x, f.y, U.pick(['protein! gains!', 'tastes like summer', 'fly-by dining']), 1.6); quipCool = 5; } }
+        if (f.eat && f.tongue < 0.4) { f.eat.x = Math.random() * W; f.eat.y = Math.random() * H; f.eat = null; if (quipCool < 0) { E.say(f.x, f.y, Quip('pond.fly'), 1.6, f); quipCool = 5; } }
         if (f.tongue <= 0) { const fl = flies.find((q) => U.dist(q.x, q.y, f.x, f.y) < 105); if (fl && Math.random() < dt * 3) { f.tgt = fl; f.eat = fl; f.tongue = 1; f.a = Math.atan2(fl.y - f.y, fl.x - f.x); } }
         f.wait -= dt;
         if (f.wait < 0 && f.tongue <= 0 && spots.length > 1) { const open = spots.filter((s) => s !== f.spot && !seatTaken(s, f) && U.dist(s.x, s.y, f.x, f.y) > 40), near = open.filter((s) => U.dist(s.x, s.y, f.x, f.y) < 420); if (!open.length) { f.wait = 2; continue; } const d = U.pick(near.length ? near : open); f.fx = f.x; f.fy = f.y; f.tx = d.x; f.ty = d.y; f.dest = d; f.state = 'jump'; f.t = 0; f.a = Math.atan2(f.ty - f.fy, f.tx - f.fx); }
       } else if (f.state === 'jump') {
         const p = Math.min(1, f.t / 0.65); f.x = U.lerp(f.fx, f.tx, p); f.y = U.lerp(f.fy, f.ty, p); f.jumpH = Math.sin(p * Math.PI);
-        if (p >= 1) { f.state = 'sit'; f.jumpH = 0; f.spot = f.dest; f.dest = null; f.wait = U.rand(2.5, 8); ring(f.x, f.y, 44, 0.5); if (Math.random() < 0.25 && quipCool < 0) { E.say(f.x, f.y, U.pick(['I am not a prince. stop trying.', 'croak means hello. and goodbye. and lunch.', 'this lily pad has a view']), 2); quipCool = 4; } }
+        if (p >= 1) { f.state = 'sit'; f.jumpH = 0; f.spot = f.dest; f.dest = null; f.wait = U.rand(2.5, 8); ring(f.x, f.y, 44, 0.5); if (Math.random() < 0.25 && quipCool < 0) { E.say(f.x, f.y, Quip('pond.frog'), 2, f); quipCool = 4; } }
       }
     }
     updKoi(dt); updMinnows(dt);
     for (const c of crays) { c.t -= dt; if (c.t < 0) { c.walk = !c.walk; c.t = c.walk ? U.rand(2, 5) : U.rand(3, 9); if (c.walk) c.a += U.rand(-1.6, 1.6); } if (c.walk) { const nx = c.x + Math.cos(c.a) * 11 * dt, ny = c.y + Math.sin(c.a) * 11 * dt; if (within(rocks, nx + Math.cos(c.a) * 24, ny + Math.sin(c.a) * 24, 1.05) && !within(rocks, c.x, c.y, 1.05)) c.a += 2.4 * dt * 8; else { c.x = nx; c.y = ny; } if (c.x < 80 || c.x > W - 80 || c.y < 80 || c.y > H - 80) { c.a += Math.PI; c.x = U.clamp(c.x, 80, W - 80); c.y = U.clamp(c.y, 80, H - 80); } } }
     updDucks(dt); const lead = ducks[0];
-    if (duckSt !== 'away' && !offscr(lead, -40) && Math.random() < dt * 0.04 && quipCool < 0) { E.say(lead.x, lead.y, U.pick(['keep up, kids. single file.', 'are we lost? ducks do not get lost.', 'quack means follow me. no, not you.']), 2.5); quipCool = 6; }
+    if (duckSt !== 'away' && !offscr(lead, -40) && Math.random() < dt * 0.04 && quipCool < 0) { E.say(lead.x, lead.y, Quip('pond.duck'), 2.5, lead); quipCool = 6; }
     for (const l of petals) { l.x += l.v * dt; l.a += dt * 0.2; pushOut(rocks, l, 8); if (l.x > W + 20) { l.x = -20; l.y = U.rand(20, H - 20); } }
     // a big dragonfly zips in, hovers, perches on a pad and zips off (frogs try their luck)
     dflyT -= dt; if (!dfly && dflyT < 0) { const side = Math.random() < 0.5; dfly = { x: side ? -40 : W + 40, y: U.rand(60, H - 60), a: 0, tx: U.rand(100, W - 100), ty: U.rand(100, H - 100), state: 'fly', t: 0, hops: 4 + ((Math.random() * 4) | 0), k: (Math.random() * 2) | 0 }; }
@@ -648,7 +648,7 @@ Modes.pond = function (E) {
       if (d.state === 'fly') { const dd = U.dist(d.x, d.y, d.tx, d.ty), a = Math.atan2(d.ty - d.y, d.tx - d.x); d.a = U.turn(d.a, a, 9 * dt); const sp = Math.min(260, dd * 3 + 30); d.x += Math.cos(a) * sp * dt; d.y += Math.sin(a) * sp * dt;
         if (dd < 6) { d.hops--; if (d.hops <= 0) { d.tx = Math.random() < 0.5 ? -80 : W + 80; d.ty = U.rand(0, H); d.state = 'leave'; } else if (spots.length && Math.random() < 0.4) { const s = U.pick(spots); d.tx = s.x; d.ty = s.y; d.state = 'land'; } else { d.state = 'hover'; d.t = 0; d.wait = U.rand(0.5, 1.5); } } }
       else if (d.state === 'hover') { d.x += Math.sin(d.t * 9) * 8 * dt; if (d.t > d.wait) { d.tx = U.clamp(d.x + U.rand(-300, 300), 40, W - 40); d.ty = U.clamp(d.y + U.rand(-220, 220), 40, H - 40); d.state = 'fly'; } }
-      else if (d.state === 'land') { const dd = U.dist(d.x, d.y, d.tx, d.ty), a = Math.atan2(d.ty - d.y, d.tx - d.x); d.x += Math.cos(a) * Math.min(200, dd * 3) * dt; d.y += Math.sin(a) * Math.min(200, dd * 3) * dt; if (dd < 3) { d.state = 'perch'; d.t = 0; d.wait = U.rand(3, 7); const fr = frogs.find((f) => f.state === 'sit' && U.dist(f.x, f.y, d.x, d.y) < 150); if (fr) { fr.tgt = d; fr.tongue = 1; fr.a = Math.atan2(d.y - fr.y, d.x - fr.x); if (quipCool < 0) { E.say(fr.x, fr.y, U.pick(['come here, helicopter', 'that one is too big. I will try anyway.', 'dinner has wings and attitude']), 2); quipCool = 5; } d.wait = 0.3; } } }
+      else if (d.state === 'land') { const dd = U.dist(d.x, d.y, d.tx, d.ty), a = Math.atan2(d.ty - d.y, d.tx - d.x); d.x += Math.cos(a) * Math.min(200, dd * 3) * dt; d.y += Math.sin(a) * Math.min(200, dd * 3) * dt; if (dd < 3) { d.state = 'perch'; d.t = 0; d.wait = U.rand(3, 7); const fr = frogs.find((f) => f.state === 'sit' && U.dist(f.x, f.y, d.x, d.y) < 150); if (fr) { fr.tgt = d; fr.tongue = 1; fr.a = Math.atan2(d.y - fr.y, d.x - fr.x); if (quipCool < 0) { E.say(fr.x, fr.y, Quip('pond.dragonfly'), 2, fr); quipCool = 5; } d.wait = 0.3; } } }
       else if (d.state === 'perch') { if (d.t > d.wait || (m.power > 0.3 && U.dist(m.x, m.y, d.x, d.y) < 80)) { d.state = 'fly'; d.tx = U.rand(60, W - 60); d.ty = U.rand(60, H - 60); } }
       else { const a = Math.atan2(d.ty - d.y, d.tx - d.x); d.a = U.turn(d.a, a, 6 * dt); d.x += Math.cos(d.a) * 240 * dt; d.y += Math.sin(d.a) * 240 * dt; if (d.x < -60 || d.x > W + 60) { dfly = null; dflyT = U.rand(20, 40); } } }
     // a butterfly flutters across (by day)

@@ -1,0 +1,27 @@
+{
+"name": "English",
+"ui": {
+"ctrl": "Ctrl", "alt": "Alt",
+"free": "Sablja Alive Wallpaper is free.", "tip": "If it brightens your desktop, a small tip keeps new worlds coming.", "kofi": "Support on Ko-fi", "kofiTip": "Opens ko-fi.com/sabljarevic in your browser",
+"sub": "Your desktop icons are the level. Pick a world.",
+"event": "Big Event", "eventTip": "Play the current world's rare spectacle", "next": "Next", "nextTip": "Next world", "pause": "Pause", "resume": "Resume", "pauseTip": "Pause or resume the wallpaper",
+"all": "All Worlds", "favs": "Favorites", "search": "Search worlds…", "perMonitor": "Different world per monitor",
+"section": "Performance & Behavior",
+"auto": "Auto-rotate worlds", "autoS": "Cycle through worlds automatically", "min": "{n} min",
+"rotFav": "Rotate favorites only", "rotFavS": "Only cycle your ★ starred worlds",
+"fps": "Frame rate", "fpsS": "Lower = less CPU/GPU", "smooth": "smooth", "fast": "high-refresh",
+"scale": "Render quality", "scaleS": "Resolution relative to screen",
+"low": "Low power mode", "lowS": "Forces 15 fps and half resolution",
+"battery": "Battery saver", "batteryS": "Automatically lower fps & quality on battery",
+"mouse": "Mouse interaction", "mouseS": "Cursor and clicks on desktop affect the world",
+"humor": "Jokes & speech bubbles", "humorS": "Occasional quips from creatures",
+"startup": "Start with Windows", "startupS": "Launch automatically when you log in",
+"lang": "Language", "langS": "Also for speech bubbles and signs in the worlds", "langAuto": "Automatic (Windows)",
+"kSwitch": "switch world", "kEvent": "big event", "kTray": "Right-click the tray icon for the quick menu",
+"noFav": "No favorite worlds yet. Click ★ on any world card to add it.", "noHit": "No worlds match your search.",
+"active": "Active", "favAdd": "Add to favorites", "favDel": "Remove from favorites",
+"tKofi": "Support Sablja on Ko-fi", "tEvent": "Trigger big event", "tNext": "Next world", "tPause": "Pause wallpaper", "tSettings": "Settings…", "tQuit": "Quit",
+"monitor": "Monitor {n}", "main": "Main",
+"webview": "The settings window needs the Microsoft Edge WebView2 Runtime, which is part of Windows 11.\n\nEverything is also in the menu of the tray icon (right-click it)."
+}
+}

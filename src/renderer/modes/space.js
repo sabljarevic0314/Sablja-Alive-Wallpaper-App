@@ -249,7 +249,7 @@ Modes.space = function (E) {
       const fy = ferry; fy.t += dt;
       if (fy.t > fy.dur) {
         fy.t = 0;
-        if (fy.leg === 'up') { fy.leg = 'dock'; fy.dur = 7; if (quipCool < 0) { E.say(h.x + 220, h.y - 26, U.pick(['docking complete. please wipe your boots.', 'cargo: 40% snacks, 60% more snacks', 'welcome aboard. the toilet is in zero g.']), 2.6); quipCool = 7; } }
+        if (fy.leg === 'up') { fy.leg = 'dock'; fy.dur = 7; if (quipCool < 0) { E.say(h.x + 220, h.y - 26, Quip('space.ferry'), 2.6); quipCool = 7; } }
         else if (fy.leg === 'dock') { fy.leg = 'down'; fy.dur = 9; }
         else { ferry = null; ferryT = U.rand(18, 40); }
       }
@@ -319,7 +319,7 @@ Modes.space = function (E) {
     const p = planetBy(o.seed); o.t += dt; if (!p || o.t > o.dur) return false;
     const R = p.R + EVENT_ALT; o.a += o.speed / R * dt; o.x = p.cx + Math.cos(o.a) * R; o.y = p.cy + Math.sin(o.a) * R;
     o.alpha = U.clamp(Math.min(o.t, o.dur - o.t) / 1.5, 0, 1);
-    if (!o.said && o.t > 3 && o.x > 100 && o.x < E.w - 100 && o.y > 60 && o.y < E.h - 60) { o.said = true; E.say(o.x, o.y - 30, U.pick(lines), 3); }
+    if (!o.said && o.t > 3 && o.x > 100 && o.x < E.w - 100 && o.y > 60 && o.y < E.h - 60) { o.said = true; E.say(o.x, o.y - 30, Quip(lines), 3, o); }
     return true;
   }
   // somewhere across the screen, well away from where the ship is now
@@ -344,7 +344,7 @@ Modes.space = function (E) {
       if (!p || !roomAt(p)) { u.state = 'fly'; nextLeg(u); return; }
       const q = pole(p); u.x += (q.x - u.x) * Math.min(1, dt * 5); u.y += (q.y - u.y) * Math.min(1, dt * 5);
       u.planet.x = p.cx; u.planet.y = p.cy - p.R + 12; u.cow = Math.min(1, u.t / 3.2);
-      if (u.cow >= 1) { u.state = 'fly'; u.wait = U.rand(14, 28); E.say(u.x, u.y - 45, U.pick(['I did not sign up for space', 'moo means HELP in cow']), 2.2); nextLeg(u); }
+      if (u.cow >= 1) { u.state = 'fly'; u.wait = U.rand(14, 28); E.say(u.x, u.y - 45, Quip('space.cow'), 2.2, u); nextLeg(u); }
       return;
     }
     if (u.home !== null) { if (!p) nextLeg(u); else { const q = pole(p); u.tx = q.x; u.ty = q.y; } } // planets move with their icons
@@ -354,7 +354,7 @@ Modes.space = function (E) {
       if (p && roomAt(p)) {
         u.state = 'beam'; u.t = 0; u.cow = 0; u.planet = { x: p.cx, y: p.cy - p.R + 12 };
         u.course = Math.cos(u.course) < 0 ? Math.PI : 0;
-        E.say(u.x, u.y - 45, U.pick(['take me to your leader. or your cow.', 'we come in peace. we leave with beef.', 'beep boop, cow acquired']), 3);
+        E.say(u.x, u.y - 45, Quip('space.ufo'), 3, u);
       } else nextLeg(u);
       return;
     }
@@ -377,7 +377,7 @@ Modes.space = function (E) {
   function startEvent() {
     const W = E.w, H = E.h, k = U.pick(['quasar', 'shuttle', 'station', 'naut', 'comet', 'car', 'shuttle', 'comet']);
     if (k === 'quasar' && !quasar) quasar = { ...openSky(), t: 0, dur: 22, a: U.rand(-0.7, 0.7) };
-    else if (k === 'shuttle' && !shuttle && planets.length) { const p = U.pick(planets), a = -Math.PI / 2 + U.rand(-0.6, 0.6); shuttle = { x: p.cx + Math.cos(a) * p.R, y: p.cy + Math.sin(a) * p.R, a, v: 0, t: 0 }; E.say(shuttle.x, shuttle.y - 30, U.pick(['Houston, we have a desktop', 'T-minus 3... 2... wait, my shoelace', 'liftoff! nobody touch anything.']), 2.5); }
+    else if (k === 'shuttle' && !shuttle && planets.length) { const p = U.pick(planets), a = -Math.PI / 2 + U.rand(-0.6, 0.6); shuttle = { x: p.cx + Math.cos(a) * p.R, y: p.cy + Math.sin(a) * p.R, a, v: 0, t: 0 }; E.say(shuttle.x, shuttle.y - 30, Quip('space.shuttle'), 2.5, shuttle); }
     else if (k === 'station' && !station) station = { x: -120, y: U.rand(H * 0.1, H * 0.8), vx: 18, rot: U.rand(-0.3, 0.3), vr: 0.03 };
     else if (k === 'naut' && !naut) naut = newOrbiter(28);
     else if (k === 'comet' && !comet) comet = { x: -100, y: U.rand(0, H * 0.4), vx: U.rand(50, 80), vy: U.rand(10, 35), parts: [], emit: 0 };
@@ -388,7 +388,7 @@ Modes.space = function (E) {
     if (bgKey !== E.w + 'x' + E.h) init();
     terrain.tick(); const m = E.mouse, W = E.w, H = E.h, t = E.time; quipCool -= dt;
     for (const r of rocks) {
-      if (m.power > 0.2) { const dx = m.x - r.x, dy = m.y - r.y, d = Math.hypot(dx, dy) || 1; if (d < 340) { const f = (1 - d / 340) * 420 * m.power; r.vx += (dx / d) * f * dt; r.vy += (dy / d) * f * dt; } if (d < 16 * m.power + 6) { Object.assign(r, newRock(false)); if (quipCool < 0) { E.say(m.x, m.y, U.pick(['spaghettification! al dente.', 'delicious rock', 'light does not escape. neither will you.']), 1.6); quipCool = 5; } } }
+      if (m.power > 0.2) { const dx = m.x - r.x, dy = m.y - r.y, d = Math.hypot(dx, dy) || 1; if (d < 340) { const f = (1 - d / 340) * 420 * m.power; r.vx += (dx / d) * f * dt; r.vy += (dy / d) * f * dt; } if (d < 16 * m.power + 6) { Object.assign(r, newRock(false)); if (quipCool < 0) { E.say(m.x, m.y, Quip('space.hole'), 1.6, m); quipCool = 5; } } }
       for (const p of planets) { const dx = r.x - p.cx, dy = r.y - p.cy, d = Math.hypot(dx, dy) || 1, R = p.R + r.r + 8; if (d < R) { r.vx += (dx / d) * 200 * dt; r.vy += (dy / d) * 200 * dt; } }
       const sp = Math.hypot(r.vx, r.vy); if (sp > 90) { r.vx *= 90 / sp; r.vy *= 90 / sp; } r.x += r.vx * dt; r.y += r.vy * dt; r.rot += r.vr * dt;
       if (r.x < -60 || r.x > W + 60 || r.y < -60 || r.y > H + 60) Object.assign(r, newRock(false));
@@ -418,13 +418,13 @@ Modes.space = function (E) {
     if (quasar) { quasar.t += dt; if (quasar.t > quasar.dur) quasar = null; }
     if (shuttle) { shuttle.t += dt; shuttle.v = Math.min(260, shuttle.v + 40 * dt * (1 + shuttle.t)); shuttle.x += Math.cos(shuttle.a) * shuttle.v * dt; shuttle.y += Math.sin(shuttle.a) * shuttle.v * dt; shuttle.a += 0.05 * dt; if (shuttle.x < -200 || shuttle.x > W + 200 || shuttle.y < -200 || shuttle.y > H + 200) shuttle = null; }
     if (station) { station.x += station.vx * dt; station.rot += station.vr * dt; if (station.x > W + 160) station = null; }
-    if (naut) { naut.rot += 0.25 * dt; if (!updOrbiter(naut, dt, ['Houston, I locked myself out', 'I only went out for snacks', 'lap four. still no sign of my ship.'])) naut = null; }
+    if (naut) { naut.rot += 0.25 * dt; if (!updOrbiter(naut, dt, 'space.naut')) naut = null; }
     if (comet) { const c = comet; c.x += c.vx * dt; c.y += c.vy * dt;
       // it sheds glowing dust: puffs drift back along the tail, spread, cool from gold to violet and fade
       c.emit += dt * 46; while (c.emit >= 1) { c.emit--; const a = Math.atan2(c.vy, c.vx) + Math.PI + U.rand(-0.35, 0.35), v = U.rand(10, 34); c.parts.push({ x: c.x, y: c.y, vx: Math.cos(a) * v + U.rand(-6, 6), vy: Math.sin(a) * v + U.rand(-6, 6) - 4, t: 0, life: U.rand(2.4, 4.2), s: U.rand(3, 7) }); }
       for (let i = c.parts.length - 1; i >= 0; i--) { const q = c.parts[i]; q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - dt * 0.3; q.vy *= 1 - dt * 0.3; if (q.t > q.life) c.parts.splice(i, 1); }
       if (c.x > W + 600 || c.y > H + 600) comet = null; }
-    if (car) { if (updOrbiter(car, dt, ['do not panic. bring a towel.', 'still under warranty', 'circling for parking since 2018'])) car.rot = car.a + Math.PI / 2; else car = null; }
+    if (car) { if (updOrbiter(car, dt, 'space.car')) car.rot = car.a + Math.PI / 2; else car = null; }
   }
 
   // ------------------------------------------------------------ big event: the cosmic jellyfish
@@ -435,7 +435,7 @@ Modes.space = function (E) {
     if (!jelly && jellyT < 0) { jellyT = U.rand(160, 240); const W = E.w, H = E.h, R = Math.min(W, H) * 0.17, fromLeft = Math.random() < 0.5;
       const x0 = fromLeft ? -R : W + R, y0 = H * U.rand(0.35, 0.65), x1 = fromLeft ? W + R * 5 : -R * 5, y1 = y0 + H * U.rand(-0.14, 0.14);
       jelly = { x: x0, y: y0, a: Math.atan2(y1 - y0, x1 - x0), R, ph: 0, t: 0, hue: U.pick([[190, 300], [280, 330], [170, 220]]), tent: Array.from({ length: 11 }, (_, i) => ({ o: (i / 10 - 0.5) * 1.6, L: U.rand(2.4, 3.6), ph: Math.random() * 6 })), dust: [] };
-      if (quipCool < 0) { E.say(W / 2, H * 0.25, U.pick(['Is that a JELLYFISH? In SPACE? Nobody touch the tentacles.', 'Houston, we have a... wobble.', 'Biggest jellyfish ever recorded. Also the only one.']), 3); quipCool = 8; } }
+      if (quipCool < 0) { E.say(W / 2, H * 0.25, Quip('space.jelly'), 3); quipCool = 8; } }
     const j = jelly; if (!j) return; j.t += dt; j.ph += dt * 1.1;
     const push = 0.25 + Math.max(0, Math.sin(j.ph)) * 1.2, v = (E.w + j.R * 6) / (JELLY_SECONDS * 0.63); // 0.63 = average of the pulsing push
     j.x += Math.cos(j.a) * v * push * dt; j.y += Math.sin(j.a) * v * push * dt;
@@ -568,6 +568,6 @@ Modes.space = function (E) {
       g.fillStyle = '#05010f'; U.circle(g, 0, 0, R); g.fill(); g.strokeStyle = 'rgba(225,215,255,.9)'; g.lineWidth = 1.5; U.circle(g, 0, 0, R + 1); g.stroke(); g.restore();
     }
   }
-  function click(x, y) { waves.push({ x, y, r: 10, a: 1 }, { x, y, r: -30, a: 1 }); for (const r of rocks) { const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy) || 1; if (d < 500) { r.vx += (dx / d) * 220; r.vy += (dy / d) * 220; } } E.say(x, y, U.pick(['BOOM. (silently. it is space.)', 'big bang 2.0, now with fewer bugs', 'a star just retired, loudly']), 2); }
+  function click(x, y) { waves.push({ x, y, r: 10, a: 1 }, { x, y, r: -30, a: 1 }); for (const r of rocks) { const dx = r.x - x, dy = r.y - y, d = Math.hypot(dx, dy) || 1; if (d < 500) { r.vx += (dx / d) * 220; r.vy += (dy / d) * 220; } } E.say(x, y, Quip('space.click'), 2); }
   return { dbg: () => ({ hub, planets, jelly, sun, ufos, naut, car, summon(k) { if (k === 'jelly') jellyT = 0; if (k === 'orbit') wantOrbit = true; if (k === 'quasar') quasar = { ...openSky(), t: 0, dur: 22, a: -0.4 }; if (k === 'comet') comet = { x: -100, y: E.h * 0.2, vx: 70, vy: 22, parts: [], emit: 0 }; } }), update, draw, click, resize() { init(); terrain.tick(); hubKey = ''; hubDone = ''; } };
 };

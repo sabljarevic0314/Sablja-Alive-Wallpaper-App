@@ -56,6 +56,9 @@ window.Lab = (function () {
     showcase: { label: 'Showcase (many small groups)', make: (W, H) => { const s = W / 1920, t = H / 1080;
       const G = [[1, 1], [2, 1], [1, 2], [5, 0], [6, 0], [4, 4], [5, 4], [4, 5], [5, 5], [9, 2], [10, 2], [11, 2], [10, 3], [14, 1], [17, 3], [18, 3], [17, 4], [22, 1], [23, 1], [12, 6], [13, 6], [20, 6], [21, 6], [21, 7], [8, 7]];
       return G.map(([c, r], i) => ic(i, (4 + c * 76) * s, (4 + r * 100) * t)); } },
+    // world thumbnails (tools/make-thumbs.js): a few groups, with room to see the world between them
+    thumb:   { label: 'Thumbnail', make: (W, H) => { const s = W / 1280, t = H / 720; return [[96, 84], [172, 84], [96, 184], [172, 184], [812, 150], [888, 150], [964, 150], [812, 250], [888, 250], [964, 250], [520, 470], [1080, 520]].map(([x, y], i) => ic(i, x * s, y * t)); } },
+    thumb2:  { label: 'Thumbnail, big group in the middle', make: (W, H) => { const s = W / 1280, t = H / 720; return [[508, 200], [584, 200], [660, 200], [508, 300], [584, 300], [660, 300], [130, 120], [206, 120], [1030, 96], [1030, 196], [214, 470], [1000, 490]].map(([x, y], i) => ic(i, x * s, y * t)); } },
     longnames: { label: 'Very long / odd names', make: () => ['A'.repeat(120), '', '🙂🙂🙂 emoji name', 'name with <b>html</b> & "quotes"', 'x'].map((n, i) => ic(i, 300 + i * 90, 300, n)) }
   };
 
@@ -315,13 +318,13 @@ window.Lab = (function () {
     { id: 'edges', label: 'Edges / off-screen', size: '1920x1080', layout: 'edges', frames: 150, corners: true },
     { id: 'churn', label: 'Icons added/moved/removed', size: '1920x1080', layout: 'blocks', frames: 300, churn: true },
     { id: 'resize', label: 'Screen size changes', size: '1366x768', layout: 'center', frames: 300, sizes: ['1366x768', '1080x1920', '3440x1440', '800x600', '1920x1080', '3840x2160'] },
-    { id: 'settings', label: 'Settings changes', size: '1920x1080', layout: 'desktop', frames: 200, settings: [{ scale: 0.4 }, { scale: 1 }, { humor: false }, { mouse: false }, { humor: true, mouse: true, scale: 0.75 }] },
+    { id: 'settings', label: 'Settings changes', size: '1920x1080', layout: 'desktop', frames: 200, settings: [{ scale: 0.4 }, { scale: 1 }, { humor: false }, { mouse: false }, { humor: true, mouse: true, scale: 0.75, lang: 'ja' }, { lang: 'ru' }, { lang: 'en' }] },
     { id: 'lag', label: 'Lag spikes / tiny frames', size: '1920x1080', layout: 'blocks', frames: 160, lag: true },
     { id: 'events', label: 'Big events', size: '1920x1080', layout: 'blocks', frames: 1500, events: true },
     { id: 'long', label: 'Long run (leaks, slowdown)', size: '1920x1080', layout: 'blocks', frames: 1800, quickFrames: 450, long: true, noGuard: true }
   ];
   L.SCENARIOS = SCENARIOS;
-  const EVENTS = { ants: ['anteater'], autumn: ['storm'], cats: ['dog', 'mouse'], dwarf: ['troll'], graveyard: ['horseman'], pond: ['heron', 'night'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat', 'night'], winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], neon: ['hack', 'goodhack'], library: ['tome', 'ink'], oasis: ['skiffs', 'storm'] };
+  const EVENTS = { ants: ['anteater'], autumn: ['storm'], cats: ['dog', 'mouse'], dwarf: ['troll'], graveyard: ['horseman'], pond: ['heron', 'night'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat', 'night'], winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], neon: ['hack', 'goodhack'], library: ['tome', 'ink'], oasis: ['skiffs', 'storm'], city: ['festival', 'fire'] };
 
   // set the stage up for one scenario of one world (also used to replay a failed cell interactively)
   L.setupScenario = function (world, scnId) {
@@ -502,7 +505,7 @@ window.Lab = (function () {
     L.manual = true; L.E.paused = true;
     L.setSize(o.size || '1920x1080'); L.setTaskbar(o.taskbar == null ? 48 : o.taskbar);
     await tick(); await tick(); // let the iframe's async resize events land now, not after the last frame (they clear the canvas)
-    L.E.applySettings({ fps: 60, scale: o.scale || 1, mouse: true, humor: true, mode: world });
+    L.E.applySettings({ fps: 60, scale: o.scale || 1, mouse: true, humor: o.humor !== false, mode: world });
     L.E.resetIcons(); L.freshWorld(world); L.setLayout(o.layout || 'blocks');
     if (o.summon) { L.E.frame(1 / 30); const d = L.E.mode.dbg && L.E.mode.dbg(); if (d && d.summon) for (const s of o.summon.split('+')) d.summon(s); } // force a rare event (mode-specific)
     const n = Math.round((o.seconds || 20) * 30), [w, h] = L.stageSize();

@@ -226,16 +226,16 @@ const AquariumAliens = (() => {
     // ---------------------------------------------------------------- behaviour
     // r = room it needs around icon bubbles, band = preferred depth, v = cruising speed, beat = stroke rate
     const DEFS = [
-      { id: 'ribbon', draw: drawRibbon, r: 80, band: [0.18, 0.55], v: 34, beat: 4.2, say: ['I am one long thought', 'the lamps are for ambience', 'do not tie me in a knot again'] },
-      { id: 'triskel', draw: drawTriskel, r: 80, band: [0.2, 0.6], v: 20, beat: 2, say: ['which way is up? yes.', 'three eyes, still missed the memo', 'I did not choose to spin'] },
-      { id: 'nautiloid', draw: drawNautiloid, r: 68, band: [0.12, 0.45], v: 22, beat: 2.2, say: ['yes, the shell is real crystal', 'I have been jet powered for 500 million years', 'no parking tickets, I am the house'] },
-      { id: 'halo', draw: drawHalo, r: 66, band: [0.18, 0.66], v: 34, beat: 2.3, say: ['the pearl is not for sale', 'we come in pieces. of jelly.', 'take me to your feeder'] },
-      { id: 'strider', draw: drawStrider, r: 56, floor: 66, v: 16, beat: 3, say: ['three legs is plenty', 'mind the stilts', 'I parked the mothership behind the wreck'] },
-      { id: 'periscope', draw: drawPeriscope, r: 78, band: [0.3, 0.7], v: 40, beat: 8, say: ['I see you seeing me', 'eyes up here. and up there.', 'periscope depth, all day'] },
-      { id: 'comb', draw: drawComb, r: 56, band: [0.3, 0.75], v: 26, beat: 3, say: ['RGB, no drivers required', 'I run at sixty sparkles per second', 'ooh, mood lighting'] },
-      { id: 'geode', draw: drawGeode, r: 50, floor: 30, v: 12, beat: 3, say: ['the crystals pay the rent', 'slow is a lifestyle', 'geologically, I am adorable'] },
-      { id: 'hunter', draw: drawHunter, r: 66, band: [0.45, 0.75], v: 18, beat: 3.4, say: ['free lamp! come closer!', 'two lures, zero friends', 'it is not a trap, it is a lifestyle'] },
-      { id: 'blossom', draw: drawBlossom, r: 72, band: [0.3, 0.7], v: 16, beat: 3, say: ['I am not a flower', 'pollinate this', 'snap, whoosh, repeat'] }
+      { id: 'ribbon', draw: drawRibbon, r: 80, band: [0.18, 0.55], v: 34, beat: 4.2 },
+      { id: 'triskel', draw: drawTriskel, r: 80, band: [0.2, 0.6], v: 20, beat: 2 },
+      { id: 'nautiloid', draw: drawNautiloid, r: 68, band: [0.12, 0.45], v: 22, beat: 2.2 },
+      { id: 'halo', draw: drawHalo, r: 66, band: [0.18, 0.66], v: 34, beat: 2.3 },
+      { id: 'strider', draw: drawStrider, r: 56, floor: 66, v: 16, beat: 3 },
+      { id: 'periscope', draw: drawPeriscope, r: 78, band: [0.3, 0.7], v: 40, beat: 8 },
+      { id: 'comb', draw: drawComb, r: 56, band: [0.3, 0.75], v: 26, beat: 3 },
+      { id: 'geode', draw: drawGeode, r: 50, floor: 30, v: 12, beat: 3 },
+      { id: 'hunter', draw: drawHunter, r: 66, band: [0.45, 0.75], v: 18, beat: 3.4 },
+      { id: 'blossom', draw: drawBlossom, r: 72, band: [0.3, 0.7], v: 16, beat: 3 }
     ];
     let list = [], quip = 14, queue = [], walkers = [], swapT = 30, walkT = 70;
 
@@ -268,7 +268,7 @@ const AquariumAliens = (() => {
         a.stage = 'off'; const line = a.d.floor ? walkers : queue; line.push(a); enter(line.shift());
       }
     }
-    function speak(a, p) { if (quip < 0) { E.say(a.x, a.y - a.d.r, U.pick(a.d.say), 2.5); quip = p || 11; } }
+    function speak(a, p) { if (quip < 0) { E.say(a.x, a.y - a.d.r, Quip('alien.' + a.d.id), 2.5, a); quip = p || 11; } }
     function poke(a, fromX, fromY) {
       a.flash = 1; a.boost = 1; a.wait = 0; a.duck = a.d.floor ? 1 : 0;
       if (!a.d.floor) { a.vx += a.dir * 90; a.vy += (a.y < fromY ? -1 : 1) * 70; } // darts on and away, never spins round

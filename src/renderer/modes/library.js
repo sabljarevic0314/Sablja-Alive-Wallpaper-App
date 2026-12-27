@@ -5,7 +5,6 @@
 Modes.library = function (E) {
   const A = window.LibraryArt, hallArt = A.make().hall, Lib = window.LibraryHolders, Events = window.LibraryEvents;
   const YOFF = 8;                       // holder anchor sits a little below the icon centre (image above, label below)
-  const QUIPS = ['Shhh. Library.', 'That book bites.', 'Not that potion!', 'Return your scrolls.', 'The owl saw that.', 'Mind the wisps.', 'Who moved my wand?'];
   let sizeKey = '', view = null, back = null, hold = null, planKey = '', planAt = -9, holders = [], avoid = [];
   // big events stay off until they match the hall (the Test Lab can still summon them)
   const AUTO_EVENTS = false;
@@ -190,7 +189,7 @@ Modes.library = function (E) {
   function click(x, y) {
     if (U.onIcon(E.icons, x, y, 0)) return; // selecting an icon stays quiet
     spells.push({ x, y, t: 0, books: A.spellBooks(4 + ((Math.random() * 3) | 0)) }); if (spells.length > 3) spells.shift();
-    if (quipCool <= 0 && Math.random() < .4) { quipCool = 8; E.say(x, y - 70, U.pick(QUIPS), 2.5); }
+    if (quipCool <= 0 && Math.random() < .4) { quipCool = 8; E.say(x, y - 70, Quip('library.quip'), 2.5); }
   }
 
   return {

@@ -217,7 +217,7 @@ Modes.sky = function (E) {
     });
   }
   // the three great visitors take turns; [speed px/s, size, what it says]
-  const VISITORS = [['turtle', 24, 0.82, ['I carry my house. and a shrine. and some trees.', 'slow and steady, mostly slow']], ['phoenix', 78, 0.74, ['reborn again. third time this week.', 'warm regards']], ['ornithopter', 52, 0.74, ['it flaps! it actually flaps!', 'the manual said nothing about landing']], ['moth', 34, 0.34, ['I only came for the moon.', 'is that a lamp? that is a lamp']]];
+  const VISITORS = [['turtle', 24, 0.82, 'sky.turtle'], ['phoenix', 78, 0.74, 'sky.phoenix'], ['ornithopter', 52, 0.74, 'sky.ornithopter'], ['moth', 34, 0.34, 'sky.moth']];
   const BALLOONS = ['silk', 'paper', 'koi', 'cluster'];
 
   // ------------------------------------------------------------ air traffic: everything aloft flies BEHIND the clouds,
@@ -404,7 +404,7 @@ Modes.sky = function (E) {
       f.t -= dt; if (f.t > 0) continue;
       if (f.st === 'wait') { f.st = 'bite'; f.t = 1.6; f.what = U.pick(['fish', 'fish', 'fish', 'star', 'boot', 'squid']); }
       else if (f.st === 'bite') { f.st = 'reel'; f.t = 2.6; }
-      else if (f.st === 'reel') { f.st = 'show'; f.t = 3.2; if (quipCool < 0) { E.say(boatX(f, E.time), f.y - 76, { fish: 'a flying fish! it is very surprised', star: 'caught a star. do not tell the night.', boot: 'one boot. only four hundred to a pair.', squid: 'a sky squid. we are both confused.' }[f.what], 2.8); quipCool = 7; } }
+      else if (f.st === 'reel') { f.st = 'show'; f.t = 3.2; if (quipCool < 0) { E.say(boatX(f, E.time), f.y - 76, Quip('sky.' + f.what), 2.8); quipCool = 7; } }
       else { f.st = 'wait'; f.t = U.rand(9, 24); }
     }
   }
@@ -467,7 +467,7 @@ Modes.sky = function (E) {
     if (m.state === 'wait') { m.wait -= dt; if (m.wait > 0) return; const all = mailStops(); if (!all.length) { m.wait = 10; return; } m.stops = []; const n = Math.min(all.length, 2 + ((Math.random() * 3) | 0)); while (m.stops.length < n) m.stops.push(all.splice((Math.random() * all.length) | 0, 1)[0]); const dir = m.stops[0].x < E.w / 2 ? -1 : 1; m.x = dir < 0 ? -100 : E.w + 100; m.y = U.rand(80, E.h * 0.35); m.state = 'fly'; mailNext(); return; }
     if (m.state === 'hover') { m.t -= dt; m.y = m.to[1] + Math.sin(m.ph * 5) * 3; if (m.t < 0) { m.state = 'fly'; mailNext(); } return; }
     m.u += dt / m.dur; const u = Math.min(1, m.u), e = U.smooth(u); m.x = U.lerp(m.from[0], m.to[0], e); m.y = U.lerp(m.from[1], m.to[1], e) - Math.sin(e * Math.PI) * Math.min(m.lift, Math.max(0, Math.min(m.from[1], m.to[1]) - 30));
-    if (u >= 1) { if (!m.house) { m.state = 'wait'; m.wait = U.rand(30, 60); return; } m.state = 'hover'; m.t = 1.5; letters.push({ x: m.x, y: m.y + 9, ty: m.house.y - 29, t: 0 }); if (quipCool < 0 && Math.random() < 0.55) { E.say(m.x, m.y - 24, U.pick(['extra! extra! cloud does cloud things', 'one letter. it is mostly feathers.', 'postage due: one small fish']), 2.6); quipCool = 7; } }
+    if (u >= 1) { if (!m.house) { m.state = 'wait'; m.wait = U.rand(30, 60); return; } m.state = 'hover'; m.t = 1.5; letters.push({ x: m.x, y: m.y + 9, ty: m.house.y - 29, t: 0 }); if (quipCool < 0 && Math.random() < 0.55) { E.say(m.x, m.y - 24, Quip('sky.mail'), 2.6, m); quipCool = 7; } }
   }
   function drawMail(g) {
     for (const l of letters) { const u = Math.min(1, l.t / 1.7), x = l.x + Math.sin(l.t * 5) * 9 * (1 - u), y = U.lerp(l.y, l.ty, u); g.save(); g.globalAlpha = l.t > 2 ? Math.max(0, (2.6 - l.t) / 0.6) : 1; g.translate(x, y); g.scale(0.7, 0.7); g.rotate(Math.sin(l.t * 6) * 0.4 * (1 - u)); g.fillStyle = '#fff8e8'; g.fillRect(-7, -4.5, 14, 9); g.strokeStyle = '#8a6a4a'; g.lineWidth = 0.9; g.strokeRect(-7, -4.5, 14, 9); g.beginPath(); g.moveTo(-7, -4.5); g.lineTo(0, 1); g.lineTo(7, -4.5); g.stroke(); g.fillStyle = '#e63946'; U.circle(g, 0, 1, 1.8); g.fill(); g.restore(); }
@@ -495,7 +495,7 @@ Modes.sky = function (E) {
     const s = shop; s.ph += dt;
     if (s.state === 'wait') { s.wait -= dt; if (s.wait > 0 || !perches.length || E.icons.some((i) => i.grow < 0.99)) return; const d = findDock(); if (!d) { s.wait = 30; return; } s.x = d[0] < E.w / 2 ? -200 : E.w + 200; s.y = d[1]; s.from = [s.x, s.y]; s.to = d; s.t = 0; s.dur = Math.abs(d[0] - s.x) / 70 + 2; s.state = 'in'; return; }
     s.t += dt;
-    if (s.state === 'docked') { if (s.t > 40) leaveDock(); else if (quipCool < 0 && Math.random() < dt * 0.12) { E.say(s.x, s.y - 100, U.pick(['fresh sky fruit! barely fallen!', 'two clouds for the price of one cloud', 'genuine rainbow, slightly used', 'we accept shells, coins and compliments']), 3); quipCool = 7; } return; }
+    if (s.state === 'docked') { if (s.t > 40) leaveDock(); else if (quipCool < 0 && Math.random() < dt * 0.12) { E.say(s.x, s.y - 100, Quip('sky.shop'), 3, s); quipCool = 7; } return; }
     const u = Math.min(1, s.t / s.dur), e = s.state === 'in' ? U.outCubic(u) : u * u; s.x = U.lerp(s.from[0], s.to[0], e); s.y = U.lerp(s.from[1], s.to[1], e);
     if (u >= 1) { if (s.state === 'in') { s.state = 'docked'; s.t = 0; for (const f of folk) if (f.state === 'stand' && Math.random() < 0.7) f.t = Math.random() * 3; } else { s.state = 'wait'; s.wait = U.rand(70, 130); } }
   }
@@ -637,16 +637,16 @@ Modes.sky = function (E) {
     terrain.tick();
     cyc += dt; updFishers(dt); updMail(dt); updShop(dt);
     const m = E.mouse, t = E.time, W = E.w, H = E.h; quipCool -= dt; flash = Math.max(0, flash - dt * 2.5);
-    for (const s of ships) { s.ph += dt; if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) launch(s, BOX[s.kind], shipK(s), 0.12, 0.55); continue; } s.x += s.dir * 34 * s.sc * dt; if ((s.dir > 0 && s.x > W + 260) || (s.dir < 0 && s.x < -260)) { s.wait = U.rand(8, 24); s.x = s.dir > 0 ? -260 : W + 260; } if (quipCool < 0 && Math.random() < dt * 0.012 && s.x > 0 && s.x < W) { E.say(s.x, s.y - 100, U.pick(['cloud ahead. also cloud behind.', 'captain says: vibes only', 'this airship runs on hot air and optimism']), 3); quipCool = 8; } if (m.power > 0.3) { const d = U.dist(s.x, s.y, m.x, m.y); if (d < 220) s.y = U.clamp(s.y + ((s.y - m.y) / d) * 30 * dt, s.home - 8, s.home + 8); } }
+    for (const s of ships) { s.ph += dt; if (s.wait > 0) { s.wait -= dt; if (s.wait <= 0) launch(s, BOX[s.kind], shipK(s), 0.12, 0.55); continue; } s.x += s.dir * 34 * s.sc * dt; if ((s.dir > 0 && s.x > W + 260) || (s.dir < 0 && s.x < -260)) { s.wait = U.rand(8, 24); s.x = s.dir > 0 ? -260 : W + 260; } if (quipCool < 0 && Math.random() < dt * 0.012 && s.x > 0 && s.x < W) { E.say(s.x, s.y - 100, Quip('sky.airship'), 3, s); quipCool = 8; } if (m.power > 0.3) { const d = U.dist(s.x, s.y, m.x, m.y); if (d < 220) s.y = U.clamp(s.y + ((s.y - m.y) / d) * 30 * dt, s.home - 8, s.home + 8); } }
     { const v = visitor, [, speed, size, lines] = VISITORS[v.i], reach = 360 * size * H / 1080;
       v.ph += dt;
       if (v.wait > 0) { v.wait -= dt; if (v.wait <= 0) launch(v, BOX[VISITORS[v.i][0]], visK(), 0.08, 0.3); }
       else { v.x += v.dir * speed * dt; v.y = v.home + Math.sin(v.ph * 0.4) * 7 * unit();
-        if (!v.said && Math.abs(v.x - W / 2) < W * 0.12 && quipCool < 0) { v.said = true; E.say(v.x, v.y - 90, U.pick(lines), 3); quipCool = 8; }
+        if (!v.said && Math.abs(v.x - W / 2) < W * 0.12 && quipCool < 0) { v.said = true; E.say(v.x, v.y - 90, Quip(lines), 3, v); quipCool = 8; }
         if (v.dir > 0 ? v.x > W + reach : v.x < -reach) { v.i = (v.i + 1) % VISITORS.length; v.dir = Math.random() < 0.5 ? 1 : -1; v.x = v.dir > 0 ? -reach : W + reach; v.wait = U.rand(18, 40); v.said = false; } } }
     for (const b of balloons) { b.ph += dt; b.y += (b.home + Math.sin(b.ph * 0.5) * 8 * unit() - b.y) * Math.min(1, dt); for (const o of balloons) if (o !== b && Math.abs(o.x - b.x) < 120 * unit()) b.x += (b.x >= o.x ? 14 : -14) * dt; b.x += (6 + Math.sin(b.ph * 0.2) * 3) * dt; if (b.x > W + 90) { b.x = -90; b.k = (b.k + 3) % BALLOONS.length; } if (m.power > 0.3) { const d = U.dist(b.x, b.y, m.x, m.y); if (d < 200) { b.x += ((b.x - m.x) / d) * 50 * dt; b.y = U.clamp(b.y + ((b.y - m.y) / d) * 50 * dt, b.home - 10 * unit(), b.home + 10 * unit()); } } }
     for (const f of flocks) { if (f.wait > 0) { f.wait -= dt; continue; } f.x += f.dir * 90 * dt; if ((f.dir > 0 && f.x > W + 200) || (f.dir < 0 && f.x < -200)) { f.wait = U.rand(10, 25); f.x = f.dir > 0 ? -120 : W + 120; f.y = U.rand(60, H * 0.7); } }
-    bellT -= dt; if (bellT < 0) { bellT = U.rand(18, 36); const f = feats.filter((q) => q.kind === 'tower'); if (f.length) { const q = U.pick(f); q.ring = 1; E.say(q.x, q.y - 91, U.pick(['the cloud bell rings for you', 'ding. you have mail. it is a cloud.']), 2); } }
+    bellT -= dt; if (bellT < 0) { bellT = U.rand(18, 36); const f = feats.filter((q) => q.kind === 'tower'); if (f.length) { const q = U.pick(f); q.ring = 1; E.say(q.x, q.y - 91, Quip('sky.bell'), 2, q); } }
     for (const q of feats) if (q.ring > 0) q.ring = Math.max(0, q.ring - dt * 0.7);
     if (m.power > 0.3 && Math.hypot(m.vx, m.vy) > 80) wind.push({ x: m.x, y: m.y, a: Math.atan2(m.vy, m.vx), t: 0 });
     for (let i = wind.length - 1; i >= 0; i--) { wind[i].t += dt; if (wind[i].t > 0.8) wind.splice(i, 1); }
@@ -660,7 +660,7 @@ Modes.sky = function (E) {
     else if (!folk.length) folk = Array.from({ length: Math.max(3, Math.min(6, Math.round(W / 380))) }, (_, i) => mkFolk(i));
     for (const f of folk) {
       f.wing += dt * (f.state === 'fly' ? 16 : 2);
-      if (f.state === 'stand') { f.t -= dt; const near = folkHits(f.x, f.y, 2.5, f.shop) || folkHits(f.x, f.y, 0.5, f.shop); if ((f.t < 0 || near) && takeOff(f, near)) { if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y - 26, U.pick(['commute: zero traffic, some birds', 'brb, cloud hopping', 'wings out, worries down', 'gravity is more of a suggestion']), 2.2); quipCool = 7; } } }
+      if (f.state === 'stand') { f.t -= dt; const near = folkHits(f.x, f.y, 2.5, f.shop) || folkHits(f.x, f.y, 0.5, f.shop); if ((f.t < 0 || near) && takeOff(f, near)) { if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y - 26, Quip('sky.fly'), 2.2, f); quipCool = 7; } } }
       else { f.re = (f.re || 0) - dt; if (f.re < 0 && f.u < 0.9) { const [hx, hy] = arcAt(...f.from, ...f.to, f.lift === undefined ? liftOf(...f.from, ...f.to) : f.lift, Math.min(1, f.u + 0.7 / f.dur)); if (folkHits(hx, hy, 0.7, f.shop)) { f.re = 0.5; takeOff(f, true, f.shop ? { x: f.to[0], y: f.to[1], shop: true } : undefined); } }
         f.u += dt / f.dur; const u = Math.min(1, f.u), [ax, ay] = f.from, [bx, by] = f.to;
         [f.x, f.y] = arcAt(ax, ay, bx, by, f.lift === undefined ? liftOf(ax, ay, bx, by) : f.lift, u);
@@ -684,7 +684,7 @@ Modes.sky = function (E) {
     if (!serp && serpT < 0) { serpT = U.rand(150, 230); const dir = Math.random() < 0.5 ? 1 : -1;
       const A = E.h * U.rand(0.06, 0.09); let yb = E.h * 0.3, best = 1e9; for (let y = E.h * 0.12; y < E.h * 0.55; y += 16) { let c = 0; for (const ic of E.icons) if (ic.grow > 0.1 && Math.abs(ic.cy - y) < A * 1.6 + 90) c++; c += Math.abs(y - E.h * 0.3) / E.h; if (c < best) { best = c; yb = y; } } // the most open band of sky
       serp = { dir, x0: dir > 0 ? -60 : E.w + 60, yb, A, ph: Math.random() * 6, s: 0, v: 120, dark: 0, strikes: [], strikeT: 3, t: 0 };
-      if (quipCool < 0) { E.say(E.w / 2, E.h * 0.2, U.pick(['Storm serpent! Tie down the windmills!', 'Is the sky... growling? The sky is growling.', 'Everybody inside the clouds. Yes, that is how clouds work now.']), 3); quipCool = 8; } }
+      if (quipCool < 0) { E.say(E.w / 2, E.h * 0.2, Quip('sky.serpent'), 3); quipCool = 8; } }
     const s = serp; if (!s) return; s.t += dt; s.s += s.v * dt;
     const tail = s.s - SEG * GAP_S, done = tail > E.w + 200;
     s.dark = done ? Math.max(0, s.dark - dt * 0.6) : Math.min(1, s.dark + dt * 0.4);
@@ -807,6 +807,6 @@ Modes.sky = function (E) {
     if (m.power > 0.05) { g.strokeStyle = `rgba(255,255,255,${0.5 * m.power})`; g.lineWidth = 2; for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(m.x, m.y, 8 + k * 7, t * 3 + k * 2, t * 3 + k * 2 + 3.2); g.stroke(); } }
   }
 
-  function click(x, y) { const pts = []; let px = x + U.rand(-60, 60), py = -10; pts.push([px, py]); while (py < y - 20) { py += U.rand(25, 55); px += (x - px) * 0.25 + U.rand(-26, 26); pts.push([px, py]); } pts.push([x, y]); bolt = { pts, x, y, t: 0 }; flash = 1; E.say(x, y, U.pick(['who ordered lightning?', 'sorry, that thunder was me', 'static cling: maximum']), 2.2); }
+  function click(x, y) { const pts = []; let px = x + U.rand(-60, 60), py = -10; pts.push([px, py]); while (py < y - 20) { py += U.rand(25, 55); px += (x - px) * 0.25 + U.rand(-26, 26); pts.push([px, py]); } pts.push([x, y]); bolt = { pts, x, y, t: 0 }; flash = 1; E.say(x, y, Quip('sky.click'), 2.2); }
   return { dbg: () => ({ airBoxes, folk, papers, feats, tops, serp, falls, visitor, balloons, ships, fishers, mail, shop, summon(k) { if (k === 'serpent') serpT = 0; if (k === 'day') cyc = 0; if (k === 'dusk') cyc = T_DAY + T_DUSK * 0.5; if (k === 'night') cyc = T_DAY + T_DUSK; const at = VISITORS.findIndex((v) => v[0] === k); if (at >= 0) { Object.assign(visitor, { i: at, wait: 0, dir: 1, x: E.w * 0.36 }); const B = BOX[k], y = freeY(B, visK(), visitor, 0.08, 0.3); visitor.y = visitor.home = y === null ? 8 - B[1] * visK() : y; } if (k === 'merchant') shop.wait = 0; if (k === 'mail') mail.wait = 0; if (k === 'bite') for (const f of fishers) { f.st = 'wait'; f.t = 0; } } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

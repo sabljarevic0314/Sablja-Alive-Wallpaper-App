@@ -362,24 +362,24 @@ Modes.lava = function (E) {
     if (!magmites.length) magmites = Array.from({ length: Math.max(1, Math.round(W / 900)) }, () => ({ x: Math.random() * W, d: Math.random(), v: U.rand(5, 10), out: 0, outT: U.rand(2, 8), blink: 0 }));
     for (const s of slugs) {
       s.ph += dt * (s.scared > 0 ? 9 : 3); s.scared = Math.max(0, s.scared - dt);
-      if (m.power > 0.3 && U.dist(m.x, m.y, s.x, sy + 10 + s.d * 26) < 90 && quipCool < 0) { s.dir = s.x > m.x ? -1 : 1; E.say(s.x, sy - 14, U.pick(['cousin! how is the underworld?', 'nice ember. is that real?', 'tiny demon, big attitude', 'do not drop that on me']), 2.2); quipCool = 7; }
+      if (m.power > 0.3 && U.dist(m.x, m.y, s.x, sy + 10 + s.d * 26) < 90 && quipCool < 0) { s.dir = s.x > m.x ? -1 : 1; E.say(s.x, sy - 14, Quip('lava.orb'), 2.2); quipCool = 7; }
       s.x += s.dir * s.v * (s.scared > 0 ? 4 : 1) * dt; if (s.x < -30) { s.x = -30; s.dir = 1; } if (s.x > W + 30) { s.x = W + 30; s.dir = -1; }
-      if (quipCool < 0 && Math.random() < dt * 0.012) { E.say(s.x, sy - 14, U.pick(['slow? I am pacing myself for eternity', 'I leave a trail of excellence. and slag.', 'technically I am a very hot snail', 'my shell melted in 1994. never looked back']), 2.6); quipCool = 9; }
+      if (quipCool < 0 && Math.random() < dt * 0.012) { E.say(s.x, sy - 14, Quip('lava.slug'), 2.6); quipCool = 9; }
     }
     for (const mg of magmites) {
       mg.x += mg.v * dt; if (mg.x > W + 60) mg.x = -60; mg.outT -= dt; mg.blink -= dt; if (mg.blink < -U.rand(2, 5)) mg.blink = 0.15;
-      if (mg.outT < 0) { mg.outT = U.rand(4, 10); mg.want = !mg.want; if (mg.want && quipCool < 0 && Math.random() < 0.35) { E.say(mg.x, sy - 16, U.pick(["I'm not a rock. I just have rock energy.", 'drifting. professionally.', 'is this the express lane?']), 2.6); quipCool = 9; } }
+      if (mg.outT < 0) { mg.outT = U.rand(4, 10); mg.want = !mg.want; if (mg.want && quipCool < 0 && Math.random() < 0.35) { E.say(mg.x, sy - 16, Quip('lava.magmite'), 2.6); quipCool = 9; } }
       if (m.power > 0.3 && U.dist(m.x, m.y, mg.x, sy + 12) < 100) mg.want = false;
       mg.out = U.clamp(mg.out + (mg.want ? dt : -dt * 2), 0, 1);
     }
     fishT -= dt; if (fishT < 0) { fishT = U.rand(5, 12); const x0 = U.rand(W * 0.05, W * 0.9), dir = Math.random() < 0.5 ? -1 : 1; fishes.push({ x0, x1: x0 + dir * U.rand(70, 150), h: U.rand(50, 120), t: 0, dur: U.rand(1.1, 1.5) }); for (let k = 0; k < 10; k++) sparks.push({ x: x0, y: sy, vx: U.rand(-60, 60), vy: -U.rand(60, 180), t: 0.2 }); }
     for (let i = fishes.length - 1; i >= 0; i--) { const f = fishes[i]; f.t += dt; if (f.t > f.dur) { for (let k = 0; k < 10; k++) sparks.push({ x: f.x1, y: sy, vx: U.rand(-60, 60), vy: -U.rand(60, 160), t: 0.2 }); fishes.splice(i, 1); } }
     golemT -= dt; if (golemT < 0 && !golem) { golemT = U.rand(45, 80); let gx = null; for (let k = 0; k < 20; k++) { const x = U.rand(130, W - 130), ic = liveIcons(); if (!LavaFiend.footprint.some(([dx, dy]) => U.onIcon(ic, x + dx, sy + dy, 12) || U.onIcon(ic, x - dx, sy + dy, 12))) { gx = x; break; } } if (gx != null) golem = { x: gx, t: 0, dur: LavaFiend.DUR, said: false, dir: Math.random() < 0.5 ? -1 : 1 }; }
-    if (golem) { golem.t += dt; if (!golem.said && golem.t > 5.6 && quipCool < 0) { golem.said = true; quipCool = 7; E.say(golem.x, sy - LavaFiend.H - 6, U.pick(['just came up to check the icons are still there', 'sorry, wrong desktop', 'who keeps clicking the volcano?', 'I was promised a jacuzzi']), 3); } if (golem.t > golem.dur) { golem = null; LavaFiend.free(); } }
+    if (golem) { golem.t += dt; if (!golem.said && golem.t > 5.6 && quipCool < 0) { golem.said = true; quipCool = 7; E.say(golem.x, sy - LavaFiend.H - 6, Quip('lava.golem'), 3); } if (golem.t > golem.dur) { golem = null; LavaFiend.free(); } }
     for (const is of isles) if (Math.random() < dt * 0.9) drips.push({ x: is.x + U.rand(-4, 4), y: is.y, vy: 0 });
     for (const si of skyIsles) if (Math.random() < dt * 0.4) drips.push({ x: si.x + U.rand(-3, 3), y: si.y + si.spr.d + Math.sin(t * 0.8 + si.ph) * 6, vy: 0, behind: true });
     for (let i = drips.length - 1; i >= 0; i--) { const d = drips[i]; d.vy += 520 * dt; d.y += d.vy * dt; if (d.y > sy) { for (let k = 0; k < 4; k++) sparks.push({ x: d.x, y: sy, vx: U.rand(-40, 40), vy: -U.rand(40, 110), t: 0.4 }); drips.splice(i, 1); } }
-    eruptT -= dt; if (eruptT < 0) { eruptT = U.rand(28, 50); erupting = 4.5; if (volc && quipCool < 0) { E.say(volc.x, volc.y - 40, U.pick(['scheduled eruption. we apologise for the inconvenience.', 'the mountain had a lot to get off its chest', 'forecast: 1200 °C with a chance of boulders', 'dormant? I was just resting my eyes', 'is it hot in here or is that your GPU?']), 3); quipCool = 8; } }
+    eruptT -= dt; if (eruptT < 0) { eruptT = U.rand(28, 50); erupting = 4.5; if (volc && quipCool < 0) { E.say(volc.x, volc.y - 40, Quip('lava.volcano'), 3, volc); quipCool = 8; } }
     erupting = Math.max(0, erupting - dt);
     craterT -= dt; if (crater && craterT < 0) { craterT = erupting > 0 ? 0.06 : 0.3; plume.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y, r: U.rand(10, 18), vx: U.rand(3, 10), vy: -U.rand(22, 40) * (erupting > 0 ? 2 : 1), t: 0, front: true }); }
     if (erupting > 0 && crater) for (let k = 0; k < 3; k++) fount.push({ x: crater.x + U.rand(-crater.w * 0.4, crater.w * 0.4), y: crater.y + 4, vx: U.rand(-90, 90), vy: -U.rand(200, 430), t: 0, behind: false });
@@ -396,7 +396,7 @@ Modes.lava = function (E) {
     impT.flap += dt * (8 + Math.min(6, Math.hypot(m.vx, m.vy) / 120)); impT.flare = Math.max(0, impT.flare - dt * 1.6);
     if (Math.abs(m.vx) > 60) impT.dir = m.vx > 0 ? 1 : -1; impT.tilt += (U.clamp(m.vx * 0.0007, -0.35, 0.35) - impT.tilt) * Math.min(1, dt * 6);
     serpT -= dt; if (serpT < 0 && !serpent) { serpT = U.rand(16, 28); const x0 = U.rand(W * 0.1, W * 0.75); serpent = { x0, x1: x0 + U.rand(260, 420) * (Math.random() < 0.5 ? 1 : -1), h: U.rand(150, 230), t: 0, dur: 3.4, said: false }; }
-    if (serpent) { serpent.t += dt; if (!serpent.said && serpent.t > 1.2 && quipCool < 0) { E.say(U.lerp(serpent.x0, serpent.x1, 0.5), sy - serpent.h - 20, U.pick(['swimming? no. marinating.', 'come on in, the lava is lovely', 'I shed my skin. it melted.', 'just commuting. mind the splash.']), 2); serpent.said = true; quipCool = 6; } if (serpent.t > serpent.dur + 1.2) serpent = null; }
+    if (serpent) { serpent.t += dt; if (!serpent.said && serpent.t > 1.2 && quipCool < 0) { E.say(U.lerp(serpent.x0, serpent.x1, 0.5), sy - serpent.h - 20, Quip('lava.serpent'), 2); serpent.said = true; quipCool = 6; } if (serpent.t > serpent.dur + 1.2) serpent = null; }
     dragT -= dt; if (dragT < 0 && !dragon) { dragT = U.rand(30, 55); const dir = Math.random() < 0.5 ? 1 : -1; dragon = { x: dir > 0 ? -220 : W + 220, y: U.rand(H * 0.1, H * 0.3), dir, ph: 0 }; }
     if (dragon) { dragon.x += dragon.dir * 190 * dt; dragon.ph += dt * 5; dragon.y += Math.sin(t * 0.8) * 12 * dt; if (dragon.x < -300 || dragon.x > W + 300) dragon = null; }
   }
@@ -523,7 +523,7 @@ Modes.lava = function (E) {
       bombs.push({ x0: sx, y0: sy0, x1: x + U.rand(-50, 50), y1: y + U.rand(-30, 30), h: U.rand(220, 360), t: -i * 0.35, dur: U.rand(1.4, 1.9), x: sx, y: sy0 });
     }
     if (!src) for (let k = 0; k < 14; k++) sparks.push({ x: U.clamp(x + U.rand(-40, 40), 40, E.w - 40), y: sy, vx: U.rand(-70, 70), vy: -U.rand(90, 220), t: 0.1 });
-    E.say(x, y - 20, U.pick(['special delivery, extra crispy', 'you clicked. the volcano listened.', 'return to sender: one volcano', 'that is not how you defrost a desktop']), 2.2);
+    E.say(x, y - 20, Quip('lava.click'), 2.2);
   }
   return { dbg: () => ({ crags, crater, summon(k) { if (k === 'erupt') eruptT = 0; if (k === 'golem') golemT = 0; if (k === 'fish') fishT = 0; if (k === 'serpent') serpT = 0; } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

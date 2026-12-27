@@ -252,13 +252,13 @@ Modes.winter = function (E) {
     if (train.wait > 0) train.wait -= dt;
     else { train.x += train.dir * 48 * lake.u * dt; const front = train.x + (train.dir > 0 ? tr.chimney : tr.len - tr.chimney);
       puffT -= dt; if (puffT < 0 && front > 0 && front < W) { puffT = 0.22; puffs.push({ x: front, y: lake.deck - tr.top, t: 0, r: U.rand(0.85, 1.2) }); }
-      if (quipCool < 0 && front > W * 0.3 && front < W * 0.7 && Math.random() < dt * 0.05) { quipCool = 9; E.say(front, lake.deck - 56 * lake.u, U.pick(['next stop: Recycle Bin', 'delayed by snow. and a yeti.', 'tickets, please. icons ride free.', 'choo. just the one. it is late.']), 2.6); }
+      if (quipCool < 0 && front > W * 0.3 && front < W * 0.7 && Math.random() < dt * 0.05) { quipCool = 9; E.say(front, lake.deck - 56 * lake.u, Quip('winter.train'), 2.6); }
       if ((train.dir > 0 && train.x > W + 60) || (train.dir < 0 && train.x < -tr.w - 60)) { train.wait = U.rand(18, 40); train.dir = Math.random() < 0.5 ? 1 : -1; train.x = train.dir > 0 ? -tr.w - 20 : W + 20; } }
     for (let i = puffs.length - 1; i >= 0; i--) { const p = puffs[i]; p.t += dt; p.x += 5 * dt; p.y -= 6 * lake.u * dt; if (p.t > 5) puffs.splice(i, 1); }
     for (const c of cables) { c.u += c.dir * dt * 0.035; if (c.u > 1 || c.u < 0) { c.dir *= -1; c.u = U.clamp(c.u, 0, 1); } }
     // penguins (and the odd skier) slide down the slopes
     slideT -= dt; const real = peaks.filter((q) => !q.inner); if (slideT < 0 && real.length) { slideT = U.rand(3, 7); const p = U.pick(real), side = Math.random() < 0.5 ? -1 : 1, path = slopePath(p, side), occ = p.occ || []; if (path.slice(0, Math.max(2, Math.ceil(path.length * 0.45))).every(([x, y]) => !hiddenBy(occ, x, y - 6))) sliders.push({ p, path, u: 0, sp: U.rand(0.06, 0.1), kind: Math.random() < 0.75 ? 'peng' : 'ski', dir: side, said: false }); }
-    for (let i = sliders.length - 1; i >= 0; i--) { const s = sliders[i]; s.u += s.sp * dt; if (!s.said && s.u > 0.3 && quipCool < 0 && Math.random() < 0.2) { const q = along(s.path, s.u); E.say(q.x, q.y - 20, s.kind === 'peng' ? U.pick(['wrong pole. still committed.', 'penguins do not do brakes', 'belly: 1, friction: 0', 'tell Antarctica I made it']) : U.pick(['this is a black run? it said nap time', 'my knees filed a complaint', 'I have insurance. I think.']), 2); quipCool = 7; s.said = true; } if (s.u >= 1) sliders.splice(i, 1); }
+    for (let i = sliders.length - 1; i >= 0; i--) { const s = sliders[i]; s.u += s.sp * dt; if (!s.said && s.u > 0.3 && quipCool < 0 && Math.random() < 0.2) { const q = along(s.path, s.u); E.say(q.x, q.y - 20, s.kind === 'peng' ? Quip('winter.penguin') : Quip('winter.sled'), 2); quipCool = 7; s.said = true; } if (s.u >= 1) sliders.splice(i, 1); }
     for (const v of village.concat(hillHouses)) if (v.cx != null && Math.random() < dt * 1.2) smoke.push({ x: v.cx, y: v.cy, t: 0 });
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += 6 * dt; s.y -= 10 * dt; if (s.t > 3) smoke.splice(i, 1); }
     const sp = Math.hypot(m.vx, m.vy); if (sp > 900 && mit.snow) { for (const [fx, fy] of mit.flecks) poofs.push({ x: m.x + fx, y: m.y + fy, vx: U.rand(-60, 60) - m.vx * 0.05, vy: U.rand(-60, 10), t: 0 }); mit.snow = 0; mit.flecks = []; }
@@ -266,13 +266,13 @@ Modes.winter = function (E) {
     for (let i = men.length - 1; i >= 0; i--) { const s = men[i]; s.t += dt; s.pop = Math.max(0, s.pop - dt * 4); s.age += dt; if (s.age > 150) s.melt += dt / 6; if (s.melt >= 1 || terrain.version !== s.ver) men.splice(i, 1); }
     for (let i = balls.length - 1; i >= 0; i--) { const b = balls[i]; b.t += dt; const p = Math.min(1, b.t / 0.5); if (p >= 1) { stack(b.x1, b.y1); for (let k = 0; k < 14; k++) { const a = Math.random() * TAU, v = U.rand(30, 150); poofs.push({ x: b.x1, y: b.y1, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, t: 0 }); } balls.splice(i, 1); } }
     for (let i = poofs.length - 1; i >= 0; i--) { const p = poofs[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 200 * dt; if (p.t > 0.8) poofs.splice(i, 1); }
-    if (sleigh.wait > 0) sleigh.wait -= dt; else { sleigh.x += sleigh.dir * 150 * dt; if (quipCool < 0 && sleigh.x > W * 0.35 && sleigh.x < W * 0.65) { E.say(sleigh.x, sleigh.y - 20, U.pick(['naughty list: "New folder (7)"', 'Rudolph, the GPS said LEFT', 'checking which icons were nice', 'delivering updates. you will not like them.']), 3); quipCool = 9; } if (sleigh.x > W + 400 || sleigh.x < -400) { sleigh.dir = Math.random() < 0.5 ? 1 : -1; sleigh.x = sleigh.dir > 0 ? -380 : W + 380; sleigh.y = U.rand(H * 0.06, H * 0.3); sleigh.wait = U.rand(45, 90); } }
+    if (sleigh.wait > 0) sleigh.wait -= dt; else { sleigh.x += sleigh.dir * 150 * dt; if (quipCool < 0 && sleigh.x > W * 0.35 && sleigh.x < W * 0.65) { E.say(sleigh.x, sleigh.y - 20, Quip('winter.santa'), 3, sleigh); quipCool = 9; } if (sleigh.x > W + 400 || sleigh.x < -400) { sleigh.dir = Math.random() < 0.5 ? 1 : -1; sleigh.x = sleigh.dir > 0 ? -380 : W + 380; sleigh.y = U.rand(H * 0.06, H * 0.3); sleigh.wait = U.rand(45, 90); } }
     // the yeti peeks out from behind a mountain, waves, and ducks back
     yetiT -= dt; if (yetiT < 0 && !yeti && yetiSpots.length) { yetiT = U.rand(35, 70); yeti = { ...U.pick(yetiSpots), t: 0, dur: 11, said: false }; for (let k = 0; k < 26; k++) poofs.push({ x: yeti.x + U.rand(-50, 50), y: yeti.y - 4, vx: U.rand(-60, 60), vy: U.rand(-150, -40), t: 0 }); }
-    if (yeti) { yeti.t += dt; if (!yeti.said && yeti.t > 2 && quipCool < 0) { yeti.said = true; quipCool = 8; E.say(yeti.x + yeti.dir * 30, yeti.y - 215, U.pick(['you saw nothing. I am a snowdrift.', 'blurry photos only, please', 'hi! I am very real and very cold', 'just counting your icons. 36. nice.', 'no, I will not be in your documentary']), 3); } if (yeti.t > yeti.dur) yeti = null; }
+    if (yeti) { yeti.t += dt; if (!yeti.said && yeti.t > 2 && quipCool < 0) { yeti.said = true; quipCool = 8; E.say(yeti.x + yeti.dir * 30, yeti.y - 215, Quip('winter.yeti'), 3); } if (yeti.t > yeti.dur) yeti = null; }
     // skiers carving down the piste
     pisteT -= dt; if (piste && pisteT < 0) { pisteT = U.rand(4, 9); pisteSkiers.push({ u: 0, sp: U.rand(0.05, 0.08), col: U.pick(['#e63946', '#2f6fb5', '#2a9d8f', '#f4a261', '#8e44ad']), said: false }); }
-    for (let i = pisteSkiers.length - 1; i >= 0; i--) { const s = pisteSkiers[i]; s.u += s.sp * dt; if (!s.said && s.u > 0.4 && quipCool < 0 && Math.random() < 0.15) { s.said = true; quipCool = 8; const q = along(piste, s.u); E.say(q.x, q.y - 26, U.pick(['left, right, left, ... which way is left?', 'I paid 90 euros for this lift pass', 'apres-ski is the real sport', 'I took the lessons. I skipped the stopping one.']), 2.6); } if (s.u >= 1 || !piste) pisteSkiers.splice(i, 1); }
+    for (let i = pisteSkiers.length - 1; i >= 0; i--) { const s = pisteSkiers[i]; s.u += s.sp * dt; if (!s.said && s.u > 0.4 && quipCool < 0 && Math.random() < 0.15) { s.said = true; quipCool = 8; const q = along(piste, s.u); E.say(q.x, q.y - 26, Quip('winter.skier'), 2.6, q); } if (s.u >= 1 || !piste) pisteSkiers.splice(i, 1); }
     // fireworks from the village now and then
     fwT -= dt; if (fwT < 0 && village.length) { fwT = U.rand(20, 45); const v = U.pick(village); for (let k = 0; k < 1 + ((Math.random() * 3) | 0); k++) fireworks.push({ x: v.x + U.rand(-30, 30), y: v.y - 20, vx: U.rand(-25, 25), vy: -U.rand(300, 420), t: -k * 0.5, boom: null, col: U.pick(['255,90,90', '255,210,90', '120,220,255', '190,130,255', '140,255,170']) }); }
     for (let i = fireworks.length - 1; i >= 0; i--) { const f = fireworks[i]; f.t += dt; if (f.t < 0) continue;
@@ -392,7 +392,7 @@ Modes.winter = function (E) {
   }
   function stack(x, y) {
     let s = men.find((q) => Math.abs(q.x - x) < 46 && Math.abs(q.y - y) < 46 && q.melt <= 0);
-    if (s) { if (s.stage < 4) { s.stage++; s.pop = 1; if (s.stage === 4 && quipCool < 1) { E.say(s.x, s.y - 56, U.pick(['he needs a name. I say Gerald.', 'finally, a coworker who never complains', 'he looks like my boss', 'perfect. ten out of ten.']), 2.4); quipCool = 5; } } return; }
+    if (s) { if (s.stage < 4) { s.stage++; s.pop = 1; if (s.stage === 4 && quipCool < 1) { E.say(s.x, s.y - 56, Quip('winter.snowman'), 2.4, s); quipCool = 5; } } return; }
     if (!snowAt(x, y)) return;
     if (men.length >= 4) men[0].melt = Math.max(men[0].melt, 0.01), men[0].age = 999;
     men.push({ x, y: y + 4, stage: 1, pop: 1, t: 0, age: 0, melt: 0, ver: terrain.version, ph: Math.random() * TAU, dir: Math.random() < 0.5 ? -1 : 1 });
@@ -426,6 +426,6 @@ Modes.winter = function (E) {
     g.fillStyle = '#fff'; for (const [fx, fy, fs] of mit.flecks) { U.circle(g, fx, fy - 6, Math.max(1.2, fs * 0.6)); g.fill(); }                    // snow that settled on it
     g.restore();
   }
-  function click(x, y) { mit.wave = 1; balls.push({ x0: x < E.w / 2 ? -10 : E.w + 10, y0: y + 120, x1: x, y1: y, t: 0 }); if (quipCool < 0) quipCool = 6, E.say(x, y, U.pick(['snowball diplomacy', 'nobody saw that. nobody.', 'that one had a rock in it. kidding.', 'winter is coming. it just arrived.']), 1.6); }
+  function click(x, y) { mit.wave = 1; balls.push({ x0: x < E.w / 2 ? -10 : E.w + 10, y0: y + 120, x1: x, y1: y, t: 0 }); if (quipCool < 0) quipCool = 6, E.say(x, y, Quip('winter.click'), 1.6); }
   return { dbg: () => ({ men, peaks, cables, sliders, piste, summon(k) { if (k === 'aurora') auroraAt = 50 - E.time; if (k === 'train') train = { x: -tr.w, dir: 1, wait: 0 }; if (k === 'yeti') yetiT = 0; if (k === 'fw') fwT = 0; } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

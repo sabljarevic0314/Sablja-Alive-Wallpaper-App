@@ -300,7 +300,7 @@ Modes.aquarium = function (E) {
     if (f.ty == null) f.ty = U.clamp(f.y, top, low);
     if (blocked(f.x + f.dir * 110, f.ty) || blocked(f.x, f.ty)) for (let off = 40; off < E.h; off += 40) { const y = [f.ty - off, f.ty + off].find((v) => v >= top && v <= low && !blocked(f.x, v) && !blocked(f.x + f.dir * 110, v)); if (y != null) { f.ty = y; break; } }
     f.vy = (f.vy || 0) + (U.clamp((f.ty - f.y) * 0.5, -36, 36) - (f.vy || 0)) * Math.min(1, dt * 1.2); f.y += f.vy * dt;
-    if (quipCool < 0 && Math.random() < dt * 0.008) { E.say(f.x, f.y - 60, U.pick(['I am mostly fin. it works for me.', 'sunbathing is my entire job', 'no tail, no regrets', 'evolution said: good enough']), 3); quipCool = 8; }
+    if (quipCool < 0 && Math.random() < dt * 0.008) { E.say(f.x, f.y - 60, Quip('aquarium.mola'), 3, f); quipCool = 8; }
   }
   function drawMola(g) {
     const f = mola, k = 1.1;
@@ -482,7 +482,7 @@ Modes.aquarium = function (E) {
   }
 
   // ------------------------------------------------------------ bottom dwellers & big visitors
-  function scare() { octo.th = 0; octo.ht = 4; octo.swim = Math.max(octo.swim, 1); octo.vy = -160; octo.vx = (Math.random() < 0.5 ? -1 : 1) * 120; for (let i = 0; i < 14; i++) ink.push({ x: octo.x + U.rand(-14, 14), y: floorY(octo.x) - 30 - octo.swim + U.rand(-10, 10), r: U.rand(8, 18), t: 0, vx: U.rand(-20, 20), vy: U.rand(-10, 20) }); if (quipCool < 0) { E.say(octo.x, floorY(octo.x) - 80 - octo.swim, U.pick(['six arms, zero chill', 'ink is my love language', 'you saw nothing. you saw ink.']), 2); quipCool = 5; } }
+  function scare() { octo.th = 0; octo.ht = 4; octo.swim = Math.max(octo.swim, 1); octo.vy = -160; octo.vx = (Math.random() < 0.5 ? -1 : 1) * 120; for (let i = 0; i < 14; i++) ink.push({ x: octo.x + U.rand(-14, 14), y: floorY(octo.x) - 30 - octo.swim + U.rand(-10, 10), r: U.rand(8, 18), t: 0, vx: U.rand(-20, 20), vy: U.rand(-10, 20) }); if (quipCool < 0) { E.say(octo.x, floorY(octo.x) - 80 - octo.swim, Quip('aquarium.ink'), 2); quipCool = 5; } }
   function updCritters(dt) {
     const W = E.w, H = E.h, t = E.time, m = E.mouse;
     for (const p of snow) { p.y += p.v * dt; p.x += Math.sin(t * 0.3 + p.y * 0.01) * 3 * dt; if (p.y > H) { p.y = 0; p.x = Math.random() * W; } }
@@ -498,18 +498,18 @@ Modes.aquarium = function (E) {
     const e = eel; e.t -= dt; if (e.t < 0) { e.target = U.pick([0, 0.4, 0.7, 1]); e.t = U.rand(3, 7); }
     if (m.power > 0.3 && U.dist(m.x, m.y, e.x, floorY(e.x) - 50) < 120) e.target = 0;
     e.v = (e.v || 0) + ((e.target - e.out) * (e.target < e.out ? 26 : 5) - (e.v || 0) * (e.target < e.out ? 9 : 4)) * dt; e.out = U.clamp(e.out + e.v * dt, 0, 1.04); e.jaw = Math.max(0, Math.sin(t * 1.3 + 1)) * 0.6;
-    if (e.out > 0.9 && quipCool < 0 && Math.random() < dt * 0.05) { E.say(e.x + 30, floorY(e.x) - 110, U.pick(['I live here. rent free.', 'what are YOU looking at? the glass works both ways.', 'I bite. mostly emails.']), 2.5); quipCool = 8; }
+    if (e.out > 0.9 && quipCool < 0 && Math.random() < dt * 0.05) { E.say(e.x + 30, floorY(e.x) - 110, Quip('aquarium.eel'), 2.5); quipCool = 8; }
     // squid: jet pulses
     const q = squid; if (q.wait > 0) { q.wait -= dt; if (q.wait <= 0) { q.x = Math.random() < 0.5 ? -80 : W + 80; q.y = U.rand(H * 0.2, H * 0.6); q.dir = q.x < 0 ? 1 : -1; } }
     else { q.pulse -= dt; if (q.pulse < 0) { q.pulse = U.rand(1.2, 2.2); q.vx += q.dir * 150; q.vy += U.rand(-40, 40); } q.vx *= 1 - dt * 1.4; q.vy *= 1 - dt * 1.4; q.x += q.vx * dt; q.y += q.vy * dt; if (q.x < -150 || q.x > W + 150) q.wait = U.rand(20, 45); }
     updQueue(dt);
     // whale shark far away
-    if (whale.wait > 0) whale.wait -= dt; else { whale.x += 24 * dt; if (whale.x > W + 700) { whale.x = -700; whale.wait = Infinity; whale.y = U.rand(H * 0.25, H * 0.55); whale.type = whale.type === 'shark' ? 'hump' : 'shark'; } else if (whale.type === 'hump' && quipCool < 0 && whale.x > W * 0.4 && whale.x < W * 0.45) { E.say(whale.x, whale.y - 60, U.pick(['~ a 40-minute whale ballad ~', 'just passing through. it takes a while.', 'my song has no chorus. only feelings.']), 3); quipCool = 8; } }
+    if (whale.wait > 0) whale.wait -= dt; else { whale.x += 24 * dt; if (whale.x > W + 700) { whale.x = -700; whale.wait = Infinity; whale.y = U.rand(H * 0.25, H * 0.55); whale.type = whale.type === 'shark' ? 'hump' : 'shark'; } else if (whale.type === 'hump' && quipCool < 0 && whale.x > W * 0.4 && whale.x < W * 0.45) { E.say(whale.x, whale.y - 60, Quip('aquarium.whale'), 3, whale); quipCool = 8; } }
     // far-off research submarine
     if (farSub.wait > 0) farSub.wait -= dt; else { farSub.x += farSub.dir * 28 * dt; if (farSub.x > W + 220 || farSub.x < -220) { farSub.dir = Math.random() < 0.5 ? 1 : -1; farSub.x = farSub.dir > 0 ? -200 : W + 200; farSub.y = U.rand(H * 0.18, H * 0.5); farSub.wait = Infinity; } }
     // a big shark cruises right past the glass now and then - small fish bolt for the caves
     bigT -= dt; if (!bigShark && bigT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; bigShark = { x: dir > 0 ? -300 : W + 300, y: U.rand(H * 0.3, H * 0.6), dir, ph: 0, said: false }; }
-    if (bigShark) { const b = bigShark; b.x += b.dir * 75 * dt; b.ph += dt * 2; b.y += Math.sin(b.ph * 0.3) * 10 * dt; if (!b.said && b.x > W * 0.15 && b.x < W * 0.85 && quipCool < 0) { b.said = true; const f = fish.find((q) => !q.hidden && q.kind === 'perch') || fish[0]; E.say(f.x, f.y, U.pick(['shark! act natural. look like a rock.', 'everybody to the caves! not you, Kevin, you are a rock.', 'he is vegan. he SAYS he is vegan.']), 2.4); quipCool = 5; } if (b.x < -360 || b.x > W + 360) { bigShark = null; bigT = Infinity; } }
+    if (bigShark) { const b = bigShark; b.x += b.dir * 75 * dt; b.ph += dt * 2; b.y += Math.sin(b.ph * 0.3) * 10 * dt; if (!b.said && b.x > W * 0.15 && b.x < W * 0.85 && quipCool < 0) { b.said = true; const f = fish.find((q) => !q.hidden && q.kind === 'perch') || fish[0]; E.say(f.x, f.y, Quip('aquarium.shark'), 2.4, f); quipCool = 5; } if (b.x < -360 || b.x > W + 360) { bigShark = null; bigT = Infinity; } }
     // hermit crab
     const h = hermit; h.ph += dt; const near = m.power > 0.3 && U.dist(m.x, m.y, h.x, sandY(h.x) - 14) < 90; h.hide += ((near ? 1 : 0) - h.hide) * Math.min(1, dt * 6);
     if (h.hide < 0.3) { h.wait -= dt; if (h.wait < 0) { h.x += h.dir * 9 * dt; if (Math.random() < dt * 0.2) { h.wait = U.rand(1, 4); if (Math.random() < 0.4) h.dir *= -1; } } if (h.x < 40) h.dir = 1; if (h.x > W - 40) h.dir = -1; }
@@ -577,7 +577,7 @@ Modes.aquarium = function (E) {
     for (const p of front) { const top = H - 14 - p.h; let hit = false; for (const d of domes) if (Math.abs(d.cx - p.x) < d.R + p.w * 0.36 && d.cy + d.R > top) hit = true; p.a += ((hit ? 0 : 1) - p.a) * Math.min(1, dt * 3); }
     for (const f of fish) {
       if (f.kind === 'shark') { f.vx = f.dir * 24; f.x += f.vx * dt; f.y = H * 0.3 + Math.sin(t * 0.1) * 80; f.ph += dt * 1.2; if (f.x > W + 200) f.dir = -1; if (f.x < -200) f.dir = 1; f.flip += (f.dir - f.flip) * Math.min(1, dt * 0.8); continue; }
-      if (f.kind === 'turtle') { if (f.off) continue; f.vx = f.dir * 26; f.x += f.vx * dt; f.y += Math.sin(t * 0.3) * 14 * dt; f.ph += dt * 3; if (f.x > W + 100) f.dir = -1; if (f.x < -100) f.dir = 1; f.flip += (f.dir - f.flip) * Math.min(1, dt * 2); if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(f.x, f.y, U.pick(['been swimming since the 90s, dude', 'I have no keys. or hands. or worries.', 'the current knows where we are going']), 3); quipCool = 8; } continue; }
+      if (f.kind === 'turtle') { if (f.off) continue; f.vx = f.dir * 26; f.x += f.vx * dt; f.y += Math.sin(t * 0.3) * 14 * dt; f.ph += dt * 3; if (f.x > W + 100) f.dir = -1; if (f.x < -100) f.dir = 1; f.flip += (f.dir - f.flip) * Math.min(1, dt * 2); if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(f.x, f.y, Quip('aquarium.turtle'), 3, f); quipCool = 8; } continue; }
       if (f.kind === 'curl') { updHorse(f, dt); continue; }
       let touching = false, ax = 0, ay = 0, n = 0, cx = 0, cy = 0, nx = 0, ny = 0, sx = 0, sy = 0;
       for (const o of fish) { if (o === f || o.kind === 'shark' || o.kind === 'turtle') continue; const dx = o.x - f.x, dy = o.y - f.y, d2 = dx * dx + dy * dy; if (!(d2 <= 9000)) continue; /* also skips a broken neighbour, so it can never spread */ const d = Math.sqrt(d2) || 1; if (d < 26 * f.sc + 10) { sx -= dx / d; sy -= dy / d; } if (o.school === f.school) { n++; cx += o.x; cy += o.y; nx += o.vx; ny += o.vy; } }
@@ -585,7 +585,7 @@ Modes.aquarium = function (E) {
       ax += sx * 90; ay += sy * 60;
       // bubbles ahead: pass over or under them rather than bouncing back
       for (const d of domes) { const ahead = (d.cx - f.x) * f.dir, edge = d.R * d.grow + 30; if (ahead > 0 && ahead < edge + 110 && Math.abs(f.y - d.cy) < edge) { let side = f.y < d.cy ? -1 : 1; if (d.cy - edge < 60) side = 1; else if (d.cy + edge > floorY(f.x) - 50) side = -1; ay += side * 130; } }
-      for (const d of domes) { const dx = f.x - d.cx, dy = f.y - d.cy, dd = Math.hypot(dx, dy) || 1, edge = d.R * d.grow + 18; if (dd < edge + 30) { const push = (edge + 30 - dd) * 4; ax += (dx / dd) * push; ay += (dy / dd) * push; if (dd < edge + 12) touching = true; if (dd < edge + 12 && !(d.nudgeCd > 0) && Math.random() < dt * 0.3) { d.nudgeCd = 5; d.pv += 0.35; if (quipCool < 0 && Math.random() < 0.3) { E.say(f.x, f.y, U.pick(['is this a snow globe for fish?', 'hello? the desktop is calling', 'free air, limited time only']), 2); quipCool = 7; } } } }
+      for (const d of domes) { const dx = f.x - d.cx, dy = f.y - d.cy, dd = Math.hypot(dx, dy) || 1, edge = d.R * d.grow + 18; if (dd < edge + 30) { const push = (edge + 30 - dd) * 4; ax += (dx / dd) * push; ay += (dy / dd) * push; if (dd < edge + 12) touching = true; if (dd < edge + 12 && !(d.nudgeCd > 0) && Math.random() < dt * 0.3) { d.nudgeCd = 5; d.pv += 0.35; if (quipCool < 0 && Math.random() < 0.3) { E.say(f.x, f.y, Quip('aquarium.dome'), 2, f); quipCool = 7; } } } }
       // hide in the rock caves when a big shark (or your finger) gets too close
       if (caves.length && HIDERS[f.kind]) { const threat = (bigShark && U.dist(f.x, f.y, bigShark.x, bigShark.y) < 420) || (monster && Math.abs(monster.x - f.x) < 520) || (m.power > 0.2 && U.dist(f.x, f.y, m.x, m.y) < 90); if (threat) f.hideT = 4 + Math.random() * 3; f.hideT = Math.max(0, (f.hideT || 0) - dt);
         // now and then a fish just drops by a hideout for a nap
@@ -598,11 +598,11 @@ Modes.aquarium = function (E) {
       const mg = 70; if (f.leaving) ax += f.leaving * 110; else { if (f.x < mg) ax += 120; if (f.x > W - mg) ax -= 120; } if (f.y < 50) ay += 160; const fl = floorY(f.x) - 40; if (f.y > fl) ay -= (f.y - fl) * 3;
       ax += Math.cos(t * 0.3 + f.ph * 7) * 8; ay += Math.sin(t * 0.4 + f.ph * 5) * 5; ay *= 0.75;
       let boost = f.flee || 1, nearest = null, nd = 300; for (const fd of food) { const d = U.dist(f.x, f.y, fd.x, fd.y); if (d < nd) { nd = d; nearest = fd; } }
-      if (nearest && f.kind !== 'puff' && f.kind !== 'veil') { ax += (nearest.x - f.x) * 0.9; ay += (nearest.y - f.y) * 0.9; boost = 1.7; if (nd < 14) { nearest.eaten = true; f.ate = 1; if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y, U.pick(['five-star flake', 'compliments to the chef', 'I was promised shrimp']), 1.2); quipCool = 3; } } }
+      if (nearest && f.kind !== 'puff' && f.kind !== 'veil') { ax += (nearest.x - f.x) * 0.9; ay += (nearest.y - f.y) * 0.9; boost = 1.7; if (nd < 14) { nearest.eaten = true; f.ate = 1; if (quipCool < 0 && Math.random() < 0.25) { E.say(f.x, f.y, Quip('aquarium.food'), 1.2, f); quipCool = 3; } } }
       let md = 9999; if (m.power > 0.2) { md = U.dist(f.x, f.y, m.x, m.y); if (md < 190) { const k = (1 - md / 190) * m.power, px = ((f.x - m.x) / md) * k * 1100; boost = 1 + k * 1.6;
         // a cursor ahead is dodged over or under; only one behind pushes the fish along
         if (px * f.dir > 0) ax += px; else ay += (f.y < m.y ? -1 : 1) * k * 700; ay += ((f.y - m.y) / md) * k * 900; } }
-      if (f.kind === 'puff') { f.inflate += ((md < 170 ? 1.9 : 1) - f.inflate) * Math.min(1, dt * 5); if (md < 120 && quipCool < 0 && Math.random() < dt * 2) { E.say(f.x, f.y, U.pick(['personal space, please', 'I am not fat, I am defensively round', 'puffing is a reasonable response']), 2.5); quipCool = 7; } }
+      if (f.kind === 'puff') { f.inflate += ((md < 170 ? 1.9 : 1) - f.inflate) * Math.min(1, dt * 5); if (md < 120 && quipCool < 0 && Math.random() < dt * 2) { E.say(f.x, f.y, Quip('aquarium.puffer'), 2.5, f); quipCool = 7; } }
       f.vx += ax * dt; f.vy += ay * dt;
       const base = SPEED[f.kind] || 40, sp = Math.hypot(f.vx, f.vy), mx = base * boost;
       if (sp > mx) { f.vx *= mx / sp; f.vy *= mx / sp; } else if (sp < base * 0.45) { f.vx *= 1.04; }
@@ -614,8 +614,8 @@ Modes.aquarium = function (E) {
       if (!napping && !touching && f.vx * f.dir < base * 0.4) f.vx += (f.dir * base * 0.4 - f.vx) * Math.min(1, dt * 4);
       f.x += f.vx * dt; f.y += f.vy * dt; turnTo(f, dt);
       f.ph += dt * (5 + sp * 0.1); f.ate = Math.max(0, f.ate - dt * 1.5);
-      if (f.kind === 'wheel' && quipCool < 0 && Math.random() < dt * 0.008) { E.say(f.x, f.y, U.pick(['round is a valid shape', 'I was a coin in a past life', 'spinning is optional']), 3); quipCool = 8; }
-      if (f.kind === 'nib' && quipCool < 0 && Math.random() < dt * 0.01) { E.say(f.x, f.y, U.pick(['the anemone is my landlord', 'stinging hugs only', 'two horns, no temper']), 3); quipCool = 8; }
+      if (f.kind === 'wheel' && quipCool < 0 && Math.random() < dt * 0.008) { E.say(f.x, f.y, Quip('aquarium.wheel'), 3, f); quipCool = 8; }
+      if (f.kind === 'nib' && quipCool < 0 && Math.random() < dt * 0.01) { E.say(f.x, f.y, Quip('aquarium.nib'), 3, f); quipCool = 8; }
     }
     updJellies(dt);
     for (const e of extras) { e.t += dt; if (e.wait > 0) { e.wait -= dt; continue; } e.x += e.vx * dt; e.y += Math.sin(e.t * 0.5) * 12 * dt; if (e.x > W + 250) { e.x = -250; e.wait = Infinity; e.y = U.rand(H * 0.15, H * 0.5); } }
@@ -644,7 +644,7 @@ Modes.aquarium = function (E) {
       if (monster.kind === 'serpent') { monster.x = dir > 0 ? -270 * levScale() : W + 270 * levScale(); monster.y = U.rand(H * 0.38, H * 0.5); } }
     if (monster) {
       const mo = monster; mo.x += mo.dir * (mo.kind === 'serpent' ? W / 48 : 34) * dt; mo.ph += dt; mo.y += Math.sin(mo.ph * 0.25) * 8 * dt;
-      if (!mo.said && mo.x > W * 0.3 && mo.x < W * 0.7 && quipCool < 0) { mo.said = true; const f = fish.find((q) => !q.hidden && q.kind !== 'shark') || fish[0]; if (f) E.say(f.x, f.y, U.pick(['nobody move. it hunts by movement. and by eating.', 'did the water just get colder?', 'that is not a submarine', 'I would like to unsubscribe from the deep']), 3); quipCool = 8; }
+      if (!mo.said && mo.x > W * 0.3 && mo.x < W * 0.7 && quipCool < 0) { mo.said = true; const f = fish.find((q) => !q.hidden && q.kind !== 'shark') || fish[0]; if (f) E.say(f.x, f.y, Quip('aquarium.deep'), 3, f); quipCool = 8; }
       const tail = mo.kind === 'serpent' ? 1100 * levScale() : 1100; if (mo.x < -tail || mo.x > W + tail) { monster = null; monsterT = Infinity; }
     }
     // a scuba diver swims across now and then (about every 2 min)
@@ -656,7 +656,7 @@ Modes.aquarium = function (E) {
       for (const dm of domes) { const dx = d.x - dm.cx, dy = d.y - dm.cy, dd = Math.hypot(dx, dy) || 1, lim = dm.R + 50; if (dd < lim) d.y += (dy >= 0 ? 1 : -1) * Math.min(80, (lim - dd)) * dt * 2.5; }
       d.y = U.clamp(d.y, 60, floorY(d.x) - 90);
       d.bub -= dt; if (d.bub < 0) { d.bub = U.rand(0.8, 1.6); for (let k = 0; k < 3; k++) bubbles.push({ x: d.x + d.dir * 22 + U.rand(-3, 3), y: d.y - 12 - k * 6, r: U.rand(2, 4.5), ph: Math.random() * 6 }); }
-      if (!d.said && d.x > W * 0.35 && d.x < W * 0.65 && quipCool < 0) { d.said = true; d.wave = 2.5; E.say(d.x, d.y - 20, U.pick(['air 40%, vibes 100%', 'hello fish, I come in peace', 'nice tank. who does your rocks?', 'is that a desktop icon? down HERE?']), 3); quipCool = 7; }
+      if (!d.said && d.x > W * 0.35 && d.x < W * 0.65 && quipCool < 0) { d.said = true; d.wave = 2.5; E.say(d.x, d.y - 20, Quip('aquarium.diver'), 3, d); quipCool = 7; }
       if (d.wave > 0) d.wave -= dt;
       if (d.x < -160 || d.x > W + 160) { diver = null; diverT = U.rand(90, 150); }
     }
@@ -840,6 +840,6 @@ Modes.aquarium = function (E) {
     if (!STRIP.has('vig')) g.drawImage(vig, 0, 0, W, H);
   }
 
-  function click(x, y) { for (const d of domes) if (Math.hypot(x - d.cx, y - d.cy) < d.R) { d.pv += 2.5; E.say(x, y, U.pick(['please do not tap the glass', 'this bubble is load-bearing', 'jelly physics, engaged']), 1.6); return; } if (mola.on && U.dist(x, y, mola.x, mola.y) < 85) { E.say(x, y - 60, U.pick(['yes, this is my whole body', 'careful, I bruise like a peach']), 2.2); return; } if (aliens.click(x, y)) return; if (octo && U.dist(x, y, octo.x, floorY(octo.x) - 30 - octo.swim) < 90) scare(); rings.push({ x, y, r: 2, m: 80, a: 0.6 }); for (let i = 0; i < 12; i++) food.push({ x: x + U.rand(-30, 30), y: Math.max(24, y + U.rand(-30, 30)), t: 0, ph: Math.random() * 6, c: U.pick(['#ffb703', '#fb8500', '#ffd166', '#e76f51']) }); E.say(x, y, U.pick(['dinner is served', 'flakes from the heavens', 'all-you-can-eat, terms apply']), 1.8); }
+  function click(x, y) { for (const d of domes) if (Math.hypot(x - d.cx, y - d.cy) < d.R) { d.pv += 2.5; E.say(x, y, Quip('aquarium.glass'), 1.6); return; } if (mola.on && U.dist(x, y, mola.x, mola.y) < 85) { E.say(x, y - 60, Quip('aquarium.molaclick'), 2.2); return; } if (aliens.click(x, y)) return; if (octo && U.dist(x, y, octo.x, floorY(octo.x) - 30 - octo.swim) < 90) scare(); rings.push({ x, y, r: 2, m: 80, a: 0.6 }); for (let i = 0; i < 12; i++) food.push({ x: x + U.rand(-30, 30), y: Math.max(24, y + U.rand(-30, 30)), t: 0, ph: Math.random() * 6, c: U.pick(['#ffb703', '#fb8500', '#ffd166', '#e76f51']) }); E.say(x, y, Quip('aquarium.feed'), 1.8); }
   return { dbg: () => ({ aliens: aliens.list(), farSub, jelly, fish, shoals, monster, diver, night, summon(kind) { const at = { day: 0, dusk: T_DAY + T_DUSK * 0.5, night: T_DAY + T_DUSK, dawn: T_DAY + T_DUSK + T_NIGHT + T_DAWN * 0.5 }[kind]; if (at != null) cyc = at; else if (kind === 'whale' || kind === 'hump') { whale.type = kind === 'hump' ? 'hump' : 'shark'; whale.wait = 0; whale.x = E.w * 0.1; } else if (kind === 'diver') diverT = 0; else { monsterKind = kind || monsterKind; monsterT = 0; } } }), update, draw, click, resize: init };
 };

@@ -11,7 +11,6 @@ Modes.dark = function (E) {
   const TAU = U.TAU, BASE = 1920 * 1032;
   const EYE = ['#ff2a2a', '#ffd21f', '#3dff5c', '#f2f7ff', '#ff7a00'];
   const hexA = (h) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},A)`;
-  const whisperText = ['behind you', 'it is 3 AM', 'did you save?', 'you have 214 unread emails', 'this isn\'t your wallpaper', 'close some tabs', 'we can see your downloads folder', 'don\'t look at the Recycle Bin', 'hello?', 'it moved when you blinked', 'git commit -m "fix"', 'it\'s in the walls', 'turn the light on', 'you are not alone on this desktop'];
   const pickR = (r, a) => a[(r() * a.length) | 0];
   const win = (p, a, b, f = 1) => U.clamp(Math.min((p - a) / f, (b - p) / f), 0, 1);
   function leaf(c, x, y, l, a, col, rib) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = col; c.beginPath(); c.moveTo(-l, 0); c.quadraticCurveTo(-l * 0.2, -l * 0.78, l, 0); c.quadraticCurveTo(-l * 0.2, l * 0.78, -l, 0); c.fill(); if (rib) { c.strokeStyle = rib; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-l * 1.2, 0); c.lineTo(l * 0.6, 0); c.stroke(); } c.restore(); }
@@ -299,7 +298,7 @@ Modes.dark = function (E) {
     const gh = S.ghost; gh.t -= dt;
     if (!gh.active && gh.t < 0) { const p = standSpot(70, 125); if (p) { Object.assign(gh, { active: true, x: p.x, y: p.y - 20, fade: 0, life: 0 }); } else gh.t = 5; }
     if (gh.active) { gh.life += dt; gh.fade += ((lightAt(L, gh.x, gh.y - 40) > 0.08 || gh.life > 26 ? 0 : 1) - gh.fade) * Math.min(1, dt * 3); const tx = torch ? m.x : E.w / 2, ty = torch ? m.y + 40 : E.h / 2;
-      if (Math.hypot(tx - gh.x, ty - gh.y) > 140) stepFig(gh, tx, ty, 20 * dt, 70, 105); else if (quipCool < 0 && Math.random() < dt) { E.say(gh.x, gh.y - 110, U.pick(['...will you play with me?', 'why did you close the tab?', 'I live in your recycle bin now']), 3); quipCool = 8; }
+      if (Math.hypot(tx - gh.x, ty - gh.y) > 140) stepFig(gh, tx, ty, 20 * dt, 70, 105); else if (quipCool < 0 && Math.random() < dt) { E.say(gh.x, gh.y - 110, Quip('dark.ghost'), 3, gh); quipCool = 8; }
       if (gh.life > 28) { gh.active = false; gh.t = U.rand(25, 55); } }
     // tentacles reach from the edges; retract from light
     for (const te of S.tents) { const tx = te.x + Math.cos(te.a) * te.len * te.reach, ty = te.y + Math.sin(te.a) * te.len * te.reach, lit = lightAt(L, tx, ty) > 0.12; te.reach += ((lit ? 0.25 : 0.6 + 0.4 * Math.sin(t * 0.3 + te.ph)) - te.reach) * Math.min(1, dt * (lit ? 2.2 : 0.4)); }
@@ -309,7 +308,7 @@ Modes.dark = function (E) {
       h.reach += (h.want - h.reach) * Math.min(1, dt * (h.want ? 0.25 : 4)); h.r2 += (h.reach * 0.62 - h.r2) * Math.min(1, dt * (h.want ? 0.5 : 5));
       if (h.reach < 0.02 && !h.want && h.t > 3) { const n = U.pick(lay.handSpots); if (!S.hands.some((q) => q !== h && q.x === n.x && q.y === n.y)) Object.assign(h, { x: n.x, y: n.y, a: n.a, len: n.len }); } }
     // whispers, giant eyes, grin
-    whisperT -= dt; if (whisperT < 0 && E.settings.humor) { whisperT = U.rand(10, 24); for (let i = 0; i < 12; i++) { const x = U.rand(120, E.w - 120), y = U.rand(60, E.h - 60); if (lightAt(L, x, y) < 0.02 && whisper(x, y, U.pick(whisperText))) break; } }
+    whisperT -= dt; if (whisperT < 0 && E.settings.humor) { whisperT = U.rand(10, 24); for (let i = 0; i < 12; i++) { const x = U.rand(120, E.w - 120), y = U.rand(60, E.h - 60); if (lightAt(L, x, y) < 0.02 && whisper(x, y, Quip('dark.whisper'))) break; } }
     for (let i = S.whispers.length - 1; i >= 0; i--) { S.whispers[i].t += dt; if (S.whispers[i].t > 6) S.whispers.splice(i, 1); }
     giantT -= dt; if (!S.giant && giantT < 0) { giantT = U.rand(50, 100); for (let i = 0; i < 30; i++) { const side = (Math.random() * 4) | 0, x = side === 0 ? 70 : side === 1 ? E.w - 70 : U.rand(200, E.w - 200), y = side === 2 ? 60 : side === 3 ? E.h - 60 : U.rand(150, E.h - 150); if (lay.hitBox(x - 95, y - 40, 190, 80, 6)) continue; S.giant = { x, y, t: 0, ox: 0, oy: 0 }; break; } }
     if (S.giant) { const G = S.giant; G.t += dt; if (G.t > 8) S.giant = null; else { const a = Math.atan2(m.y - G.y, m.x - G.x); G.ox += (Math.cos(a) * 9 - G.ox) * Math.min(1, dt * 2); G.oy += (Math.sin(a) * 9 - G.oy) * Math.min(1, dt * 2); } }
@@ -325,7 +324,7 @@ Modes.dark = function (E) {
     printT -= dt; if (!S.prints && printT < 0 && torch) { printT = U.rand(40, 75); const p = freeSpot([]); if (p) S.prints = { x: p.x, y: p.y, steps: [], stepT: 0, side: 1, done: 0 }; }
     if (S.prints) { const P = S.prints; P.stepT -= dt; const ma = Math.atan2(m.vy || 1, m.vx || 0), tx = torch ? m.x - Math.cos(ma) * 60 : P.x, ty = torch ? m.y - Math.sin(ma) * 60 : P.y, d = Math.hypot(tx - P.x, ty - P.y);
       if (!P.done && P.stepT < 0) { P.stepT = 0.55; let moved = false; if (d > 50) { const a0 = Math.atan2(ty - P.y, tx - P.x); for (const da of [0, 0.5, -0.5, 1, -1]) { const a = a0 + da, nx = P.x + Math.cos(a) * 34, ny = P.y + Math.sin(a) * 34; if (!lay.ptFree(nx, ny, 14)) continue; P.x = nx; P.y = ny; P.side *= -1; P.steps.push({ x: P.x + Math.cos(a + Math.PI / 2) * 7 * P.side, y: P.y + Math.sin(a + Math.PI / 2) * 7 * P.side, a, t: 0 }); moved = true; break; } }
-        if (!moved && P.steps.length > 4) { P.done = 1; if (quipCool < 0) { E.say(m.x, m.y - 40, U.pick(['...the footsteps stopped.', 'it was right behind you. now it is not.', 'do not turn around. too late.']), 3); quipCool = 8; } } }
+        if (!moved && P.steps.length > 4) { P.done = 1; if (quipCool < 0) { E.say(m.x, m.y - 40, Quip('dark.steps'), 3, m); quipCool = 8; } } }
       for (const s of P.steps) s.t += dt; if (P.steps.length > 40) P.steps.shift(); if (P.done) { P.done += dt; if (P.done > 9) S.prints = null; } }
     // crawler: on all fours, darts along clear tracks between dark places, flees light
     crawlT -= dt; if (!S.crawler && crawlT < 0) { crawlT = U.rand(35, 70); const p = lay.findRoute(300, 700, 30, false, null, false, 400); if (p) S.crawler = { p, s: 0, life: 0, pause: 0, ph: 0, sp: 0 }; }
@@ -335,21 +334,21 @@ Modes.dark = function (E) {
     if (!S.doll && t > 12) { const p = standSpot(30, 55); if (p) S.doll = { x: p.x, y: p.y, head: 0 }; }
     if (S.doll) S.doll.head = U.turn(S.doll.head, Math.atan2(m.y - S.doll.y + 25, m.x - S.doll.x), dt * 1.2);
     // a light gets snuffed out for a moment
-    snuffT -= dt; if (snuffT < 0 && E.icons.length) { snuffT = U.rand(35, 70); const ic = U.pick(E.icons.filter((i) => i.grow > 0.5)); if (ic) { ic.s.snuff = 5; whisper(ic.cx, ic.cy - 70, U.pick(['shhh...', 'let it sleep', 'darker. better.'])); } }
+    snuffT -= dt; if (snuffT < 0 && E.icons.length) { snuffT = U.rand(35, 70); const ic = U.pick(E.icons.filter((i) => i.grow > 0.5)); if (ic) { ic.s.snuff = 5; whisper(ic.cx, ic.cy - 70, Quip('dark.snuff')); } }
     for (const ic of E.icons) if (ic.s.snuff > 0) ic.s.snuff -= dt;
-    iconNoteT -= dt; if (iconNoteT < 0 && E.icons.length && E.settings.humor) { iconNoteT = U.rand(80, 160); const ic = U.pick(E.icons); if (ic && !lay.hitBox(ic.cx - 80, ic.cy + 72, 160, 20, 0)) S.iconNote = { x: ic.cx, y: ic.cy + 86, t: 0, text: U.pick(['you left one open', 'this one knows', 'it was here before you', 'don\'t double-click']) }; }
+    iconNoteT -= dt; if (iconNoteT < 0 && E.icons.length && E.settings.humor) { iconNoteT = U.rand(80, 160); const ic = U.pick(E.icons); if (ic && !lay.hitBox(ic.cx - 80, ic.cy + 72, 160, 20, 0)) S.iconNote = { x: ic.cx, y: ic.cy + 86, t: 0, text: Quip('dark.note') }; }
     if (S.iconNote) { S.iconNote.t += dt; if (S.iconNote.t > 7) S.iconNote = null; }
     // wendigo: waits at the edge of a light pool, backs off from the torch
     wenT -= dt; const iconL = L.filter((l) => l.ic && l.r > 60);
     if (!S.wen && wenT < 0 && iconL.length) { for (let i = 0; i < 40 && !S.wen; i++) { const l = U.pick(iconL), a = U.rand(-0.15, Math.PI + 0.15), x = l.x + Math.cos(a) * l.r * 1.05, y = l.y + Math.sin(a) * l.r * 0.5 + 150; if (!fitsFig(x, y, 92, 245)) continue; S.wen = { l, x, y, t: 0, fade: 0, flee: 0, dir: x < l.x ? 1 : -1, ph: Math.random() * 9 }; } if (!S.wen) wenT = 10; }
     if (S.wen) { const w = S.wen; w.t += dt; w.ph += dt; const hit = torch && Math.hypot(m.x - w.x, m.y - (w.y - 90)) < 130;
-      if (hit && !w.flee) { w.flee = 1; if (quipCool < 0) { whisper(w.x, w.y - 260, U.pick(['it saw you see it', 'don\'t follow it', 'it is hungry'])); quipCool = 6; } }
+      if (hit && !w.flee) { w.flee = 1; if (quipCool < 0) { whisper(w.x, w.y - 260, Quip('dark.tall')); quipCool = 6; } }
       if (w.flee || w.t > 16) { w.fade -= dt * 0.5; if (w.fade <= 0) { S.wen = null; wenT = U.rand(45, 90); } } else w.fade = Math.min(1, w.fade + dt * 0.35); }
     // rat swarm pours across along a clear track
     ratT -= dt; if (!S.rats && ratT < 0 && lay.ratPaths.length) { const p = U.pick(lay.ratPaths); S.rats = { p, t: 0, dur: p.len / 150, list: Array.from({ length: 30 }, () => ({ lag: Math.random() * 3.2, off: (Math.random() - 0.5) * 70, ph: Math.random() * 9, sp: U.rand(0.9, 1.15) })) }; }
     if (S.rats) { S.rats.t += dt; if (S.rats.t > S.rats.dur * 1.2 + 3.5) { S.rats = null; ratT = U.rand(40, 80); } }
     // jaws: the lantern was bait
-    jawT -= dt; if (!S.jaws && jawT < 0 && lay.lant) { S.jaws = { t: 0 }; whisper(lay.lant.x, lay.lant.y - 168, U.pick(['it was never a lantern', 'the light is bait', 'stay in the light. please.'])); }
+    jawT -= dt; if (!S.jaws && jawT < 0 && lay.lant) { S.jaws = { t: 0 }; whisper(lay.lant.x, lay.lant.y - 168, Quip('dark.jaws')); }
     if (S.jaws) { S.jaws.t += dt; if (S.jaws.t > 4.6) { S.jaws = null; jawT = U.rand(50, 100); } }
     // burrower: a mound trail chases the torch under the floor, then a ring-mouthed worm bursts out where there is room
     wormT -= dt; if (!S.worm && wormT < 0) { const p = freeSpot([]); if (p) S.worm = { x: p.x, y: p.y, a: Math.random() * TAU, trail: [], t: 0, state: 'dig', bt: 0 }; else wormT = 10; }
@@ -361,7 +360,7 @@ Modes.dark = function (E) {
         if (pick == null) { w.stuck = (w.stuck || 0) + dt; if (w.stuck > 1.2) { S.worm = null; wormT = U.rand(30, 60); return; } }
         else { w.stuck = 0; w.a = U.turn(w.a, pick, 4 * dt); const nx = w.x + Math.cos(w.a) * 85 * dt, ny = w.y + Math.sin(w.a) * 85 * dt; if (nx > 30 && nx < E.w - 30 && ny > 30 && ny < E.h - 30 && lay.ptFree(nx, ny, 24)) { w.x = nx; w.y = ny; } else w.a = U.turn(w.a, pick + 1, 4 * dt); }
         if (!w.trail.length || Math.hypot(w.x - w.trail[w.trail.length - 1].x, w.y - w.trail[w.trail.length - 1].y) > 9) w.trail.push({ x: w.x, y: w.y, t: 0, s: U.rand(0.8, 1.2) });
-        if ((d < 90 || w.t > 14) && lay.ptFree(w.x, w.y, 60)) { w.state = 'burst'; w.bt = 0; if (quipCool < 0) { E.say(w.x, w.y - 70, U.pick(['something is under the floor. it is hungry.', 'that was not the house settling', 'the floor is breathing']), 2); quipCool = 5; } }
+        if ((d < 90 || w.t > 14) && lay.ptFree(w.x, w.y, 60)) { w.state = 'burst'; w.bt = 0; if (quipCool < 0) { E.say(w.x, w.y - 70, Quip('dark.worm'), 2, w); quipCool = 5; } }
         if (w.t > 22) { S.worm = null; wormT = U.rand(50, 95); } }
       else { w.bt += dt; if (w.bt > 3.4) { S.worm = null; wormT = U.rand(50, 95); } }
       if (S.worm) { for (const p of w.trail) p.t += dt; if (w.trail.length > 90) w.trail.shift(); } }
@@ -369,9 +368,9 @@ Modes.dark = function (E) {
   function updForest(dt, L, t, m, torch) {
     const c = lay.camp;
     if (c) { c.lowT -= dt; if (c.lowT < 0 && c.low <= 0) { c.low = U.rand(9, 14); c.lowT = U.rand(60, 110); c.said = false; }
-      if (c.low > 0) { c.low -= dt; if (c.low <= 0 && quipCool < 0) { E.say(c.x, c.y - 30, U.pick(['who relit the fire?', 'the fire is back. the camper is not.', 'warm. inviting. definitely a trap.']), 2.6); quipCool = 8; } }
+      if (c.low > 0) { c.low -= dt; if (c.low <= 0 && quipCool < 0) { E.say(c.x, c.y - 30, Quip('dark.fire'), 2.6, c); quipCool = 8; } }
       c.fire += ((c.low > 0 ? 0.18 : 1) - c.fire) * Math.min(1, dt * (c.low > 0 ? 0.8 : 2.5));
-      if (c.low > 0 && !c.said && torch && Math.hypot(m.x - c.x, m.y - c.y) < 200) { c.said = true; c.low = Math.min(c.low, 0.6); whisper(c.x, c.y - 90, U.pick(['you found my camp', 'sit with me', 'it was warm here once'])); }
+      if (c.low > 0 && !c.said && torch && Math.hypot(m.x - c.x, m.y - c.y) < 200) { c.said = true; c.low = Math.min(c.low, 0.6); whisper(c.x, c.y - 90, Quip('dark.camp')); }
       if (Math.random() < dt * 6 * c.fire) S.smoke.push({ x: c.x + U.rand(-4, 4), y: c.y - 4, vx: U.rand(4, 14), vy: U.rand(-22, -12), t: 0, r: U.rand(4, 8) }); }
     for (let i = S.smoke.length - 1; i >= 0; i--) { const s = S.smoke[i]; s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.r += dt * 9; if (s.t > 4) S.smoke.splice(i, 1); }
     // thunderstorm: rain, lightning, and every strike shows the figures a little closer
@@ -379,7 +378,7 @@ Modes.dark = function (E) {
     if (S.storm) { const s = S.storm; s.t += dt; s.next -= dt;
       if (s.next < 0 && s.t < s.dur - 4) { s.next = U.rand(6, 11); s.step++; flash = 1; flashFlick = 0.16; lastStrike = t; const cx = torch ? m.x : E.w / 2, cy = torch ? m.y : E.h / 2; placeCaught(cx, cy, Math.max(160, 700 - (s.step - 1) * 110));
         for (let q = 0; q < 20; q++) { let bx = U.rand(E.w * 0.15, E.w * 0.95), by = -10; const pts = [[bx, by]]; while (by < 250) { bx += U.rand(-26, 26); by += U.rand(18, 34); pts.push([bx, by]); } if (pts.every(([x, y]) => !lay.IR.some((r) => x > r.x - 20 && x < r.x + r.w + 20 && y > r.y - 20 && y < r.y + r.h + 20))) { S.boltPts = pts; break; } }
-        if (s.step >= 3 && quipCool < 0) { whisper(cx, cy - 150, U.pick(['closer', 'we see you', 'one more flash...'])); quipCool = 6; } }
+        if (s.step >= 3 && quipCool < 0) { whisper(cx, cy - 150, Quip('dark.closer')); quipCool = 6; } }
       if (s.t > s.dur) { S.storm = null; stormT = U.rand(150, 260); } }
   }
 
@@ -578,7 +577,7 @@ Modes.dark = function (E) {
 
   function click(x, y) {
     flash = 1; placeCaught(x, y, 260);
-    E.say(x, y, U.pick(['...how many were there?', 'delete that photo. please.', 'did the flash make them angrier?']), 1.6);
+    E.say(x, y, Quip('dark.flash'), 1.6);
     for (const c of S.lurk) if (U.dist(c.p.x, c.p.y, x, y) < 700) { c.fade = 0; c.hide = U.rand(2, 5); }
     for (const s of S.spiders) s.sp = 260;
   }

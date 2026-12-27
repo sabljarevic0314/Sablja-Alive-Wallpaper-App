@@ -1,16 +1,16 @@
 //! The app around the wallpapers (port of src/main.js): settings, tray, hotkeys, pausing, polling and monitor changes.
-use crate::{arg, desktop::{self, Icon, Monitor}, flag, gfx::Gpu, log, settings::Settings, ui, wall::{Msg, Wall}};
+use crate::{arg, desktop::{self, Icon, Monitor}, flag, gfx::Gpu, lang, log, settings::Settings, ui, wall::{Msg, Wall}};
 use serde_json::{json, Value};
 use std::{
     cell::RefCell,
-    sync::{atomic::{AtomicBool, AtomicIsize, Ordering::Relaxed}, Arc, Mutex},
+    sync::{atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering::Relaxed}, Arc, Mutex},
     time::{Duration, Instant},
 };
 use windows::{
     core::{w, HSTRING, PCWSTR},
     Win32::{
         Foundation::*,
-        System::{LibraryLoader::GetModuleHandleW, Power::*, RemoteDesktop::*, SystemServices::GUID_CONSOLE_DISPLAY_STATE, Threading::CreateMutexW},
+        System::{LibraryLoader::GetModuleHandleW, Power::*, RemoteDesktop::*, SystemServices::GUID_CONSOLE_DISPLAY_STATE, Threading::{CreateMutexW, GetCurrentProcess, ProcessPowerThrottling, SetProcessInformation, PROCESS_POWER_THROTTLING_CURRENT_VERSION, PROCESS_POWER_THROTTLING_EXECUTION_SPEED, PROCESS_POWER_THROTTLING_STATE}},
         UI::{HiDpi::*, Input::KeyboardAndMouse::*, Shell::*, WindowsAndMessaging::*},
     },
 };
@@ -42,6 +42,7 @@ pub struct Shared {
     asleep: AtomicBool,
     all_paused: AtomicBool,
     fresh_icons: AtomicBool,
+    icon_rush: AtomicU32,
     main: AtomicIsize,
 }
 thread_local! { static APP: RefCell<Option<Main>> = const { RefCell::new(None) }; }
@@ -62,6 +63,7 @@ impl Shared {
         if s.flag("lowPower") { fps = fps.min(15.); scale = scale.min(0.5); }
         let mut v = s.all();
         v["mode"] = json!(self.mode_for(s, mon)); v["fps"] = json!(fps); v["scale"] = json!(scale);
+        v["lang"] = json!(lang::id()); v["names"] = lang::names();
         v
     }
     fn push_settings(&self) {
@@ -94,13 +96,17 @@ impl Shared {
         }
         self.push_settings();
     }
+    /// What the settings page shows besides the settings themselves.
+    pub fn page_text(&self) -> Value { let mut v = lang::page(&self.modes_json); v["displays"] = self.displays(); v }
     pub fn update(&self, patch: &Value) {
         {
             let mut s = self.settings.lock().unwrap();
             if let Some(o) = patch.as_object() { for (k, v) in o { s.set(k, v.clone()); } }
             s.save();
             if patch.get("startup").is_some() { self.startup(s.flag("startup"), true); }
+            if patch.get("lang").is_some() { lang::set(&s.text("lang")); }
         }
+        if patch.get("lang").is_some() { ui::send("text", &self.page_text()); }
         self.recompute_pause();
         self.push_settings();
         rotation(self);
@@ -124,7 +130,7 @@ impl Shared {
     }
     pub fn displays(&self) -> Value {
         Value::Array(self.walls.lock().unwrap().iter().enumerate().map(|(i, w)| json!({ "id": w.mon.id, "primary": w.mon.primary,
-            "label": format!("Monitor {} ({}×{}){}", i + 1, (w.mon.width() as f64 / w.mon.scale).round(), (w.mon.height() as f64 / w.mon.scale).round(), if w.mon.primary { " · Main" } else { "" }) })).collect())
+            "label": format!("{} ({}×{}){}", lang::tr("monitor").replace("{n}", &(i + 1).to_string()), (w.mon.width() as f64 / w.mon.scale).round(), (w.mon.height() as f64 / w.mon.scale).round(), if w.mon.primary { format!(" · {}", lang::tr("main")) } else { String::new() }) })).collect())
     }
 }
 
@@ -142,6 +148,8 @@ fn watch(sh: Arc<Shared>) {
     loop {
         let now = Instant::now();
         if sh.fresh_icons.load(Relaxed) && !sh.all_paused.load(Relaxed) { next_icons = now; }
+        // three quick looks after the mouse was let go
+        if sh.icon_rush.load(Relaxed) > 0 { sh.icon_rush.fetch_sub(1, Relaxed); next_icons = now; same = 0; std::thread::sleep(Duration::from_millis(70)); }
         if now >= next_icons {
             let mut wait = 2000;
             if !sh.all_paused.load(Relaxed) {
@@ -184,6 +192,7 @@ fn mouse(sh: Arc<Shared>) {
             let over = desktop::over_desktop(c);
             let down = over && desktop::left_down();
             let click = down && !was_down;
+            if was_down && !down { sh.icon_rush.store(3, Relaxed); } // let go over the desktop: an icon may just have been moved
             was_down = down;
             if !over && !was_over { wait = 100; }
             for w in sh.walls.lock().unwrap().iter_mut() {
@@ -228,8 +237,14 @@ fn rebuild() {
             new.push(Wall::start(gpu.clone(), m, win, settings, search, move || { let _ = PostMessageW(Some(HWND(main as *mut _)), WM_LOST, WPARAM(0), LPARAM(0)); }));
         }
     }
+    // icons go along with the start, so the landscape is built once and not again a moment later
+    if let Some(list) = desktop::read_icons() {
+        for w in &new { w.page("icons", icons_for(&list, &w.mon)); }
+        log(&format!("icons {}", list.len()));
+        *sh.icons.lock().unwrap() = list;
+        sh.fresh_icons.store(false, Relaxed);
+    } else { sh.fresh_icons.store(true, Relaxed); }
     *sh.walls.lock().unwrap() = new;
-    sh.fresh_icons.store(true, Relaxed);
     sh.recompute_pause();
 }
 fn close_walls(mut walls: Vec<Wall>) {
@@ -242,7 +257,9 @@ fn rotation(sh: &Shared) {
     unsafe {
         let h = hwnd(&sh.main);
         let _ = KillTimer(Some(h), T_ROTATE);
-        if s.flag("autoRotate") { SetTimer(Some(h), T_ROTATE, (s.num("rotateMinutes").max(1.) * 60000.) as u32, None); }
+        // test runs: every world for a few seconds
+        if let Some(n) = arg("rotate").and_then(|v| v.parse::<u32>().ok()) { SetTimer(Some(h), T_ROTATE, n * 1000, None); }
+        else if s.flag("autoRotate") { SetTimer(Some(h), T_ROTATE, (s.num("rotateMinutes").max(1.) * 60000.) as u32, None); }
     }
 }
 
@@ -261,18 +278,20 @@ fn tray_menu(sh: &Arc<Shared>) {
         let item = |id: usize, t: &str, fl: MENU_ITEM_FLAGS| { let _ = AppendMenuW(m, fl, id, &HSTRING::from(t)); };
         let line = || { let _ = AppendMenuW(m, MF_SEPARATOR, 0, None); };
         let tick = |c: bool| if c { MF_STRING | MF_CHECKED } else { MF_STRING };
-        item(1, "☕  Support Sablja on Ko-fi", MF_STRING); line();
-        for (i, q) in sh.modes.iter().enumerate() { item(100 + i, &format!("{}  {}", q.emoji, q.name), MF_STRING); }
+        let t = lang::tr;
+        let keys = |k: &str, a: &str| format!("{}  ({}+{}+{a})", t(k), t("ctrl"), t("alt"));
+        item(1, &format!("☕  {}", t("tKofi")), MF_STRING); line();
+        for (i, q) in sh.modes.iter().enumerate() { item(100 + i, &format!("{}  {}", q.emoji, lang::world_name(&q.id, &q.name)), MF_STRING); }
         if let Some(i) = sh.modes.iter().position(|q| s["mode"] == q.id.as_str()) { let _ = CheckMenuRadioItem(m, 100, 99 + sh.modes.len() as u32, 100 + i as u32, MF_BYCOMMAND.0); }
         line();
-        item(2, "✨  Trigger big event  (Ctrl+Alt+↑)", MF_STRING);
-        item(3, "Next mode  (Ctrl+Alt+→)", MF_STRING);
-        item(4, "Pause wallpaper", tick(on("userPaused")));
-        item(5, "Low power mode", tick(on("lowPower")));
-        item(6, "Auto-rotate modes", tick(on("autoRotate")));
-        item(7, "Mouse interaction", tick(on("mouse")));
-        item(8, "Settings…", MF_STRING); line();
-        item(9, "Quit", MF_STRING);
+        item(2, &format!("✨  {}", keys("tEvent", "↑")), MF_STRING);
+        item(3, &keys("tNext", "→"), MF_STRING);
+        item(4, t("tPause"), tick(on("userPaused")));
+        item(5, t("low"), tick(on("lowPower")));
+        item(6, t("auto"), tick(on("autoRotate")));
+        item(7, t("mouse"), tick(on("mouse")));
+        item(8, t("tSettings"), MF_STRING); line();
+        item(9, t("tQuit"), MF_STRING);
         let p = desktop::cursor();
         let _ = SetForegroundWindow(h); // otherwise the menu stays open when clicking elsewhere
         let r = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, p.x, p.y, None, h, None);
@@ -297,6 +316,12 @@ fn tray_menu(sh: &Arc<Shared>) {
 pub fn open_kofi() { unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(KOFI), None, None, SW_SHOWNORMAL); } } // fixed URL only
 fn quit(sh: &Shared) { unsafe { let _ = DestroyWindow(hwnd(&sh.main)); } }
 
+/// Windows runs programs without a window in front on slow cores and low clocks. Plugged in, the animation is worth full speed;
+/// on battery Windows decides.
+fn full_speed(on: bool) {
+    let s = PROCESS_POWER_THROTTLING_STATE { Version: PROCESS_POWER_THROTTLING_CURRENT_VERSION, ControlMask: if on { PROCESS_POWER_THROTTLING_EXECUTION_SPEED } else { 0 }, StateMask: 0 };
+    unsafe { let _ = SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &s as *const _ as _, size_of_val(&s) as u32); }
+}
 fn on_battery() -> bool { let mut p = SYSTEM_POWER_STATUS::default(); unsafe { GetSystemPowerStatus(&mut p) }.is_ok() && p.ACLineStatus == 0 }
 
 // ------------------------------------------------------------------ main window
@@ -334,7 +359,7 @@ unsafe extern "system" fn proc_main(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
         WM_POWERBROADCAST => match wp.0 as u32 {
             PBT_APMSUSPEND => { sh.asleep.store(true, Relaxed); sh.recompute_pause(); }
             PBT_APMRESUMEAUTOMATIC | PBT_APMRESUMESUSPEND => { sh.asleep.store(false, Relaxed); sh.recompute_pause(); }
-            PBT_APMPOWERSTATUSCHANGE => { let b = on_battery(); if sh.battery.swap(b, Relaxed) != b { sh.push_settings(); } }
+            PBT_APMPOWERSTATUSCHANGE => { let b = on_battery(); full_speed(!b); if sh.battery.swap(b, Relaxed) != b { sh.push_settings(); } }
             PBT_POWERSETTINGCHANGE => {
                 // the screens were switched off (or back on) by Windows
                 let p = unsafe { &*(lp.0 as *const POWERBROADCAST_SETTING) };
@@ -388,7 +413,9 @@ pub fn run() -> i32 {
         if let Some(m) = arg("mode").filter(|m| modes.iter().any(|q| &q.id == m)) { s.session("mode", json!(m)); s.session("perMonitor", json!(false)); }
         if let Some(v) = arg("fps").and_then(|v| v.parse::<f64>().ok()) { s.session("fps", json!(v)); }
         if let Some(v) = arg("scale").and_then(|v| v.parse::<f64>().ok()) { s.session("scale", json!(v)); }
-        log(&format!("start native {} mode {} v8 {}", env!("CARGO_PKG_VERSION"), s.text("mode"), v8::V8::get_version()));
+        if let Some(l) = arg("lang").filter(|l| lang::known(l)) { s.session("lang", json!(l)); }
+        lang::set(&s.text("lang"));
+        log(&format!("start native {} mode {} language {} v8 {}", env!("CARGO_PKG_VERSION"), s.text("mode"), lang::id(), v8::V8::get_version()));
 
         let inst: HINSTANCE = GetModuleHandleW(None).unwrap_or_default().into();
         let icon = LoadImageW(Some(inst), PCWSTR(1 as _), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR).map(|h| HICON(h.0)).unwrap_or_default();
@@ -397,8 +424,9 @@ pub fn run() -> i32 {
         let Ok(main) = CreateWindowExW(WS_EX_TOOLWINDOW, MAIN_CLASS, w!("Sablja Alive Wallpaper"), WS_POPUP, 0, 0, 0, 0, None, None, Some(inst), None) else { return 1 };
         let sh = Arc::new(Shared {
             settings: Mutex::new(s), walls: Mutex::new(vec![]), icons: Mutex::new(vec![]), modes, modes_json: list, battery: AtomicBool::new(on_battery()), locked: AtomicBool::new(false), asleep: AtomicBool::new(false),
-            all_paused: AtomicBool::new(false), fresh_icons: AtomicBool::new(true), main: AtomicIsize::new(main.0 as isize),
+            all_paused: AtomicBool::new(false), fresh_icons: AtomicBool::new(true), icon_rush: AtomicU32::new(0), main: AtomicIsize::new(main.0 as isize),
         });
+        full_speed(!on_battery());
         let taskbar = RegisterWindowMessageW(w!("TaskbarCreated"));
         APP.set(Some(Main { sh: sh.clone(), gpu: None, icon, taskbar, lost: 0, lost_at: Instant::now(), seen: vec![] }));
         tray(&sh, icon, true);

@@ -4,7 +4,6 @@
 
 Same family as the other Sablja apps: gradient rounded tile, white S, a curved sabre crossing it.
 Writes assets/icon.png (1024), assets/icon.ico (16..256), assets/tray.png (64) and tools/icon_preview.png.
-Run `node tools/make-icon.js` afterwards to copy the .ico into build/.
 Sizes <= 48 px get a simplified drawing.
 """
 

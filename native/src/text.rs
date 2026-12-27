@@ -1,4 +1,4 @@
-//! Canvas text: CSS font strings, per-character font fallback (emoji, Japanese, runes) and alignment.
+//! Canvas text: CSS font strings, per-character font fallback (emoji, Chinese/Japanese/Korean, runes) and alignment.
 use skia_safe::{font::Edging, font_style::{Slant, Weight, Width}, Canvas, Font, FontHinting, FontMgr, FontStyle, GlyphId, Paint, Point, Typeface};
 use std::collections::HashMap;
 
@@ -23,11 +23,12 @@ pub struct Fonts {
     faces: Vec<Face>,
     fallback: HashMap<(char, bool, i32), Option<Typeface>>,
     lines: HashMap<(usize, String), Line>,
+    turn: u32,
 }
 
 impl Fonts {
     pub fn new() -> Self {
-        let mut f = Fonts { mgr: FontMgr::new(), faces: vec![], fallback: HashMap::new(), lines: HashMap::new() };
+        let mut f = Fonts { mgr: FontMgr::new(), faces: vec![], fallback: HashMap::new(), lines: HashMap::new(), turn: 0 };
         f.parse("10px sans-serif"); // id 0 = the canvas default
         f
     }
@@ -62,12 +63,14 @@ impl Fonts {
         if let Some(t) = self.fallback.get(&key) { return t.clone(); }
         let mut t = None;
         if emoji { t = self.mgr.match_family_style("Segoe UI Emoji", style).filter(|t| t.unichar_to_glyph(c as i32) != 0); }
-        if t.is_none() { t = self.mgr.match_family_style_character("", style, &["en"], c as i32); }
+        if t.is_none() { t = self.mgr.match_family_style_character("", style, &[crate::lang::tag()], c as i32); }
         self.fallback.insert(key, t.clone());
         t
     }
 
     fn line(&mut self, id: usize, s: &str) -> &Line {
+        let turn = crate::lang::TURN.load(std::sync::atomic::Ordering::Relaxed);
+        if turn != self.turn { self.turn = turn; self.fallback.clear(); self.lines.clear(); } // other language, other shapes for the same characters
         let key = (id, s.to_string());
         if self.lines.len() > 1500 { self.lines.clear(); }
         if !self.lines.contains_key(&key) {

@@ -11,6 +11,7 @@ pub fn run() -> i32 {
     let secs: f64 = arg("seconds").and_then(|s| s.parse().ok()).unwrap_or(8.);
     let icons = arg("icons").and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_else(|| "[]".into());
     let extra = arg("eval").unwrap_or_default();
+    crate::lang::set(&arg("lang").unwrap_or_else(|| "en".into()));
     let worlds: Vec<String> = if which == "all" { scripts::FILES.iter().filter_map(|(n, _)| n.strip_prefix("modes/")?.strip_suffix(".js").map(str::to_string)).collect() } else { which.split(',').map(str::to_string).collect() };
     std::fs::create_dir_all(&out).ok();
     let gpu = if flag("cpu") { None } else { Some(Gpu::new().expect("no Direct3D 12 GPU")) };
@@ -23,7 +24,7 @@ pub fn run() -> i32 {
         if !flag("skiamem") { stage.device = gpu.as_ref().map(|g| g.device.clone()); } // same canvas memory as on the desktop
         if let (Some(g), Some(q), false) = (gpu.as_ref(), q.as_ref(), flag("nomasks")) { stage.masks = crate::masks::Masks::new(&g.device, q); }
         stage.dmsaa = flag("dmsaa");
-        let init = format!(r#"{{"width":{w},"height":{h},"search":"","seed":12345,"insets":{{"top":0,"bottom":0,"left":0,"right":0}},"settings":{{"mode":"{id}","fps":60,"scale":{scale},"mouse":true,"humor":true}}}}"#);
+        let init = format!(r#"{{"width":{w},"height":{h},"search":"","seed":12345,"insets":{{"top":0,"bottom":0,"left":0,"right":0}},"settings":{{"mode":"{id}","fps":60,"scale":{scale},"mouse":true,"humor":true,"lang":"{}","names":{}}}}}"#, crate::lang::id(), crate::lang::names());
         let mut world = match World::new(stage, &init, &format!("[{id}] ")) { Ok(w) => w, Err(e) => { println!("{id}: FAILED {e}"); bad += 1; continue; } };
         if let Err(e) = world.eval("icons", &format!("E.setIcons({icons});{extra}")) { println!("{id}: {e}"); bad += 1; }
         let boot = t.elapsed().as_secs_f64();
@@ -33,7 +34,7 @@ pub fn run() -> i32 {
         let (mut worst, mut half, mut half_replay) = (0f64, Instant::now(), 0.);
         let mut prof = None;
         for i in 0..n {
-            if i == n / 2 && flag("prof") { prof = Some(crate::prof::start()); }
+            if i == (if flag("hitches") { 0 } else { n / 2 }) && (flag("prof") || flag("hitches")) { prof = Some(crate::prof::start()); }
             if i == n / 2 { half = Instant::now(); half_replay = world.ctx.replay_ms; world.ctx.stage.draws = 0; }
             let f = Instant::now();
             if let Err(e) = world.eval("frame", "__tick(1000/30);E.frame(1/30);") { println!("{id}: {e}"); bad += 1; break; }
@@ -44,6 +45,7 @@ pub fn run() -> i32 {
             let b = f.elapsed().as_secs_f64();
             world.idle();
             if i >= n / 2 { js += a * 1000.; sub += (b - a) * 1000.; rest += f.elapsed().as_secs_f64() * 1000. - b * 1000.; }
+            if flag("hitches") && f.elapsed().as_secs_f64() > 0.02 { println!("   frame {i}: script+replay {:.0} ms, submit {:.0} ms", a * 1000., (b - a) * 1000.); }
             if i > 5 { worst = worst.max(f.elapsed().as_secs_f64() * 1000.); }
         }
         if let Some(p) = prof { p.report(); }

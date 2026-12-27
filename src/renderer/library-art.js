@@ -752,15 +752,7 @@ function impWalk(t) {
 // looks, sometimes says something about it, then moves on. Speed and stride are tied (the feet never slide).
 const ELDER_Y = 928, ELDER_K = 2, ELD = { x: null, tx: null, wait: 1.5, ph: 0, dir: 1, last: '', stop: null };
 let SAY = [];
-const ELDER_LINES = {
-  'Celestial globe': ['The stars have moved again. Rude of them.', 'Ah, my globe. Still spinning the wrong way.'],
-  'Reading chair': ['My chair. Do not sit in my chair.', 'Forty winks... later. Duty first.'],
-  'Tome stack': ['Who stacked these by colour? Barbarians.', 'I wrote half of these. The good half.'],
-  'Great hourglass': ['Still running. Time is so persistent.', 'Turn it once a century. Or when bored.'],
-  'Moonflower': ['She only blooms for me, you know.', 'Water at midnight. Never at noon.'],
-  'Brass telescope': ['A new comet? No - a smudge.', 'Polish the lens, apprentices. Polish!'],
-};
-const ELDER_ANY = ['Hm. That will need re-enchanting.', 'Dust. Everywhere. Again.', 'I remember when this was new.', 'Fascinating. Truly. Zzz.'];
+const ELDER_LINES = { 'Celestial globe': 'elder.globe', 'Reading chair': 'elder.chair', 'Tome stack': 'elder.tomes', 'Great hourglass': 'elder.hourglass', Moonflower: 'elder.moonflower', 'Brass telescope': 'elder.telescope' };
 function elderRun() { let best = null, run = null; for (let x = 70; x <= 1850; x += 10) { const half = 20 * ELDER_K * sc(x); if (freeBox(x - half, ELDER_Y - 58 * ELDER_K * sc(x), x + half, ELDER_Y + 6, 4)) { if (!run) run = [x, x]; run[1] = x; if (!best || run[1] - run[0] > best[1] - best[0]) best = run.slice(); } else run = null; } return best && best[1] - best[0] >= 260 ? best : null; }
 function elderWalk(t, shown) {
   const st = moverState('elder'); if (!st.cur) { ELD.x = null; return; } if (st.a <= 0) return;
@@ -774,8 +766,8 @@ function elderWalk(t, shown) {
   let moving = false;
   if (E0.tx !== null) { const d = E0.tx - E0.x, sp = 32 * sc(E0.x); if (Math.abs(d) > 1) { const dx = Math.sign(d) * Math.min(Math.abs(d), sp * dt); E0.x += dx; E0.dir = Math.sign(d); E0.ph += Math.abs(dx) * TAU / (20 * ELDER_K * sc(E0.x)); moving = true; }
     else { const q = E0.stop; E0.tx = null; E0.wait = 3 + Math.random() * 3.5; E0.last = (q.name || '') + Math.round(q.x);
-      const lines = q.name ? ELDER_LINES[q.name] || [`Ah, the ${q.name.toLowerCase()}. Still working, I see.`, `This ${q.name.toLowerCase()} predates me. Barely.`] : ELDER_ANY;
-      if (Math.random() < (q.name ? 0.75 : 0.3)) SAY.push({ x: E0.x, y: ELDER_Y - 62 * ELDER_K * sc(E0.x), text: lines[(Math.random() * lines.length) | 0] }); } }
+      const line = q.name ? ELDER_LINES[q.name] || 'elder.item' : 'elder.any';
+      if (Math.random() < (q.name ? 0.75 : 0.3)) SAY.push({ x: E0.x, y: ELDER_Y - 62 * ELDER_K * sc(E0.x), text: Quip(line) }); } }
   const s = sc(E0.x) * ELDER_K;
   faded(st.a, () => { glow(E0.x, ELDER_Y - 30 * s, 36 * s, '#ffd09a', .35); Cast.elder(g, E0.x, ELDER_Y, s, E0.dir, E0.ph, moving); });
 }

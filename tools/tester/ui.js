@@ -5,7 +5,7 @@
   if (/[?&]headless/.test(location.search)) return; // run-smoke.js drives Lab directly
   const $ = (id) => document.getElementById(id);
   const KEY = 'sablja-testlab';
-  const META = { library: '🪄 Wizard\'s Library', aquarium: '🐠 Aquarium', dark: '👁️ Darkness', sky: '☁️ Sky Islands', space: '🪐 Space', pond: '🐸 Frog Pond', cats: '🐱 Cat Laser', winter: '⛄ Winter Night', lava: '🌋 Lava World', ants: '🐜 Ant Picnic', neon: '🌃 Neon City', zen: '🪷 Zen Garden', graveyard: '🪦 Graveyard', dwarf: '⛏️ Dwarf Hold', mushroom: '🍄 Mushroom', oasis: '🐪 Desert Oasis', autumn: '🍂 Autumn', castle: '🏰 Castle', terrarium: '🪲 Terrarium', };
+  const META = { city: '🏙️ Wallpaper City', library: '🪄 Wizard\'s Library', aquarium: '🐠 Aquarium', dark: '👁️ Darkness', sky: '☁️ Sky Islands', space: '🪐 Space', pond: '🐸 Frog Pond', cats: '🐱 Cat Laser', winter: '⛄ Winter Night', lava: '🌋 Lava World', ants: '🐜 Ant Picnic', neon: '🌃 Neon City', zen: '🪷 Zen Garden', graveyard: '🪦 Graveyard', dwarf: '⛏️ Dwarf Hold', mushroom: '🍄 Mushroom', oasis: '🐪 Desert Oasis', autumn: '🍂 Autumn', castle: '🏰 Castle', terrarium: '🪲 Terrarium', };
   const HOT = '1234567890-=qwertyuio';
   let worlds = [], lastResults = null, stopFlag = false, running = false;
 
@@ -13,7 +13,7 @@
   function persist() {
     if (!Lab.loaded) return;
     const E = Lab.E;
-    localStorage.setItem(KEY, JSON.stringify({ world: E.modeId, size: Lab.size, layout: Lab.layoutId, icons: Lab.icons, settings: { fps: E.settings.fps, scale: E.settings.scale, mouse: E.settings.mouse, humor: E.settings.humor }, guard: $('guard').checked, showIcons: $('showIcons').checked, quick: $('quick').checked }));
+    localStorage.setItem(KEY, JSON.stringify({ world: E.modeId, size: Lab.size, layout: Lab.layoutId, icons: Lab.icons, settings: { fps: E.settings.fps, scale: E.settings.scale, mouse: E.settings.mouse, humor: E.settings.humor, lang: E.settings.lang }, guard: $('guard').checked, showIcons: $('showIcons').checked, quick: $('quick').checked }));
   }
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); };
 
@@ -48,8 +48,9 @@
   $('addIcon').onclick = () => { Lab.addIcon(); persist(); };
   $('remIcon').onclick = () => { Lab.removeIcon(); persist(); };
   $('shuffle').onclick = () => { Lab.shuffle(); persist(); };
-  const pushSettings = () => { Lab.settings({ fps: +$('fps').value, scale: +$('scale').value, mouse: $('mouse').checked, humor: $('humor').checked }); $('scaleV').textContent = Math.round($('scale').value * 100) + '%'; persist(); };
-  for (const id of ['fps', 'scale', 'mouse', 'humor']) $(id).addEventListener('input', pushSettings);
+  const pushSettings = () => { Lab.settings({ fps: +$('fps').value, scale: +$('scale').value, mouse: $('mouse').checked, humor: $('humor').checked, lang: $('lang').value }); $('scaleV').textContent = Math.round($('scale').value * 100) + '%'; persist(); };
+  for (const l of ['en', 'de', 'fr', 'es', 'pt', 'it', 'pl', 'tr', 'ru', 'sh', 'zh', 'ja', 'ko']) $('lang').add(new Option(l, l));
+  for (const id of ['fps', 'scale', 'mouse', 'humor', 'lang']) $(id).addEventListener('input', pushSettings);
   $('guard').onchange = () => { Lab.guard = $('guard').checked; persist(); };
 
   function setPaused(p) { Lab.pause(p); $('pause').textContent = p ? '▶ Resume' : '⏸ Pause'; $('pause').classList.toggle('on', p); }
@@ -123,7 +124,7 @@
   setInterval(renderStats, 1000);
 
   // ------------------------------------------------------------------ bug report / setup sharing
-  const setup = () => ({ world: Lab.E.modeId, size: Lab.size, stage: Lab.stageSize(), layout: Lab.layoutId, settings: { fps: Lab.E.settings.fps, scale: Lab.E.settings.scale, mouse: Lab.E.settings.mouse, humor: Lab.E.settings.humor }, icons: Lab.icons });
+  const setup = () => ({ world: Lab.E.modeId, size: Lab.size, stage: Lab.stageSize(), layout: Lab.layoutId, settings: { fps: Lab.E.settings.fps, scale: Lab.E.settings.scale, mouse: Lab.E.settings.mouse, humor: Lab.E.settings.humor, lang: Lab.E.settings.lang }, icons: Lab.icons });
   async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); } catch { prompt('Copy this:', text); } }
   function download(name, data, type) {
     const a = document.createElement('a');
@@ -139,7 +140,7 @@
   };
   function applySetup(s) {
     if (s.size) { Lab.setSize(s.size); $('size').value = s.size; }
-    if (s.settings) { $('fps').value = s.settings.fps; $('scale').value = s.settings.scale; $('mouse').checked = s.settings.mouse; $('humor').checked = s.settings.humor; pushSettings(); }
+    if (s.settings) { $('fps').value = s.settings.fps; $('scale').value = s.settings.scale; $('mouse').checked = s.settings.mouse; $('humor').checked = s.settings.humor; $('lang').value = s.settings.lang || 'en'; pushSettings(); }
     if (s.world) { Lab.E.resetIcons(); Lab.freshWorld(s.world); markWorld(); }
     if (s.icons) { Lab.layoutId = s.layout || 'blocks'; $('layout').value = Lab.layoutId; Lab.setLayout(Lab.layoutId, s.icons); }
     persist();
@@ -255,7 +256,7 @@
     if (saved.guard === false) $('guard').checked = false;
     if (saved.showIcons === false) $('showIcons').checked = false;
     if (saved.quick === false) $('quick').checked = false;
-    if (saved.settings) { $('fps').value = saved.settings.fps; $('scale').value = saved.settings.scale; $('mouse').checked = saved.settings.mouse; $('humor').checked = saved.settings.humor; $('scaleV').textContent = Math.round(saved.settings.scale * 100) + '%'; }
+    if (saved.settings) { $('fps').value = saved.settings.fps; $('scale').value = saved.settings.scale; $('mouse').checked = saved.settings.mouse; $('humor').checked = saved.settings.humor; $('lang').value = saved.settings.lang || 'en'; $('scaleV').textContent = Math.round(saved.settings.scale * 100) + '%'; }
     Lab.size = saved.size || 'fit'; $('size').value = Lab.size;
     $('layout').value = saved.layout || 'blocks';
     await reload();

@@ -37,7 +37,7 @@ pub struct Settings { v: Map<String, Value>, over: Map<String, Value> }
 
 fn defaults() -> Value {
     json!({ "mode": "aquarium", "perMonitor": false, "monitorModes": {}, "favorites": [], "rotateFavoritesOnly": false, "userPaused": false, "autoRotate": false, "rotateMinutes": 10, "ver": 2,
-        "fps": 60, "scale": 0.75, "mouse": true, "humor": true, "startup": false, "lowPower": false, "autoBattery": true })
+        "fps": 60, "scale": 0.75, "mouse": true, "humor": true, "startup": false, "lowPower": false, "autoBattery": true, "lang": "auto" })
 }
 
 impl Settings {
@@ -51,6 +51,7 @@ impl Settings {
         if saved.get("ver").and_then(Value::as_f64).unwrap_or(0.) < 2. { v.insert("fps".into(), json!(60)); v.insert("ver".into(), json!(2)); }
         let mut s = Settings { v, over: Map::new() };
         if !modes.contains(&s.text("mode").as_str()) { s.v.insert("mode".into(), json!("aquarium")); }
+        if !crate::lang::known(&s.text("lang")) { s.v.insert("lang".into(), json!("auto")); }
         let favs: Vec<Value> = s.get("favorites").as_array().unwrap().iter().filter(|f| f.as_str().is_some_and(|f| modes.contains(&f))).cloned().collect();
         s.v.insert("favorites".into(), Value::Array(favs));
         if ![15., 20., 30., 60., 120.].contains(&s.num("fps")) { s.v.insert("fps".into(), json!(60)); }

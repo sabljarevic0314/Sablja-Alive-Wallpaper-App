@@ -156,15 +156,8 @@ Modes.cats = function (E) {
     return best; }
   const door = (sp, fx, fy) => (sp.in ? doorOf(sp.in, fx, fy) : doorOn(sp.x, sp.y, fx, fy));
   const usable = (c, sp) => !cats.some((o) => o !== c && o.spot === sp) && (sp.in || sp.on ? !!door(sp, c.x, c.y) : nav.free(sp.x, sp.y));
-  const NAP = { box: ['If it fits, I sits.', 'I am not in a box. I AM the box.'], basket: ['Warm laundry. Mine now.', 'Your clean shirts have fur now. You are welcome.'], tree: ['King of the castle. Peasants below.', 'I can see my whole kingdom from up here.'],
-    sun: ['Solar charging. Do not disturb.', 'I found the sun first. It is mine.'], wardrobe: ['The top of the wardrobe. Unreachable. Perfect.', 'I can judge everyone from up here.'], bookshelf: ['Top shelf. I am literature now.', 'I will knock exactly one book off.'], sofa: ['This is MY couch. You may sit on the edge.', 'Fourteen hours of sleep. Productive day.'], bed: ['Your side of the bed is my side now.', 'The pillow is warmer when it is yours.'],
-    catbed: ['This bed is mine now. You may visit.', 'A fancy bed. I wanted the box. Fine.'], cushion: ['Floor cushion acquired.', 'Perfect loaf spot.'],
-    fire: ['Toasty. Do not move me. Ever.', 'I am ninety percent warm fur now.'],
-    pool: ['Eight ball, corner pocket. After my nap.', 'This felt was clearly made for me.'],
-    table: ['Tables are just beds with legs.', 'I am the centrepiece now.'], desk: ['Your keyboard is warm. Sleeping on it.', 'Your emails can wait. My nap cannot.'], tv: ['Best seat in the house. Right by the TV.', 'Nothing good on. Napping instead.'],
-    chair: ['You stood up. It is my chair now.', 'Warm chair, no human. Perfect.'] };
   function arrive(c) { c.state = 'sleep'; c.t = 0; c.vx = c.vy = 0;
-    if (quipCool < 0 && Math.random() < 0.5) { const t = c.spot.tag, k = { round: 'table', dining: 'table', coffee: 'table', island: 'table', dresser: 'table' }[t] || t; E.say(c.x, c.y - 10, U.pick(NAP[k] || NAP.sofa), 2.8); quipCool = 5; } }
+    if (quipCool < 0 && Math.random() < 0.5) { const t = c.spot.tag, k = { round: 'table', dining: 'table', coffee: 'table', island: 'table', dresser: 'table' }[t] || t; E.say(c.x, c.y - 10, Quip(Text.has('cats.' + k) ? 'cats.' + k : 'cats.sofa'), 2.8); quipCool = 5; } }
   function startVisit(c) { // the cat tree (allowed), the plant (nibbling) or the end of an armrest (very much not allowed)
     const opts = [];
     for (const p of props) if (p.kind === 'tree' || p.kind === 'plant') { const dr = doorOf(p, c.x, c.y); if (dr) opts.push({ x: dr[0], y: dr[1], fx: p.x, fy: p.y, what: p.kind }); }
@@ -212,7 +205,7 @@ Modes.cats = function (E) {
   function updDog(dt, steer) {
     dogT -= dt; dogAsked -= dt;
     if (!dog && dogT < 0 && !E.icons.every((i) => i.dying || i.grow > 0.95)) dogT = 3; // icons still arriving: wait
-    if (!dog && dogT < 0) { dogT = startDog() ? U.rand(130, 210) : dogAsked > 0 ? 0.25 : 15; if (dog) dog.navV = terrain.version; if (dog) { const sleepers = cats.filter((c) => c.state === 'sleep'); for (const c of cats) { if (c.state === 'sleep') c.puff = 2.5; else { c.state = 'walk'; c.scared = 4; } } if (quipCool < 0) { E.say(dog.door[0], dog.y - 40, U.pick(['DOG! Code red! Everybody to your beds!', 'Who left the door open?! It is the DOG!', 'Act natural. Act like a cushion.']), 2.6); quipCool = 5; } void sleepers; } }
+    if (!dog && dogT < 0) { dogT = startDog() ? U.rand(130, 210) : dogAsked > 0 ? 0.25 : 15; if (dog) dog.navV = terrain.version; if (dog) { const sleepers = cats.filter((c) => c.state === 'sleep'); for (const c of cats) { if (c.state === 'sleep') c.puff = 2.5; else { c.state = 'walk'; c.scared = 4; } } if (quipCool < 0) { E.say(dog.door[0], dog.y - 40, Quip('cats.dog'), 2.6); quipCool = 5; } void sleepers; } }
     const d = dog; if (!d) return; d.t += dt; d.wag += dt * (d.state === 'nap' ? 2 : 14);
     if (d.navV !== terrain.version) { d.navV = terrain.version; dogNav = buildDogNav(); d.path = null; // the icons moved: new map; if it is now in the way, it heads home
       if (d.state !== 'enter' && d.state !== 'exit') { if (!dogNav.free(d.x, d.y)) { [d.x, d.y] = dogNav.nearestFree(d.x, d.y); } if (d.state === 'nap' || d.state === 'roam') { d.state = 'home'; d.t = 0; } const dr = pickDoor(d.side); if (dr) { d.door = [dr.x, dr.y]; d.side = dr.side; } else d.gone = 1; }
@@ -227,8 +220,8 @@ Modes.cats = function (E) {
     } else if (d.state === 'roam') {
       const r = walkTo(d.tx, d.ty, 150);
       if (r < 26 || d.t > 9) { d.t = 0; d.stops--; d.sniff = 1.2;
-        if (d.stops <= 0) { d.state = 'nap'; d.napT = U.rand(9, 13); d.vx = d.vy = 0; if (quipCool < 0) { E.say(d.x, d.y - 40, U.pick(['Best. Room. Ever. Nap time.', 'I smelled every corner. I need a lie down.', 'Wake me up if anyone says walkies.']), 2.6); quipCool = 5; } }
-        else { const y = yarns.find((q) => dogNav.free(q.x, q.y)); if (y && Math.random() < 0.5) { d.tx = y.x; d.ty = y.y; } else [d.tx, d.ty] = dogNav.randomFree(); if (quipCool < 0 && Math.random() < 0.35) { E.say(d.x, d.y - 40, U.pick(['Hi cats! Wanna be friends? Wanna be friends? Wanna be-', 'Something in here smells like fish and judgement.', 'Is that a ball? Is it MY ball? Everything is my ball.']), 2.6); quipCool = 5; } }
+        if (d.stops <= 0) { d.state = 'nap'; d.napT = U.rand(9, 13); d.vx = d.vy = 0; if (quipCool < 0) { E.say(d.x, d.y - 40, Quip('cats.dognap'), 2.6, d); quipCool = 5; } }
+        else { const y = yarns.find((q) => dogNav.free(q.x, q.y)); if (y && Math.random() < 0.5) { d.tx = y.x; d.ty = y.y; } else [d.tx, d.ty] = dogNav.randomFree(); if (quipCool < 0 && Math.random() < 0.35) { E.say(d.x, d.y - 40, Quip('cats.doghi'), 2.6, d); quipCool = 5; } }
       }
       if (d.sniff > 0) { d.sniff -= dt; d.vx *= 0.9; d.vy *= 0.9; }
     } else if (d.state === 'nap') {
@@ -285,7 +278,7 @@ Modes.cats = function (E) {
     };
     // mice: one (sometimes two) pops out of a hole. A mouse is FASTER than any cat; cats only get close by cornering it.
     mouseT -= dt; if (mouseT < 0 && !mice.length && holes.length) { mouseT = U.rand(22, 40); const h0 = U.pick(holes); for (let k = 0; k < (Math.random() < 0.3 ? 2 : 1); k++) { const [wx, wy] = nav.randomFree(); mice.push({ x: h0.x, y: h0.y + k * 6, vx: 0, vy: 0, a: Math.atan2(wy - h0.y, wx - h0.x), home: null, life: U.rand(10, 16), t: 0, wx, wy, ph: Math.random() * 6, said: false, path: null }); }
-      if (quipCool < 0) { E.say(h0.x, h0.y - 16, U.pick(['I am just popping out for a little cheese.', 'Nobody tell the cats I am here, okay?', 'I pay no rent and I fear no cat.']), 2.6); quipCool = 4; } }
+      if (quipCool < 0) { E.say(h0.x, h0.y - 16, Quip('cats.mouse'), 2.6, h0); quipCool = 4; } }
     const awake = cats;
     for (let i = mice.length - 1; i >= 0; i--) { const mo = mice[i]; mo.t += dt; mo.ph += dt * 30;
       let near = null, nd = 1e9; for (const c of cats) if (c.state === 'hunt') { const d = U.dist(c.x, c.y, mo.x, mo.y); if (d < nd) { nd = d; near = c; } }
@@ -296,14 +289,14 @@ Modes.cats = function (E) {
       const tx = mo.home ? mo.home.x + mo.home.side * 12 : mo.wx, ty = mo.home ? mo.home.y : mo.wy;
       steer(mo, tx, ty, scared ? 330 : 150, scared ? 14 : 6, null, 0);
       if (Math.hypot(mo.vx, mo.vy) > 5) mo.a = U.turn(mo.a, Math.atan2(mo.vy, mo.vx), 14 * dt);
-      if (scared && !mo.said && quipCool < 0 && Math.random() < dt * 2) { mo.said = true; E.say(mo.x, mo.y - 18, U.pick(['Not today, whiskers!', 'Apparently today is cardio day.', 'I have a family! I do not, but still!', 'You will never catch me, fuzzball.']), 2.2); quipCool = 4; }
-      if (mo.home && (U.dist(mo.x, mo.y, mo.home.x + mo.home.side * 12, mo.home.y) < 36 || (mo.path && mo.pi === mo.path.length - 1 && U.dist(mo.x, mo.y, mo.path[mo.pi][0], mo.path[mo.pi][1]) < 12))) { mice.splice(i, 1); const c = near || cats.find((q) => q.state === 'hunt'); if (c && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['I let it go. On purpose, obviously.', 'Next time, mouse. Next time.', 'I was not even trying, for the record.']), 2.6); quipCool = 4; } } }
+      if (scared && !mo.said && quipCool < 0 && Math.random() < dt * 2) { mo.said = true; E.say(mo.x, mo.y - 18, Quip('cats.mouserun'), 2.2, mo); quipCool = 4; }
+      if (mo.home && (U.dist(mo.x, mo.y, mo.home.x + mo.home.side * 12, mo.home.y) < 36 || (mo.path && mo.pi === mo.path.length - 1 && U.dist(mo.x, mo.y, mo.path[mo.pi][0], mo.path[mo.pi][1]) < 12))) { mice.splice(i, 1); const c = near || cats.find((q) => q.state === 'hunt'); if (c && quipCool < 0) { E.say(c.x, c.y - 10, Quip('cats.mousemiss'), 2.6, c); quipCool = 4; } } }
     for (const c of cats) {
       if (c.state === 'down') { /* mid-jump: finish it first */ }
-      else if (!laser) { if (mice.length && c.state !== 'hunt' && (c.state !== 'sleep' || Math.random() < dt * 0.35)) { if (c.state === 'sleep' && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait... do I smell a mouse?', 'My ancestors are calling me to the hunt.', 'Nap cancelled. We are hunting now.']), 2.2); quipCool = 3; } c.state = 'hunt'; c.spot = null; c.path = null; } else if (!mice.length && c.state === 'hunt') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); } }
-      else if (c.state === 'hunt' && quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Mouse? What mouse? THE DOT!', 'Priorities: dot first, mouse later.', 'The red dot outranks every mouse.']), 2.2); quipCool = 3; }
+      else if (!laser) { if (mice.length && c.state !== 'hunt' && (c.state !== 'sleep' || Math.random() < dt * 0.35)) { if (c.state === 'sleep' && quipCool < 0) { E.say(c.x, c.y - 10, Quip('cats.hunt'), 2.2, c); quipCool = 3; } c.state = 'hunt'; c.spot = null; c.path = null; } else if (!mice.length && c.state === 'hunt') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); } }
+      else if (c.state === 'hunt' && quipCool < 0) { E.say(c.x, c.y - 10, Quip('cats.dotmouse'), 2.2, c); quipCool = 3; }
       c.t += dt; c.scared = (c.scared || 0) - dt; c.puff = Math.max(0, (c.puff || 0) - dt); c.tail += dt * (c.state === 'chase' || c.state === 'hunt' ? 12 : 3); c.pounce = Math.max(0, c.pounce - dt * 2.2); c.pcd = (c.pcd || 0) - dt;
-      if (laser && c.state !== 'down') { if (c.state === 'sleep') { c.spot = null; if (quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['Wait. WHAT was that?', 'Zoomies engaged. The furniture is in danger.', 'The dot has returned!']), 2); quipCool = 3; } } if (c.state !== 'chase') c.path = null; c.state = 'chase'; c.spot = null; c.visit = null; }
+      if (laser && c.state !== 'down') { if (c.state === 'sleep') { c.spot = null; if (quipCool < 0) { E.say(c.x, c.y - 10, Quip('cats.dotwake'), 2, c); quipCool = 3; } } if (c.state !== 'chase') c.path = null; c.state = 'chase'; c.spot = null; c.visit = null; }
       else if (!laser && c.state === 'chase') { c.state = 'walk'; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
       if (c.state !== 'sleep' && c.state !== 'hop' && c.state !== 'down' && !nav.free(c.x, c.y)) { // still up on the furniture: jump down first
         const d = doorOn(c.x, c.y, c.x, c.y); if (d) { c.after = c.state; c.state = 'down'; c.t = 0; c.hx = c.x; c.hy = c.y; [c.lx, c.ly] = d; c.pounce = 1; c.a = Math.atan2(d[1] - c.y, d[0] - c.x); c.vx = c.vy = 0; } }
@@ -318,12 +311,12 @@ Modes.cats = function (E) {
       } else if (c.state === 'chase') {
         const fan = (idx - 2) * 18;
         const d = steer(c, m.x + fan, m.y + Math.abs(fan) * 0.4, 340, 9, awake, 66);
-        if (d < 60 && c.pcd < 0 && Math.random() < dt * 5) { c.pounce = 1; c.pcd = 1.2; if (quipCool < 0 && Math.random() < 0.4) { E.say(c.x, c.y - 10, U.pick(['Got it! I had it. Where did it go?', 'The dot is a lie and I will chase it forever.', 'I regret nothing. Except the vase.']), 2.4); quipCool = 3.5; } }
+        if (d < 60 && c.pcd < 0 && Math.random() < dt * 5) { c.pounce = 1; c.pcd = 1.2; if (quipCool < 0 && Math.random() < 0.4) { E.say(c.x, c.y - 10, Quip('cats.pounce'), 2.4, c); quipCool = 3.5; } }
       } else if (c.state === 'walk') {
         if (dogUp) { // DOG! hide: the box, the basket and the cat tree are the best hideouts, then the nearest cushion
           const free = spots.filter((sp) => usable(c, sp));
           if (free.length) { const sc = (sp) => U.dist(sp.x, sp.y, c.x, c.y) - (sp.in ? 500 : 0); c.spot = free.reduce((a, b) => (sc(a) <= sc(b) ? a : b)); c.state = 'tobed'; c.path = null; c.door = null; c.scared = 4;
-            if (c.spot.in && quipCool < 0 && Math.random() < 0.5) { E.say(c.x, c.y - 10, U.pick(['To the box! The dog cannot see the box.', 'Tactical retreat. Up the tree.', 'Hiding in the laundry. Genius plan.']), 2.4); quipCool = 4; } continue; } }
+            if (c.spot.in && quipCool < 0 && Math.random() < 0.5) { E.say(c.x, c.y - 10, Quip('cats.hide'), 2.4, c); quipCool = 4; } continue; } }
         if (c.tx == null || !nav.free(c.tx, c.ty)) [c.tx, c.ty] = nav.randomFree();
         const d = steer(c, c.tx, c.ty, 85, 4, awake, 70);
         if (d < 24 || c.t > 10) { c.t = 0; const roll = Math.random();
@@ -348,20 +341,20 @@ Modes.cats = function (E) {
         const d = steer(c, v.x, v.y, 95, 5, awake, 60);
         if (d < 14) { c.state = 'act'; c.t = 0; c.vx = c.vy = 0;
           if (quipCool < 0) { quipCool = 4;
-            if (v.what === 'furn') E.say(v.fx, v.fy - 20, U.pick(['NO! Not the ' + (v.p.kind === 'bed' ? 'bed' : v.p.kind === 'sofa' ? 'sofa' : 'furniture') + '!', 'HEY! We have a scratching post for that!', 'Stop that this instant!']), 2.2, '#ffd0d0');
-            else E.say(c.x, c.y - 10, U.pick(v.what === 'plant' ? ['It is salad. I am healthy now.', 'This leaf looked at me funny.', 'Nom. Do not tell the human.'] : ['Sharpening my tools.', 'Scratching post approved. Couch also approved.', 'Claws: maintained.']), 2.4); }
+            if (v.what === 'furn') E.say(v.fx, v.fy - 20, Quip('cats.furn'), 2.2, '#ffd0d0');
+            else E.say(c.x, c.y - 10, Quip(v.what === 'plant' ? 'cats.plant' : 'cats.post'), 2.4); }
         } else if (c.t > 12) { c.state = 'walk'; c.visit = null; }
       } else if (c.state === 'act') { // scratching (fast paws, sisal fluff) or nibbling the plant (slow head bobs)
         const v = c.visit; if (!v) { c.state = 'walk'; continue; } c.a = U.turn(c.a, Math.atan2(v.fy - c.y, v.fx - c.x), 6 * dt); c.vx = c.vy = 0;
         if (v.what !== 'plant' && Math.random() < dt * 6) fluff.push({ x: c.x + Math.cos(c.a) * 34, y: c.y + Math.sin(c.a) * 34, vx: U.rand(-30, 30), vy: U.rand(-40, 10), t: 0, c: v.what === 'furn' ? v.p.fab[2] : '#e2c58e' });
-        if (c.t > 3.2) { if (v.what === 'furn' && quipCool < 0 && Math.random() < 0.6) { E.say(c.x, c.y - 10, U.pick(['I heard "more". Doing more.', 'It is called art. Look it up.', 'The couch had it coming.']), 2.4); quipCool = 4; }
+        if (c.t > 3.2) { if (v.what === 'furn' && quipCool < 0 && Math.random() < 0.6) { E.say(c.x, c.y - 10, Quip('cats.more'), 2.4, c); quipCool = 4; }
           c.state = 'walk'; c.visit = null; c.t = 0; [c.tx, c.ty] = nav.randomFree(); }
       } else if (c.state === 'sleep') {
         const sp = c.spot;
         if (sp && sp.ic && sp.ic.dying) { c.state = 'walk'; c.spot = null; continue; }
         if (sp && sp.sun) { // the sunbeam keeps drifting: once it has slid off, the cat gets up and follows it
           if (dogUp || !sunOk()) { c.state = 'walk'; c.spot = null; continue; }
-          if (U.dist(c.x, c.y, sun.x, sun.y) > 95) { if (quipCool < 0) { E.say(c.x, c.y - 10, U.pick(['The sun moved. Unacceptable.', 'Who moved the sun? I was using that.']), 2.4); quipCool = 4; } c.state = 'tobed'; c.path = null; continue; }
+          if (U.dist(c.x, c.y, sun.x, sun.y) > 95) { if (quipCool < 0) { E.say(c.x, c.y - 10, Quip('cats.sunmoved'), 2.4, c); quipCool = 4; } c.state = 'tobed'; c.path = null; continue; }
         } else if (sp) { c.x += (sp.x - c.x) * dt * 4; c.y += (sp.y - c.y) * dt * 4; }
         c.sleepZ -= dt; if (c.sleepZ < 0) { c.sleepZ = 1.2; zs.push({ x: c.x + 18, y: c.y - 24, t: 0 }); } c.vx = c.vy = 0;
       }
@@ -380,7 +373,7 @@ Modes.cats = function (E) {
     }
     updDog(dt, steer);
     for (const y of yarns) { { const nx = y.x + y.vx * dt, ny = y.y + y.vy * dt; if (nav && !nav.free(nx, ny) && nav.free(y.x, y.y)) { if (!nav.free(nx, y.y)) y.vx *= -0.6; if (!nav.free(y.x, ny)) y.vy *= -0.6; } else { y.x = nx; y.y = ny; } } y.vx *= 1 - dt * 1.2; y.vy *= 1 - dt * 1.2; y.rot += Math.hypot(y.vx, y.vy) * dt * 0.05; if (y.x < 15 || y.x > W - 15) { y.vx *= -0.7; y.x = U.clamp(y.x, 15, W - 15); } if (y.y < 15 || y.y > floorH() - 20) { y.vy *= -0.7; y.y = U.clamp(y.y, 15, floorH() - 20); } if (Math.hypot(y.vx, y.vy) > 10 || y.trail.length === 0) y.trail.push({ x: y.x, y: y.y }); if (y.trail.length > 70) y.trail.shift(); }
-    { const v = vac; v.said -= dt; if (v.turn > 0) { v.turn -= dt; v.a += 2.2 * dt; } else { const nx = v.x + Math.cos(v.a) * 38 * dt, ny = v.y + Math.sin(v.a) * 38 * dt; const hit = (dog && U.dist(nx, ny, dog.x, dog.y) < 145) || nx < 52 || ny < 52 || nx > W - 52 || ny > floorH() - 56 || U.onIcon(E.icons, nx, ny, 50) || U.onIcon(E.icons, nx, ny - 44, 46) || pieces.some((p) => solid(p, nx, ny, 46)) || props.some((p) => Math.hypot(nx - p.x, ny - p.y) < p.r + 32 && Math.hypot(nx - p.x, ny - p.y) < Math.hypot(v.x - p.x, v.y - p.y)) || cats.some((c) => c.state === 'sleep' && c.spot && c.spot.sun && Math.hypot(nx - c.x, ny - c.y) < 78); if (hit) { v.turn = U.rand(0.6, 1.6); if (v.said < 0 && Math.random() < 0.3) { E.say(v.x, v.y - 30, U.pick(['This is my taxi. Five stars, no tip.', 'Recalculating... the chair is still there.', 'I am the driver now. Deal with it.']), 2); v.said = 10; } } else { v.x = nx; v.y = ny; } } }
+    { const v = vac; v.said -= dt; if (v.turn > 0) { v.turn -= dt; v.a += 2.2 * dt; } else { const nx = v.x + Math.cos(v.a) * 38 * dt, ny = v.y + Math.sin(v.a) * 38 * dt; const hit = (dog && U.dist(nx, ny, dog.x, dog.y) < 145) || nx < 52 || ny < 52 || nx > W - 52 || ny > floorH() - 56 || U.onIcon(E.icons, nx, ny, 50) || U.onIcon(E.icons, nx, ny - 44, 46) || pieces.some((p) => solid(p, nx, ny, 46)) || props.some((p) => Math.hypot(nx - p.x, ny - p.y) < p.r + 32 && Math.hypot(nx - p.x, ny - p.y) < Math.hypot(v.x - p.x, v.y - p.y)) || cats.some((c) => c.state === 'sleep' && c.spot && c.spot.sun && Math.hypot(nx - c.x, ny - c.y) < 78); if (hit) { v.turn = U.rand(0.6, 1.6); if (v.said < 0 && Math.random() < 0.3) { E.say(v.x, v.y - 30, Quip('cats.vacuum'), 2, v); v.said = 10; } } else { v.x = nx; v.y = ny; } } }
     for (let i = fluff.length - 1; i >= 0; i--) { const f = fluff[i]; f.t += dt; f.x += f.vx * dt; f.y += f.vy * dt; f.vy += 60 * dt; if (f.t > 0.8) fluff.splice(i, 1); }
     for (let i = zs.length - 1; i >= 0; i--) { zs[i].t += dt; zs[i].y -= 14 * dt; zs[i].x += Math.sin(zs[i].t * 3) * 6 * dt; if (zs[i].t > 2.4) zs.splice(i, 1); }
   }
@@ -433,6 +426,6 @@ Modes.cats = function (E) {
     g.font = '700 18px "Segoe UI", sans-serif'; g.textAlign = 'center'; for (const z of zs) { g.globalAlpha = Math.min(1, z.t * 3, (2.4 - z.t) * 2) * 0.9; g.fillStyle = '#fff'; g.strokeStyle = '#4b3a8a'; g.lineWidth = 3; g.strokeText('Z', z.x, z.y); g.fillText('Z', z.x, z.y); } g.globalAlpha = 1;
     if (m.power > 0.05) { for (const s of sparks) { g.globalAlpha = (1 - s.t / 0.35) * 0.5 * m.power; g.fillStyle = '#ff2a2a'; U.circle(g, s.x, s.y, 4 * (1 - s.t / 0.35)); g.fill(); } g.globalAlpha = m.power; U.glow(g, m.x, m.y, 36, 'rgba(255,30,30,A)', 0.8); g.fillStyle = '#ff1f1f'; U.circle(g, m.x, m.y, 6 + Math.sin(t * 40) * 0.8); g.fill(); g.fillStyle = '#fff'; U.circle(g, m.x, m.y, 2.2); g.fill(); g.globalAlpha = 1; }
   }
-  function click(x, y) { for (const c of cats) { c.pounce = 1; c.pcd = 1; c.path = null; if (c.state !== 'chase' && c.state !== 'hunt') c.state = 'walk'; c.spot = null; c.visit = null; c.door = null; c.tx = x; c.ty = y; c.t = 0; } idle = 0; E.say(x, y, U.pick(['A treat?! No? Then why do you even exist?', 'Pspspsps works on me and I hate that.', 'This is 3 a.m. energy, now in daytime.']), 1.8); }
+  function click(x, y) { for (const c of cats) { c.pounce = 1; c.pcd = 1; c.path = null; if (c.state !== 'chase' && c.state !== 'hunt') c.state = 'walk'; c.spot = null; c.visit = null; c.door = null; c.tx = x; c.ty = y; c.t = 0; } idle = 0; E.say(x, y, Quip('cats.click'), 1.8); }
   return { dbg: () => ({ cats, mice, dog, dogNav, vac, props, pieces, summon(k) { if (k === 'mouse') mouseT = 0; if (k === 'dog') { dogT = 0; dogAsked = 8; } } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

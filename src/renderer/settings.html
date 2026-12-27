@@ -91,6 +91,7 @@
     background: var(--surface); color: var(--text); padding: 7px 12px 7px 32px;
     font: 13px var(--font); outline: none; transition: border-color 0.15s, background 0.15s;
   }
+  .lang { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
   .search:focus { border-color: rgba(255, 213, 74, 0.55); background: var(--surface-2); }
   .search::placeholder { color: #667085; }
 
@@ -165,7 +166,7 @@
     border-radius: 9px; padding: 6px 10px; font: 13px var(--font); cursor: pointer; outline: none;
   }
   select:focus { border-color: rgba(255, 213, 74, 0.55); }
-  .val { min-width: 46px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-size: 12.5px; }
+  .val { min-width: 52px; white-space: nowrap; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; font-size: 12.5px; }
   .ctrl { display: flex; gap: 10px; align-items: center; }
 
   .footer { margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); text-align: center; }
@@ -175,8 +176,8 @@
 <body>
 <div class="wrap">
 <div class="support">
-  <div class="support-text"><span class="support-ico">☕</span><div><b>Sablja Alive Wallpaper is free.</b> <span>If it brightens your desktop, a small tip keeps new worlds coming.</span></div></div>
-  <button class="kofi-btn" id="kofiBtn" title="Opens ko-fi.com/sabljarevic in your browser">♥ Support on Ko-fi</button>
+  <div class="support-text"><span class="support-ico">☕</span><div><b data-t="free"></b> <span data-t="tip"></span></div></div>
+  <button class="kofi-btn" id="kofiBtn" data-tip="kofiTip">♥ <span data-t="kofi"></span></button>
 </div>
 
 <header id="hdr">
@@ -185,23 +186,26 @@
       <img src="../../assets/icon.png" alt="" onerror="this.style.display='none'">
       <div>
         <h1>Sablja Alive Wallpaper</h1>
-        <div class="sub">Your desktop icons are the level. Pick a world.</div>
+        <div class="sub" data-t="sub"></div>
       </div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="btnEvent" title="Play the current world's rare spectacle (Ctrl+Alt+Up)">✨ Big Event</button>
-      <button class="btn" id="btnNext" title="Next world (Ctrl+Alt+Right)">⏭ Next</button>
-      <button class="btn" id="btnPause" title="Pause or resume wallpaper rendering">⏸ Pause</button>
+      <button class="btn primary" id="btnEvent" data-tip="eventTip" data-key="↑">✨ <span data-t="event"></span></button>
+      <button class="btn" id="btnNext" data-tip="nextTip" data-key="→">⏭ <span data-t="next"></span></button>
+      <button class="btn" id="btnPause" data-tip="pauseTip"></button>
     </div>
   </div>
   <div class="toolbar">
     <div class="tabs">
-      <button class="tab on" data-filter="all" id="tabAll">All Worlds</button>
-      <button class="tab" data-filter="fav" id="tabFav">★ Favorites (0)</button>
+      <button class="tab on" data-filter="all" id="tabAll"></button>
+      <button class="tab" data-filter="fav" id="tabFav"></button>
     </div>
+    <div class="ctrl">
+    <label class="lang" data-tip="langS">🌐 <select id="lang"></select></label>
     <div class="search-box">
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M11 11l3.5 3.5"/></svg>
-      <input class="search" id="search" type="search" placeholder="Search worlds…">
+      <input class="search" id="search" type="search" >
+    </div>
     </div>
   </div>
 </header>
@@ -209,63 +213,74 @@
 <div class="monitors" id="monitorsBar">
   <div class="mon-pills" id="monPills"></div>
   <label class="ctrl" style="cursor:pointer;font-size:12.5px">
-    <input type="checkbox" id="perMonitor"> Different world per monitor
+    <input type="checkbox" id="perMonitor"> <span data-t="perMonitor"></span>
   </label>
 </div>
 
 <div class="grid" id="grid"></div>
-<div class="section-title">Performance &amp; Behavior</div>
+<div class="section-title" data-t="section"></div>
 <div class="panel">
   <div class="row">
-    <div>Auto-rotate worlds<small>Cycle through worlds automatically</small></div>
+    <div><span data-t="auto"></span><small data-t="autoS"></small></div>
     <div class="ctrl"><input type="range" id="rot" min="1" max="60" step="1"><span class="val" id="rotv"></span><input type="checkbox" id="auto"></div>
   </div>
   <div class="row">
-    <div>Rotate favorites only<small>Only cycle your ★ starred worlds</small></div>
+    <div><span data-t="rotFav"></span><small data-t="rotFavS"></small></div>
     <input type="checkbox" id="rotFav">
   </div>
   <div class="row">
-    <div>Frame rate<small>Lower = less CPU/GPU</small></div>
-    <select id="fps"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60">60 fps (smooth)</option><option value="120">120 fps (high-refresh)</option></select>
+    <div><span data-t="fps"></span><small data-t="fpsS"></small></div>
+    <select id="fps"><option value="15">15 fps</option><option value="20">20 fps</option><option value="30">30 fps</option><option value="60" data-fps="smooth"></option><option value="120" data-fps="fast"></option></select>
   </div>
   <div class="row">
-    <div>Render quality<small>Resolution relative to screen</small></div>
+    <div><span data-t="scale"></span><small data-t="scaleS"></small></div>
     <div class="ctrl"><input type="range" id="scale" min="0.4" max="1" step="0.05"><span class="val" id="scalev"></span></div>
   </div>
   <div class="row">
-    <div>Low power mode<small>Forces 15 fps and half resolution</small></div>
+    <div><span data-t="low"></span><small data-t="lowS"></small></div>
     <input type="checkbox" id="lowPower">
   </div>
   <div class="row">
-    <div>Battery saver<small>Automatically lower fps &amp; quality on battery</small></div>
+    <div><span data-t="battery"></span><small data-t="batteryS"></small></div>
     <input type="checkbox" id="autoBattery">
   </div>
   <div class="row">
-    <div>Mouse interaction<small>Cursor and clicks on desktop affect the world</small></div>
+    <div><span data-t="mouse"></span><small data-t="mouseS"></small></div>
     <input type="checkbox" id="mouse">
   </div>
   <div class="row">
-    <div>Jokes &amp; speech bubbles<small>Occasional quips from creatures</small></div>
+    <div><span data-t="humor"></span><small data-t="humorS"></small></div>
     <input type="checkbox" id="humor">
   </div>
   <div class="row">
-    <div>Start with Windows<small>Launch automatically when you log in</small></div>
+    <div><span data-t="startup"></span><small data-t="startupS"></small></div>
     <input type="checkbox" id="startup">
   </div>
 </div>
 
 <div class="footer">
   <div>
-    <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>→</kbd> / <kbd>←</kbd> switch world &nbsp;·&nbsp;
-    <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>↑</kbd> big event &nbsp;·&nbsp;
-    Right-click the tray icon for the quick menu
+    <kbd data-t="ctrl"></kbd> <kbd data-t="alt"></kbd> <kbd>→</kbd> / <kbd>←</kbd> <span data-t="kSwitch"></span> &nbsp;·&nbsp;
+    <kbd data-t="ctrl"></kbd> <kbd data-t="alt"></kbd> <kbd>↑</kbd> <span data-t="kEvent"></span> &nbsp;·&nbsp;
+    <span data-t="kTray"></span>
   </div>
 </div>
 </div>
 
 <script>
 const $ = (id) => document.getElementById(id);
-let S = {}, modes = [], displays = [], activeDisplay = null, filter = 'all', query = '';
+let S = {}, T = {}, langs = [], modes = [], displays = [], activeDisplay = null, filter = 'all', query = '';
+
+// texts of the chosen language (src/text/*.json, sent by the app)
+function setText(x) {
+  T = x.ui; langs = x.langs; modes = x.modes; displays = x.displays || [];
+  document.documentElement.lang = x.tag;
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = T[e.dataset.t];
+  for (const e of document.querySelectorAll('[data-tip]')) e.title = T[e.dataset.tip] + (e.dataset.key ? ` (${T.ctrl}+${T.alt}+${e.dataset.key})` : '');
+  for (const e of document.querySelectorAll('[data-fps]')) e.textContent = `${e.value} fps (${T[e.dataset.fps]})`;
+  $('search').placeholder = T.search;
+  $('lang').replaceChildren(new Option(T.langAuto, 'auto'), ...langs.map(([id, name]) => new Option(name, id)));
+}
 
 function currentModeForSelection() {
   if (S.perMonitor && activeDisplay && S.monitorModes && S.monitorModes[activeDisplay]) return S.monitorModes[activeDisplay];
@@ -306,29 +321,29 @@ function renderMonitors() {
 
 function render() {
   const favSet = new Set(S.favorites || []);
-  $('tabAll').textContent = `All Worlds (${modes.length})`;
-  $('tabFav').textContent = `★ Favorites (${favSet.size})`;
+  $('tabAll').textContent = `${T.all} (${modes.length})`;
+  $('tabFav').textContent = `★ ${T.favs} (${favSet.size})`;
   $('tabAll').classList.toggle('on', filter === 'all');
   $('tabFav').classList.toggle('on', filter === 'fav');
 
   const btnP = $('btnPause');
-  btnP.textContent = S.userPaused ? '▶ Resume' : '⏸ Pause';
+  btnP.textContent = S.userPaused ? '▶ ' + T.resume : '⏸ ' + T.pause;
   btnP.classList.toggle('paused', !!S.userPaused);
 
   renderMonitors();
 
   const activeId = currentModeForSelection();
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLocaleLowerCase();
   const shown = modes.filter((m) => {
     if (filter === 'fav' && !favSet.has(m.id)) return false;
-    if (q && !(m.name.toLowerCase().includes(q) || m.desc.toLowerCase().includes(q) || m.id.includes(q))) return false;
+    if (q && !([m.name, m.desc, m.en, m.id].some((s) => s.toLocaleLowerCase().includes(q)))) return false;
     return true;
   });
 
   const grid = $('grid');
   grid.innerHTML = '';
   if (!shown.length) {
-    grid.innerHTML = `<div class="empty">${filter === 'fav' ? 'No favorite worlds yet. Click ★ on any world card to add it.' : 'No worlds match your search.'}</div>`;
+    grid.innerHTML = `<div class="empty">${filter === 'fav' && !q ? T.noFav : T.noHit}</div>`;
   } else {
     for (const m of shown) {
       const on = activeId === m.id;
@@ -340,8 +355,8 @@ function render() {
         <div class="thumb-wrap">
           <img class="thumb" src="../../assets/thumbs/${m.id}.webp" alt="${m.name}" loading="lazy" onerror="this.style.display='none'">
           <div class="thumb-shade"></div>
-          ${on ? '<span class="badge">Active</span>' : ''}
-          <button class="fav ${isFav ? 'on' : ''}" title="${isFav ? 'Remove from favorites' : 'Add to favorites'}">${isFav ? '★' : '☆'}</button>
+          ${on ? `<span class="badge">${T.active}</span>` : ''}
+          <button class="fav ${isFav ? 'on' : ''}" title="${isFav ? T.favDel : T.favAdd}">${isFav ? '★' : '☆'}</button>
           <div class="title-bar"><span>${m.emoji}</span><span>${m.name}</span></div>
         </div>
         <div class="card-body"><div class="d">${m.desc}</div></div>`;
@@ -353,8 +368,9 @@ function render() {
 
   $('auto').checked = !!S.autoRotate;
   $('rot').value = S.rotateMinutes || 10;
-  $('rotv').textContent = (S.rotateMinutes || 10) + ' min';
+  $('rotv').textContent = T.min.replace('{n}', S.rotateMinutes || 10);
   $('rotFav').checked = !!S.rotateFavoritesOnly;
+  $('lang').value = S.lang || 'auto';
   $('fps').value = S.fps || 60;
   $('lowPower').checked = !!S.lowPower;
   $('autoBattery').checked = !!S.autoBattery;
@@ -381,6 +397,7 @@ bind('autoBattery', 'autoBattery');
 bind('mouse', 'mouse');
 bind('humor', 'humor');
 bind('startup', 'startup');
+bind('lang', 'lang');
 bind('perMonitor', 'perMonitor');
 
 $('btnEvent').onclick = () => wp.triggerBigEvent();
@@ -392,7 +409,8 @@ $('tabAll').onclick = () => { filter = 'all'; render(); };
 $('tabFav').onclick = () => { filter = 'fav'; render(); };
 $('search').addEventListener('input', (e) => { query = e.target.value; render(); });
 
-wp.getInit().then((i) => { S = i.settings; modes = i.modes; displays = i.displays || []; render(); });
+wp.getInit().then((i) => { S = i.settings; setText(i.text); render(); });
+wp.onText((x) => { setText(x); render(); });
 wp.onSettings((s) => { S = s; render(); });
 </script>
 </body>

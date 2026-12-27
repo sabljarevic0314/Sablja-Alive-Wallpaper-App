@@ -513,7 +513,7 @@ Modes.castle = function (E) {
     // hall: an enchanted ceiling showing the night sky
     if (type === 'hall' && rm.band > 18) { const sg = g.createLinearGradient(0, T, 0, T + rm.band + 6); sg.addColorStop(0, '#0c1236'); sg.addColorStop(1, 'rgba(40,40,100,0)'); g.fillStyle = sg; g.fillRect(L, T, W2, rm.band + 6); g.fillStyle = '#fff'; for (let i = 0; i < W2 / 9; i++) g.fillRect(L + r() * W2, T + r() * rm.band * 0.8, 1.3, 1.3); }
     // light: warm glow towards the floor, darker corners
-    const lg = g.createRadialGradient((L + R) / 2, F - H2 * 0.3, 10, (L + R) / 2, F - H2 * 0.3, Math.max(W2, H2) * 0.8); lg.addColorStop(0, type === 'observatory' || type === 'dungeon' ? 'rgba(120,140,255,.08)' : 'rgba(255,190,110,.14)'); lg.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = lg; g.fillRect(L, T, W2, H2);
+    const lg = g.createRadialGradient((L + R) / 2, F - H2 * 0.3, 10, (L + R) / 2, F - H2 * 0.3, Math.max(10, W2 * 0.8, H2 * 0.8)); lg.addColorStop(0, type === 'observatory' || type === 'dungeon' ? 'rgba(120,140,255,.08)' : 'rgba(255,190,110,.14)'); lg.addColorStop(1, 'rgba(0,0,0,.28)'); g.fillStyle = lg; g.fillRect(L, T, W2, H2);
     g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(L, T, W2, 5); g.fillRect(L, T, 4, H2); g.fillRect(R - 4, T, 4, H2);
     // empty (virtual) rooms: a tall stained-glass window where icons would be
     if (rm.virt) stained(g, (rm.bx0 + rm.bx1) / 2, rm.by0, rm.bx1 - rm.bx0, rm.by1 - rm.by0, r);
@@ -686,7 +686,7 @@ Modes.castle = function (E) {
 
   // ------------------------------------------------------------ events
   function roomOf(type) { return rooms.filter((r) => r.type === type); }
-  function say(x, y, lines, d = 3) { if (quipCool > 0) return; E.say(x, y, U.pick(lines), d); quipCool = 4.5; }
+  function say(x, y, lines, d = 3) { if (quipCool > 0) return; E.say(x, y, Quip(lines), d); quipCool = 4.5; }
   function tiny() {
     const opts = [];
     if (swings.length) opts.push('stairs'); if (shelves.length) opts.push('book'); if (cauldrons.length) opts.push('cauldron'); if (candles.length || fires.length) opts.push('candles');
@@ -694,15 +694,15 @@ Modes.castle = function (E) {
     if (opts.length) fire(U.pick(opts));
   }
   function fire(k) {
-    if (k === 'stairs' && swings.length) { const s = U.pick(swings); s.ta = s.ta < -0.8 ? -0.55 : -1.05; const w = walkers.find((q) => q.room === s.room && q.kind === 'student'); say(s.x - 20, s.y - s.L, ['Hey! I was about to climb that!', 'The stairs are in one of their moods again.', 'If these stairs move once more, I am moving out.']); }
-    if (k === 'book' && shelves.length) { const sh = U.pick(shelves), [sx0, sy] = U.pick(sh.slots || [[(sh.x0 + sh.x1) / 2, sh.y0 + 20]]), sx = U.clamp(sx0, sh.x0 + 9, sh.x1 - 9), rm = sh.room; const band = rm.band > 26 ? U.rand(rm.T + 12, rm.by0 - 14) : null; books.push({ x: sx, y: sy, hx: sx, hy: sy, t: 0, dur: U.rand(6, 9), col: ['#8a2f2f', '#2f5a8a', '#3f6e3a', '#7a5a8a'][(Math.random() * 4) | 0], rm, sh, band, q: band != null ? [[sx, band]] : [], tx: sx, ty: sy }); say(sx, sy - 10, ['Come back! You are three centuries overdue!', 'That book has more freedom than I do.', 'Please stop the dictionary, it bites.']); }
-    if (k === 'cauldron' && cauldrons.length) { const c = U.pick(cauldrons), col = U.pick(['255,90,200', '90,220,255', '140,255,90', '255,190,70', '190,120,255']); for (let i = 0; i < 16; i++) puffs.push({ x: c.x + U.rand(-6, 6), y: c.y - c.R - 4, vx: U.rand(-6, 6), vy: U.rand(-40, -20), r: U.rand(5, 9), t: 0, dur: U.rand(2.5, 4), col, ymin: c.room.T + 12, xa: c.xa + 6, xb: c.xb - 6 }); c.boom = 1; say(c.x, c.y - 60, ['That colour was definitely not in the recipe.', 'Smells like burnt socks and success.', 'I may have added the frog twice.']); }
-    if (k === 'candles') { const rm = U.pick(rooms); draft = { room: rm, t: 0 }; say((rm.L + rm.R) / 2, rm.T + 30, ['Who left a window open again?', 'Candles, please stop being so dramatic.', 'That was not me. That was a ghost. Probably.']); }
-    if (k === 'portrait' && frames.length >= 2) { const a = U.pick(frames.filter((f) => !f.out && !f.guest)); if (a) { const near = frames.filter((f) => f !== a && f.room === a.room && !f.out && !f.guest).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0]; if (near) { a.out = 1; near.guest = { s: a.sitter, t: 0, from: a }; say(near.x, near.y - 4, ['Excuse me, this is MY frame.', 'I am just visiting my cousin. Do not mind me.', 'Hold still, we are being painted.']); } } }
+    if (k === 'stairs' && swings.length) { const s = U.pick(swings); s.ta = s.ta < -0.8 ? -0.55 : -1.05; const w = walkers.find((q) => q.room === s.room && q.kind === 'student'); say(s.x - 20, s.y - s.L, 'castle.stairs'); }
+    if (k === 'book' && shelves.length) { const sh = U.pick(shelves), [sx0, sy] = U.pick(sh.slots || [[(sh.x0 + sh.x1) / 2, sh.y0 + 20]]), sx = U.clamp(sx0, sh.x0 + 9, sh.x1 - 9), rm = sh.room; const band = rm.band > 26 ? U.rand(rm.T + 12, rm.by0 - 14) : null; books.push({ x: sx, y: sy, hx: sx, hy: sy, t: 0, dur: U.rand(6, 9), col: ['#8a2f2f', '#2f5a8a', '#3f6e3a', '#7a5a8a'][(Math.random() * 4) | 0], rm, sh, band, q: band != null ? [[sx, band]] : [], tx: sx, ty: sy }); say(sx, sy - 10, 'castle.book'); }
+    if (k === 'cauldron' && cauldrons.length) { const c = U.pick(cauldrons), col = U.pick(['255,90,200', '90,220,255', '140,255,90', '255,190,70', '190,120,255']); for (let i = 0; i < 16; i++) puffs.push({ x: c.x + U.rand(-6, 6), y: c.y - c.R - 4, vx: U.rand(-6, 6), vy: U.rand(-40, -20), r: U.rand(5, 9), t: 0, dur: U.rand(2.5, 4), col, ymin: c.room.T + 12, xa: c.xa + 6, xb: c.xb - 6 }); c.boom = 1; say(c.x, c.y - 60, 'castle.boom'); }
+    if (k === 'candles') { const rm = U.pick(rooms); draft = { room: rm, t: 0 }; say((rm.L + rm.R) / 2, rm.T + 30, 'castle.candles'); }
+    if (k === 'portrait' && frames.length >= 2) { const a = U.pick(frames.filter((f) => !f.out && !f.guest)); if (a) { const near = frames.filter((f) => f !== a && f.room === a.room && !f.out && !f.guest).sort((p, q) => Math.abs(p.x - a.x) - Math.abs(q.x - a.x))[0]; if (near) { a.out = 1; near.guest = { s: a.sitter, t: 0, from: a }; say(near.x, near.y - 4, 'castle.portrait'); } } }
     if (k === 'ladder' && ladders.length) { const l = U.pick(ladders); l.tx = U.rand(l.sh.x0 + 6, l.sh.x1 - 6); }
-    if (k === 'dragon') { const t = skyTop || towers[0]; const cx = t ? t.x : E.w / 2, cy = t ? t.top - t.roofH - 30 : E.h * 0.2; const rx = Math.min(E.w * 0.35, 380); dragon = { cx: U.clamp(cx, rx + 150, Math.max(rx + 150, E.w - rx - 150)), cy: Math.max((E.safeTop || 0) + 175, cy), t: 0, rx, ry: 48, fire: 0, from: Math.random() < 0.5 ? 1 : -1 }; flyDragon(dragon); say(cx, Math.max(60, cy + 40), ['Is that a dragon? Again? On a school night?', 'Everybody stay calm and try to look crunchy-free.', 'Nobody tell it about the kitchens.'], 3.4); }
-    if (k === 'fireworks') { const t = skyTop; fwShow = { x: t ? t.x : E.w / 2, y: t ? t.top - t.roofH - 12 : E.h * 0.3, t: 0, dur: 9, next: 0 }; say(fwShow.x, fwShow.y + 30, ['Somebody raided the fireworks cupboard!', 'Best Tuesday ever, honestly.', 'The caretaker is going to love this.'], 3); }
-    if (k === 'duel') { const rm = roomOf('hall')[0] || rooms.slice().sort((a, b) => b.R - b.L - (a.R - a.L))[0]; if (rm && rm.R - rm.L > 200) { duel = { rm, t: 0, dur: 7, y: rm.walk ? rm.F - 22 : rm.T + 20, x0: rm.L + 22, x1: rm.R - 22, next: 0 }; say((rm.L + rm.R) / 2, duel.y - 20, ['A duel in the great hall? Detention for the pair of you!', 'Not near the pudding! Never near the pudding!', 'Is this homework or a fight? I genuinely cannot tell.'], 3); } }
+    if (k === 'dragon') { const t = skyTop || towers[0]; const cx = t ? t.x : E.w / 2, cy = t ? t.top - t.roofH - 30 : E.h * 0.2; const rx = Math.min(E.w * 0.35, 380); dragon = { cx: U.clamp(cx, rx + 150, Math.max(rx + 150, E.w - rx - 150)), cy: Math.max((E.safeTop || 0) + 175, cy), t: 0, rx, ry: 48, fire: 0, from: Math.random() < 0.5 ? 1 : -1 }; flyDragon(dragon); say(cx, Math.max(60, cy + 40), 'castle.dragon', 3.4); }
+    if (k === 'fireworks') { const t = skyTop; fwShow = { x: t ? t.x : E.w / 2, y: t ? t.top - t.roofH - 12 : E.h * 0.3, t: 0, dur: 9, next: 0 }; say(fwShow.x, fwShow.y + 30, 'castle.fireworks', 3); }
+    if (k === 'duel') { const rm = roomOf('hall')[0] || rooms.slice().sort((a, b) => b.R - b.L - (a.R - a.L))[0]; if (rm && rm.R - rm.L > 200) { duel = { rm, t: 0, dur: 7, y: rm.walk ? rm.F - 22 : rm.T + 20, x0: rm.L + 22, x1: rm.R - 22, next: 0 }; say((rm.L + rm.R) / 2, duel.y - 20, 'castle.duel', 3); } }
   }
 
   // the gryphon's flight, one unbroken path: in from beyond one edge of the screen, once round the tallest tower,
@@ -732,8 +732,8 @@ Modes.castle = function (E) {
     for (let i = farWiz.length - 1; i >= 0; i--) { const w = farWiz[i]; w.x += w.dir * w.sp * dt; w.ph += dt; if (Math.random() < dt * 10) w.sparks.push({ x: w.x - w.dir * 22 * w.s, y: w.y + Math.sin(w.ph * 1.6) * 6 + 4 * w.s, t: 0 }); for (let k = w.sparks.length - 1; k >= 0; k--) { w.sparks[k].t += dt; w.sparks[k].y += 6 * dt; if (w.sparks[k].t > 1.2) w.sparks.splice(k, 1); } if ((w.dir > 0 && w.x > E.w + 80) || (w.dir < 0 && w.x < -80)) farWiz.splice(i, 1); }
     for (const w of walkers) { stepWalker(w, dt); w.said -= dt;
       if (w.kind !== 'cat' && w.said < 0 && quipCool < 0 && Math.random() < dt * 0.04) { w.said = 20; const rm = w.room;
-        if (w.kind === 'keeper') say(w.x, w.y - 40, ['Students in the corridors after dark. Typical.', 'Who keeps polishing the floors with jam?', 'My lantern and I have seen things in this castle.', 'Back to bed, the lot of you!']);
-        else say(w.x, w.y - 34, rm && rm.type === 'kitchens' ? ['Rumour says the pudding appears at midnight.', 'The ladle stirs itself. I just supervise.'] : rm && rm.type === 'greenhouse' ? ['Do not feed the snapping fern. It remembers faces.', 'I watered the plant and it watered me back.'] : rm && rm.type === 'library' ? ['The library book bit me. I think we are friends now.', 'Shh, the books are sleeping.'] : rm && rm.type === 'dungeon' ? ['Why is my classroom in the dungeon? Asking for my nerves.', 'Something down here just said hello.'] : ['I am not lost. I am exploring with confidence.', 'Has anyone seen my homework? It flew off again.', 'I definitely did not blow up a cauldron today.', 'Who decided stairs should have opinions?']); } }
+        if (w.kind === 'keeper') say(w.x, w.y - 40, 'castle.keeper');
+        else say(w.x, w.y - 34, rm && rm.type === 'kitchens' ? 'castle.kitchens' : rm && rm.type === 'greenhouse' ? 'castle.greenhouse' : rm && rm.type === 'library' ? 'castle.library' : rm && rm.type === 'dungeon' ? 'castle.dungeon' : 'castle.student'); } }
     // tiny events + rare big events
     tinyT -= dt; if (tinyT < 0) { tinyT = U.rand(4, 8); tiny(); }
     bigT -= dt; if (bigT < 0 && !dragon && !fwShow && !duel) { bigT = U.rand(45, 80); fire(U.pick(['dragon', 'fireworks', 'duel'])); }
@@ -756,13 +756,13 @@ Modes.castle = function (E) {
     // ghosts drift across the castle, through the walls
     ghostT -= dt; if (ghostT < 0 && ghosts.length < 3 && rooms.length) { ghostT = U.rand(10, 22); const rm = U.pick(rooms), dir = Math.random() < 0.5 ? 1 : -1; ghosts.push({ x: dir > 0 ? -60 : E.w + 60, y: U.rand(Math.max(40, rm.T), rm.F - 20), dir, ph: Math.random() * 6, said: false, a: 0 }); }
     for (let i = ghosts.length - 1; i >= 0; i--) { const gh = ghosts[i]; gh.x += gh.dir * 22 * dt; gh.ph += dt; const over = U.onIcon(E.icons, gh.x, gh.y, 26); gh.a += ((over ? 0.12 : 0.6) - gh.a) * Math.min(1, dt * 4);
-      if (!gh.said && !over && gh.x > 80 && gh.x < E.w - 80 && Math.random() < dt * 0.15) { gh.said = true; say(gh.x, gh.y - 26, ['Pardon me, just passing through. Literally.', 'I have haunted this wall for three hundred years. Lovely wall.', 'Boo. Sorry, force of habit.']); }
+      if (!gh.said && !over && gh.x > 80 && gh.x < E.w - 80 && Math.random() < dt * 0.15) { gh.said = true; say(gh.x, gh.y - 26, 'castle.ghost'); }
       if (gh.x < -90 || gh.x > E.w + 90) ghosts.splice(i, 1); }
     // owls fly in to the owlery (or a tower window), sit a while, fly off
     owlT -= dt; const spots = perches.filter((p) => !owls.some((o) => o.spot === p));
     if (owlT < 0) { owlT = U.rand(7, 14); const sit = owls.filter((o) => o.state === 'sit'); if (spots.length && (Math.random() < 0.6 || !sit.length) && owls.length < 6) { const sp = U.pick(spots), from = Math.random() < 0.5 ? -40 : E.w + 40; owls.push({ x: from, y: U.rand(40, E.h * 0.3), sx: from, sy: 0, spot: sp, state: 'in', u: 0, ph: Math.random() * 6, dir: from < 0 ? 1 : -1 }); owls[owls.length - 1].sy = owls[owls.length - 1].y; } else if (sit.length) { const o = U.pick(sit); o.state = 'out'; o.u = 0; o.sx = o.x; o.sy = o.y; o.ex = o.x < E.w / 2 ? -50 : E.w + 50; o.ey = U.rand(30, E.h * 0.25); } }
     for (let i = owls.length - 1; i >= 0; i--) { const o = owls[i]; o.ph += dt * 10;
-      if (o.state === 'in') { o.u = Math.min(1, o.u + dt / 4); const u = U.smooth(o.u), mx = (o.sx + o.spot.x) / 2, my = Math.min(o.sy, o.spot.y) - 80; const px = o.x; o.x = (1 - u) * (1 - u) * o.sx + 2 * (1 - u) * u * mx + u * u * o.spot.x; o.y = (1 - u) * (1 - u) * o.sy + 2 * (1 - u) * u * my + u * u * o.spot.y; o.dir = o.x >= px ? 1 : -1; if (o.u >= 1) { o.state = 'sit'; if (Math.random() < 0.5) say(o.x, o.y - 20, ['Special delivery! And no, nobody ever tips the owl.', 'Who orders a parcel this heavy? Honestly.', 'Hoo has two thumbs and a sore wing? This owl.']); } }
+      if (o.state === 'in') { o.u = Math.min(1, o.u + dt / 4); const u = U.smooth(o.u), mx = (o.sx + o.spot.x) / 2, my = Math.min(o.sy, o.spot.y) - 80; const px = o.x; o.x = (1 - u) * (1 - u) * o.sx + 2 * (1 - u) * u * mx + u * u * o.spot.x; o.y = (1 - u) * (1 - u) * o.sy + 2 * (1 - u) * u * my + u * u * o.spot.y; o.dir = o.x >= px ? 1 : -1; if (o.u >= 1) { o.state = 'sit'; if (Math.random() < 0.5) say(o.x, o.y - 20, 'castle.owl'); } }
       else if (o.state === 'out') { o.u = Math.min(1, o.u + dt / 3.5); const u = U.smooth(o.u), mx = (o.sx + o.ex) / 2, my = Math.min(o.sy, o.ey) - 60; const px = o.x; o.x = (1 - u) * (1 - u) * o.sx + 2 * (1 - u) * u * mx + u * u * o.ex; o.y = (1 - u) * (1 - u) * o.sy + 2 * (1 - u) * u * my + u * u * o.ey; o.dir = o.x >= px ? 1 : -1; if (o.u >= 1) owls.splice(i, 1); }
       else if (!perches.includes(o.spot)) owls.splice(i, 1); }
     // big events
@@ -1026,7 +1026,7 @@ Modes.castle = function (E) {
     bursts.push({ x, y, t: 0, col, rot: Math.random() * TAU });
     for (let q = 0; q < 26; q++) { const a = Math.random() * TAU, v = U.rand(40, 150); sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, dur: U.rand(0.5, 1.1), col, g: 50 }); }
     const near = walkers.filter((w) => w.kind === 'student' && Math.hypot(w.x - x, w.y - y) < 160);
-    if (near.length) say(near[0].x, near[0].y - 34, ['Who taught you that spell? Asking for a friend.', 'Careful! You nearly turned the cat into a teapot.', 'That was either brilliant or illegal.']);
+    if (near.length) say(near[0].x, near[0].y - 34, 'castle.spell');
     for (const c of candles) if (Math.hypot(c.x - x, c.y - y) < 60) c.ph += 3;
   }
   function init() { makeBg(); ghosts = []; owls = []; books = []; puffs = []; sparks = []; bursts = []; rockets = []; bolts = []; trail = []; dragon = null; fwShow = null; duel = null; version = -1; }

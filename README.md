@@ -5,19 +5,23 @@ Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a 
 
 [![Support on Ko-fi](https://img.shields.io/badge/Support%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/sabljarevic)
 
-## What's new in 3.0
+## What's new in 3.1
 
-- Rewritten as a native app: the browser engine around the wallpaper is gone, so it is one process instead of eight and uses less memory and graphics power
-- Smoother: every monitor is drawn at its own refresh rate
-- Much smaller download
-- Same 19 worlds, same settings. If you use a different world per monitor, you may have to pick them again once
+- New world: Wallpaper City, a modern city that builds itself around your icons
+- 13 languages: English, German, French, Spanish, Portuguese (Brazil), Italian, Polish, Turkish, Russian, Serbo-Croatian, Chinese (Simplified), Japanese and Korean, also in the speech bubbles and on the signs inside the worlds
+- Autumn Treehouses: ten different house designs. Mushroom Forest: 20 different mushroom species
+- Evener motion, and moved icons are picked up faster
+- "Start with Windows" works in the Microsoft Store version
+
+3.0 was the rewrite as a native app: one process instead of eight, every monitor at its own refresh rate, a much smaller download.
 
 ## Features
 
-- 19 animated worlds that react to your desktop icons and mouse
+- 20 animated worlds that react to your desktop icons and mouse
 - Multi-monitor support, with an optional different world per monitor
 - Favorite worlds and automatic rotation
 - Pauses when the desktop is covered, locked or asleep
+- 13 languages (follows Windows, or pick one in Settings)
 - Low power mode, Battery saver, adjustable frame rate and render quality
 
 ## Install
@@ -38,8 +42,7 @@ cargo run --release
 
 A tray icon (the Sablja cat peeking over the S) appears: right-click to switch worlds, click for settings. `Ctrl+Alt+→` / `←` cycles worlds.
 
-The older Electron version in `src/` is still used to develop and test worlds (`npm install`, then `npm start` or the Test Lab below).
-Both versions run the same world files.
+World files live in `src/renderer/`; develop and test them in the browser with the Test Lab below (`npm install` first).
 
 ## Merged units (no more stacked sprites)
 
@@ -47,7 +50,7 @@ Icons that sit close together (centres < ~135 px apart) are merged into ONE shap
 raft, one sofa, one picnic blanket, one mountain... A lone icon is a small round version. Props (palms, beach stuff, cabins, frogs,
 food) are placed only on free spots, never on top of an icon or its label. Drag icons around and the shapes re-form live.
 
-## Worlds (19)
+## Worlds (20)
 
 Every world has a rare big event. Press `Ctrl+Alt+Up` to play the current one right away, and `Ctrl+Alt+Left` / `Right` to switch worlds.
 
@@ -71,6 +74,7 @@ Every world has a rare big event. Press `Ctrl+Alt+Up` to play the current one ri
 | 🍂 Autumn Treehouses | treehouses in giant autumn trees, linked by rope bridges; kids, squirrels, geese, a hot-air balloon and stormy nights | wind | shake the tree |
 | 🏰 Mega Castle | rooms of a magical castle cutaway: great hall, library, potions class, observatory; students, ghosts, owls and a cat | a wand | spell burst |
 | 🪄 Wizard's Library | enchanted holders in a star-dome library (alchemy towers, hearths, grimoires, book stacks, crystal spires); apprentices, imps, flying books and now and then a forbidden tome breaking loose | a glowing wand light | a library quip |
+| 🏙️ Wallpaper City | districts of a modern city seen from above: stadiums, schools, hospitals, parks, an airport; traffic, a river, and street lamps at night | a camera drone | flash photo |
 | 🪲 Terrarium | moss cushions on the cork wall of a glass tank; dart frogs, a snail, beetles, pill bugs, a mantis, spiders and the house cat peering in | a magnifying glass | food pellet |
 
 ## System requirements
@@ -116,9 +120,7 @@ Part of the saving is that 2.0 drew 72 fps on the 60 Hz monitor.
 ## Dev tools
 
 ```powershell
-node tools/dump-icons.js     # print desktop icons (name + position)
 npm run preview              # http://localhost:5173/index.html?mode=aquarium  (fake draggable icons, keys 1-0, -, = switch mode)
-npm run selftest             # attach to the real desktop for 8 seconds, then quit
 ```
 
 Settings live in `%APPDATA%\Sablja Alive Wallpaper\settings.json`; log in `log.txt` next to it.
@@ -145,7 +147,7 @@ npm run smoketest                          # all worlds, report in tools/tester/
 npm run smoketest -- --quick --world=lava  # shorter, one world
 ```
 
-`Test Wallpaper.bat` launches the real app (live source) for desktop-level testing: icon reading, multi-monitor, pause when covered.
+For desktop-level testing (icon reading, multi-monitor, pause when covered) run the app itself: `cargo run --release` in `native/`.
 
 ## Adding a world
 

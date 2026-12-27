@@ -1,0 +1,83 @@
+'use strict';
+// Wallpaper City: trees. Every tree is a small model in space: a trunk and a few masses of leaves. Leaves are scattered over the masses,
+// lit by the sun of the city, shaded by the masses before them and then looked at from the camera of the city (45 degrees from above),
+// so a crown shows its top and hides most of its trunk, exactly as the roofs beside it do. Painted once into one sheet.
+window.CityTrees = function (A) {
+  const U = window.U, { TAU, K, HZ, SUN, mix } = A, TW = 40, TH = 50, Q = 3, V = 3, FOOT = 9;
+  // six tones from the shade inside to the leaves in the sun
+  const PAL = {
+    oak: ['#14332f', '#1f4b38', '#2f663e', '#4a8345', '#6fa04f', '#9abd63'], beech: ['#17392f', '#235539', '#36733f', '#559347', '#80b052', '#aeca68'], linden: ['#1d4230', '#2d6038', '#457f3e', '#689d47', '#92b956', '#bdd272'], plane: ['#25462f', '#3a6438', '#57823f', '#7c9f4c', '#a3b95f', '#c9d182'],
+    alder: ['#12353a', '#1c4d47', '#2a6853', '#418460', '#66a174', '#94bd90'], chestnut: ['#153630', '#214f38', '#33693c', '#4f8643', '#76a24d', '#a0bd62'], copper: ['#2a1a2c', '#44253a', '#623346', '#824953', '#a56865', '#c79080'], olive: ['#2b4440', '#41605a', '#5d7d70', '#7e9a87', '#a1b6a0', '#c5d1bb'],
+    poplar: ['#1b3f30', '#2a5c38', '#41793e', '#619646', '#8ab255', '#b6cd70'], cypress: ['#102d2e', '#183f38', '#245540', '#376d49', '#538654', '#78a267'], spruce: ['#0f2c33', '#17403f', '#22564b', '#346e59', '#51886c', '#7ba687'], fir: ['#13332f', '#1c4a3a', '#2a6343', '#417d4e', '#62985d', '#8bb377'], larch: ['#27452f', '#3c6338', '#588041', '#7b9d4f', '#a2b964', '#c8d286'],
+    pine: ['#13333a', '#1d4a48', '#2c6252', '#437c5e', '#65976f', '#90b388'], willow: ['#28472f', '#3f6637', '#5c843f', '#80a04c', '#a7bb61', '#ced583'], birch: ['#2c4c31', '#44703a', '#639045', '#88ad53', '#b0c869', '#d5de90'], robinia: ['#34502d', '#4f7434', '#70933c', '#96b048', '#bdc95c', '#dfe084'],
+    cherry: ['#6a3452', '#93506e', '#b9708b', '#d995a9', '#efbcc8', '#fbe0e4'], magnolia: ['#6d5868', '#977f8a', '#bda6aa', '#dac8c6', '#efe3dd', '#fffaf3'], lilac: ['#3b3560', '#574d82', '#776aa3', '#998cc0', '#bcb1d8', '#ddd6ec'], gold: ['#5a3420', '#865022', '#b27428', '#d49a38', '#e9bf59', '#f7de8c'], ginkgo: ['#5c4a1e', '#8a7024', '#b5962d', '#d5b740', '#e9d164', '#f6e79a'], maple: ['#4a1c25', '#70292c', '#983d34', '#bb5a41', '#d6805a', '#ecab80'], apple: ['#1e432f', '#306238', '#48803f', '#699d49', '#93b758', '#bdd075'], shrub: ['#17392f', '#245339', '#376f40', '#548c49', '#7da957', '#a9c570'],
+  };
+  const NAMES = Object.keys(PAL), ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+  const BARK = { birch: ['#77757a', '#e6e3dc', '#fffdf6'], pine: ['#5a3428', '#a2603f', '#d08c5d'], cherry: ['#33232b', '#5a3f45', '#83636a'], plane: ['#5c564c', '#958d7c', '#c4bda8'], other: ['#2c211d', '#54402f', '#7e6148'] };
+  // ---------------------------------------------------------- how a kind grows: masses [x, y, z, rx, ry, rz]; x across, y towards the viewer, z up
+  const ringOf = (r, n, R, z, s, o = {}) => { const a = r() * TAU, L = []; for (let i = 0; i < n; i++) { const t = a + (i + (r() - 0.5) * 0.55) / n * TAU, q = R * (0.82 + r() * 0.36), k = s * (0.8 + r() * 0.42); L.push([Math.cos(t) * q, Math.sin(t) * q, z + (r() - 0.5) * (o.dz === undefined ? 3 : o.dz), k, k, k * (o.flat || 0.82)]); } return L; };
+  const FORM = {
+    oak: (r) => [...ringOf(r, 6, 7.4, 10.5, 5), ...ringOf(r, 4, 4.2, 15, 5), [r() * 2 - 1, r() * 2 - 1, 18, 4.6, 4.4, 3.8]],
+    beech: (r) => [...ringOf(r, 5, 5.6, 10, 5), ...ringOf(r, 4, 4, 16, 4.6), ...ringOf(r, 2, 1.6, 21, 3.9)],
+    linden: (r) => [...ringOf(r, 5, 4.8, 9.5, 4.7), ...ringOf(r, 4, 3.3, 15.5, 4.3), ...ringOf(r, 2, 1.2, 21, 3.4), [0, 0, 25, 2.5, 2.5, 3]],
+    plane: (r) => [...ringOf(r, 5, 7.2, 12, 4.4), ...ringOf(r, 4, 4.6, 17.5, 4.2), ...ringOf(r, 2, 2, 22, 3.8)],
+    alder: (r) => [...ringOf(r, 4, 4.4, 9, 4.4), ...ringOf(r, 3, 3.2, 14.6, 4.2), ...ringOf(r, 2, 1.8, 19.4, 3.6), [0.6, 0, 23, 2.6, 2.6, 2.8]],
+    chestnut: (r) => [...ringOf(r, 6, 6, 10, 5), ...ringOf(r, 4, 3.6, 16, 5), [0, 0, 20.5, 4.2, 4.2, 4]],
+    copper: (r) => [...ringOf(r, 5, 6.2, 10, 5), ...ringOf(r, 4, 3.6, 15.6, 4.8), [0.4, 0, 20, 4, 4, 3.8]],
+    olive: (r) => [...ringOf(r, 4, 4.8, 8, 3.7), ...ringOf(r, 3, 2.6, 12, 3.6)],
+    poplar: (r) => Array.from({ length: 8 }, (_, i) => { const u = i / 7, w = 1.6 + 3.1 * Math.sin(0.5 + u * 2.35); return [(r() - 0.5) * 1.8, (r() - 0.5) * 1.8, 6 + u * 29, w, w, 3.9]; }),
+    cypress: (r) => Array.from({ length: 8 }, (_, i) => { const u = i / 7, w = 0.9 + 2.7 * Math.sin(0.55 + u * 2.3); return [(r() - 0.5) * 0.7, (r() - 0.5) * 0.7, 4.4 + u * 26, w, w, 3.8]; }),
+    pine: (r) => { const L = [], n = 5; for (let i = 0; i < n; i++) { const t = i * 2.4 + r(), q = i === n - 1 ? 0.6 : 5.6 - i * 0.7; L.push([Math.cos(t) * q, Math.sin(t) * q * 0.9, 15 + i * 3 + r(), 5 - i * 0.24, 4.6 - i * 0.2, 1.9]); L.push([Math.cos(t) * q * 1.25 + r(), Math.sin(t) * q * 1.1, 14.4 + i * 3, 2.9, 2.8, 1.5]); } return L; },
+    willow: (r) => [...ringOf(r, 6, 5.8, 13.5, 4.6), ...ringOf(r, 3, 2.6, 17.4, 4.6)],
+    birch: (r) => [...ringOf(r, 4, 3.6, 11, 3, { dz: 5 }), ...ringOf(r, 4, 3, 17, 3, { dz: 5 }), ...ringOf(r, 2, 1.4, 23, 2.6), [0.4, 0, 27, 1.8, 1.8, 2.4]],
+    robinia: (r) => [...ringOf(r, 5, 5.4, 12, 3.5, { dz: 5 }), ...ringOf(r, 3, 3, 17.6, 3.6)],
+    cherry: (r) => [...ringOf(r, 6, 6.8, 9.6, 4.1, { flat: 0.72 }), ...ringOf(r, 4, 3.6, 13.4, 4.2, { flat: 0.76 }), [0, 0, 15.6, 3.6, 3.6, 2.8]],
+    magnolia: (r) => [...ringOf(r, 5, 4.8, 8.6, 3.4, { dz: 4 }), ...ringOf(r, 3, 2.6, 13.6, 3.4)], lilac: (r) => [...ringOf(r, 5, 4.6, 7.4, 3.7), ...ringOf(r, 3, 2.4, 11.6, 3.6)],
+    gold: (r) => [...ringOf(r, 5, 5.4, 9.6, 4.6), ...ringOf(r, 4, 3.4, 15, 4.4), ...ringOf(r, 2, 1.4, 19.6, 3.6)], ginkgo: (r) => [...ringOf(r, 4, 3.6, 9.6, 3.7), ...ringOf(r, 4, 3, 15.4, 3.6, { dz: 4 }), ...ringOf(r, 2, 1.4, 21, 3), [0, 0, 24.4, 2, 2, 2.6]], maple: (r) => [...ringOf(r, 6, 6, 9.4, 4.5), ...ringOf(r, 4, 3.4, 14.6, 4.5), [0.6, 0, 18.4, 3.9, 3.9, 3.4]],
+    apple: (r) => [...ringOf(r, 5, 4.2, 7.6, 3.6), ...ringOf(r, 3, 2, 11.4, 3.6)],
+    shrub: (r) => Array.from({ length: 5 }, (_, i) => { const k = 2.1 + r() * 1.5; return [-6.6 + i * 3.2 + r() * 1.2, (r() - 0.5) * 6, k * 0.6, k * 1.15, k, k]; }),
+  };
+  const CONE = { spruce: { H: 34, R: 8.2, n: 11, bend: 0.92, m: 19 }, fir: { H: 30, R: 7.4, n: 10, bend: 0.8, m: 18 }, larch: { H: 32, R: 7, n: 9, bend: 0.95, m: 13 } };
+  const DROP = { cherry: 1, magnolia: 1, gold: 1, maple: 1, ginkgo: 1 }, LIFT = { shrub: 0, poplar: 0, cypress: 0, pine: 0, willow: 0, lilac: 1.5, apple: 2, olive: 2 }, SIZE = { birch: 1.1, robinia: 1.1, olive: 1.05 };
+  const ramp = (P, v) => { v = Math.max(0, Math.min(0.999, v)) * 5; const i = v | 0; return mix(P[i], P[i + 1], Math.round((v - i) * 6) / 6); };
+  const sx = (p) => p[0], sy = (p) => p[1] * K - p[2] * HZ, near = (p) => p[1] * HZ + p[2] * K;
+  const inside = (e, x, y, z) => { const a = (x - e[0]) / e[3], b = (y - e[1]) / e[4], c = (z - e[2]) / e[5]; return a * a + b * b + c * c; };
+  function model(name, v) { // the leaves of one tree: [x, y on screen, nearness, light, length, angle, narrowness]
+    const r = U.rng(ID[name] * 53 + v * 211 + 9), L = [], cone = CONE[name], big = [1, 0.93, 1.05][v]; if (cone) { const H = cone.H * big, R0 = cone.R * [1, 1.08, 0.92][v]; for (let i = 0; i < cone.n; i++) { const u = i / (cone.n - 1), z0 = 4 + u * (H - 6), R = R0 * Math.pow(1 - u, cone.bend) + 0.8, m = Math.round(cone.m * (0.35 + 0.65 * (1 - u))), a0 = r() * TAU; for (let j = 0; j < m; j++) { const t = a0 + j / m * TAU, w = R * (0.82 + r() * 0.3), c = Math.cos(t), s = Math.sin(t); for (let q = 0; q < 4; q++) { const f = 0.25 + q * 0.25, p = [c * w * f, s * w * f, z0 + 2.2 - f * f * 2.6]; const lum = Math.max(0, (c * SUN[0] + s * SUN[1]) * 0.8 + SUN[2] * 0.5); L.push([sx(p), sy(p), near(p) + f * 0.3, 0.03 + lum * 0.78 * (0.35 + 0.65 * f) + u * 0.16 + (r() - 0.5) * 0.08, 1.7 + w * 0.09, Math.atan2(s * K + 0.3, c), 0.42]); } } } return { L, E1: null, top: H, r: R0 }; }
+    const E1 = FORM[name](r).map((e) => e.map((k, q) => k * big * (SIZE[name] || 1) + (q === 2 ? LIFT[name] === undefined ? 3 : LIFT[name] : 0))), z0 = Math.min(...E1.map((e) => e[2] - e[5])), z1 = Math.max(...E1.map((e) => e[2] + e[5])), fine = name === 'birch' || name === 'robinia' || name === 'olive' || name === 'willow' ? 1.08 : name === 'chestnut' || name === 'plane' ? 1.75 : 1.42;
+    for (const e of E1) { const n = Math.round((e[3] * e[4] + e[3] * e[5] * 2) * (fine < 1.2 ? 4.2 : 2.9)); for (let i = 0; i < n; i++) { const c = r() * 2 - 1, t = r() * TAU, q = Math.sqrt(1 - c * c), u = [Math.cos(t) * q, Math.sin(t) * q, c]; if (u[1] * HZ + u[2] * K < -0.12) continue; const g = 0.94 + r() * 0.12, p = [e[0] + u[0] * e[3] * g, e[1] + u[1] * e[4] * g, e[2] + u[2] * e[5] * g]; if (E1.some((o) => o !== e && inside(o, p[0], p[1], p[2]) < 0.72)) continue;
+        let sh = 1; for (const d of [2.4, 5, 8.4]) if (sh === 1 && E1.some((o) => inside(o, p[0] + SUN[0] * d, p[1] + SUN[1] * d, p[2] + SUN[2] * d) < 0.86)) sh = d < 4 ? 0.3 : 0.45; const lum = Math.max(0, u[0] * SUN[0] + u[1] * SUN[1] + u[2] * SUN[2]), h = (p[2] - z0) / (z1 - z0); L.push([sx(p), sy(p), near(p), 0.05 + lum * 0.74 * sh + h * 0.22 + (u[2] < 0 ? u[2] * 0.12 : 0) + (r() - 0.5) * 0.09, fine * (0.8 + r() * 0.45), r() * TAU, 0.62]); } }
+    if (name === 'willow') for (let i = 0; i < 120; i++) { const t = r() * TAU, R = 8.6 + r() * 2.4, x = Math.cos(t) * R, y = Math.sin(t) * R * 0.95, zt = 13 + r() * 3, zb = 2 + r() * 5; for (let z = zt; z > zb; z -= 1.9) { const p = [x * (1 + (zt - z) * 0.008), y, z]; L.push([sx(p), sy(p), near(p), 0.16 + Math.max(0, Math.cos(t) * SUN[0] + Math.sin(t) * SUN[1]) * 0.6 + (z - zb) * 0.018 + (i % 5) * 0.03, 1.5, Math.PI / 2 + (r() - 0.5) * 0.2, 0.32]); } }
+    return { L, E1, top: z1, r: Math.max(...E1.map((e) => Math.abs(e[0]) + e[3])) };
+  }
+  const MODEL = {}, get = (i, v) => MODEL[i * V + v] || (MODEL[i * V + v] = model(NAMES[i], v));
+  const limb = (g, a, b, w0, w1, c) => { const X0 = sx(a), Y0 = sy(a), X1 = sx(b), Y1 = sy(b), n = Math.hypot(X1 - X0, Y1 - Y0) || 1, u = (Y0 - Y1) / n, v = (X1 - X0) / n; g.fillStyle = c; g.beginPath(); g.moveTo(X0 - u * w0, Y0 - v * w0); g.lineTo(X1 - u * w1, Y1 - v * w1); g.lineTo(X1 + u * w1, Y1 + v * w1); g.lineTo(X0 + u * w0, Y0 + v * w0); g.fill(); };
+  function paint(g, i, v) { const name = NAMES[i], M = get(i, v), P = PAL[name], B = BARK[name] || BARK.other, r = U.rng(i * 17 + v + 1);
+    g.fillStyle = 'rgba(12,24,44,.30)'; g.beginPath(); g.ellipse(0.8, -0.2, name === 'shrub' ? 8 : 3.6, name === 'shrub' ? 3.4 : 1.7, 0, 0, TAU); g.fill();
+    if (DROP[name]) for (let k = 0; k < 16; k++) { const t = r() * TAU, q = 3 + r() * 9; g.fillStyle = P[3 + k % 2]; g.beginPath(); g.ellipse(Math.cos(t) * q, Math.sin(t) * q * K, 0.7, 0.45, t, 0, TAU); g.fill(); }
+    if (name !== 'shrub') { const h = M.E1 ? Math.min(...M.E1.map((e) => e[2])) + 1 : 6, two = name === 'birch' || name === 'magnolia' || name === 'lilac', stems = two ? [[-0.8, -2], [0.9, 1.8]] : [[0, 0]]; for (const [a, b] of stems) { const w = two ? 0.62 : name === 'olive' || name === 'apple' ? 1 : 1.35; limb(g, [a, 0, -0.4], [b, 0, h], w * 1.35, w * 0.8, B[0]); limb(g, [a - w * 0.3, 0, 0], [b - w * 0.24, 0, h], w * 0.8, w * 0.46, B[1]); limb(g, [a - w * 0.62, 0, 0], [b - w * 0.46, 0, h], w * 0.26, w * 0.16, B[2]); if (name === 'birch') for (let z = 2 + a; z < h; z += 3.4) { g.fillStyle = '#3b3a42'; g.fillRect(a + (b - a) * z / h - 0.5, -z * HZ, 0.7, 0.45); } } if (M.E1) for (const e of M.E1) limb(g, [0, 0, h - 1.4], [e[0] * 0.82, e[1] * 0.82, e[2]], 0.75, 0.34, name === 'pine' ? B[1] : B[0]); if (name === 'pine') limb(g, [0, 0, h], [0, 0, M.top - 4], 0.9, 0.4, B[1]); }
+    // the dark inside first, then leaf by leaf from the far side to the near one
+    if (M.E1) for (const e of M.E1) { g.fillStyle = P[0]; g.beginPath(); g.ellipse(sx(e), sy(e) + 0.4, e[3] * 0.88, Math.hypot(e[4] * K, e[5] * HZ) * 0.88, 0, 0, TAU); g.fill(); }
+    for (const q of M.L.slice().sort((a, b) => a[2] - b[2])) { g.fillStyle = ramp(P, q[3]); g.beginPath(); g.ellipse(q[0], q[1], q[4], q[4] * q[6], q[5], 0, TAU); g.fill(); }
+    if (name === 'apple' || name === 'chestnut') for (const q of M.L) if (q[3] > 0.42 && r() < (name === 'apple' ? 0.09 : 0.1)) { g.fillStyle = name === 'apple' ? '#d9483a' : '#f6ecd8'; g.beginPath(); g.ellipse(q[0], q[1], name === 'apple' ? 0.85 : 0.6, name === 'apple' ? 0.85 : 1.3, 0, 0, TAU); g.fill(); } if (name === 'shrub' && v) for (const q of M.L) if (q[3] > 0.4 && r() < 0.16) { g.fillStyle = v === 1 ? '#f0a8bc' : '#f6e3a0'; g.beginPath(); g.arc(q[0], q[1], 0.75, 0, TAU); g.fill(); } }
+  // ---------------------------------------------------------- the old numbers name a family; 100 + id asks for one kind
+  const FAM = [['oak', 'beech', 'chestnut', 'oak', 'copper'], ['linden', 'plane', 'apple', 'linden', 'robinia'], ['alder', 'pine', 'olive', 'willow'], ['spruce', 'fir', 'pine', 'larch'], ['cypress', 'poplar', 'cypress'], ['cherry', 'magnolia', 'cherry', 'lilac'], ['gold', 'ginkgo', 'gold'], ['maple', 'copper', 'maple'], ['birch', 'robinia', 'larch', 'birch']].map((l) => l.map((n) => ID[n]));
+  const hash = (a, b) => { let h = Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b); h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); return (h ^ (h >>> 13)) >>> 0; };
+  // neighbours are mostly of one kind, with others among them
+  const kind = (x, y, k) => { if (k >= 100) return k - 100; const F = FAM[k] || FAM[0], h = hash(Math.round(x * 3), Math.round(y * 3)); return F[(h % 10 < 6 ? hash(Math.floor(x / 84), Math.floor(y / 84)) : h >>> 8) % F.length]; };
+  let sheetC = null; const sheet = () => { if (sheetC && sheetC.width) return sheetC; return sheetC = U.cache(TW * NAMES.length * Q, TH * V * Q, (g) => { g.scale(Q, Q); for (let i = 0; i < NAMES.length; i++) for (let v = 0; v < V; v++) { g.save(); g.beginPath(); g.rect(i * TW + 0.4, v * TH + 0.4, TW - 0.8, TH - 0.8); g.clip(); g.translate(i * TW + TW / 2, v * TH + TH - FOOT); paint(g, i, v); g.restore(); } }, true); };
+  function draw(g, x, y, k, s) { const i = kind(x, y, k), v = hash(Math.round(x * 5), Math.round(y * 7)) % V, Y = y * K, w = TW * s, h = TH * s; if (!g.isNone) { g.imageSmoothingQuality = 'high'; g.drawImage(sheet(), i * TW * Q, v * TH * Q, TW * Q, TH * Q, x - w / 2, Y - h + FOOT * s, w, h); } if (A.L) { const M = get(i, v), m = M.top * 0.56; A.L.fillStyle = '#000'; U.ellipse(A.L, x, Y - m * HZ * s, M.r * 0.86 * s, (M.top * 0.4 * HZ + M.r * 0.42) * s); A.L.fill(); } }
+  // where draw() takes its picture from and where it puts it (screen)
+  const rect = (x, y, k, s) => { const i = kind(x, y, k), v = hash(Math.round(x * 5), Math.round(y * 7)) % V, w = TW * s, h = TH * s; return [i * TW * Q, v * TH * Q, TW * Q, TH * Q, x - w / 2, y * K - h + FOOT * s, w, h]; };
+  // does a screen box touch the painted tree? t = what rect() gave. Read once from the sheet, in cells of two units
+  let mask = null; const C2 = 2, NX = Math.ceil(TW / C2), NY = Math.ceil(TH / C2);
+  function covers(t, x0, y0, x1, y1) {
+    if (!mask) { const c = sheet(), w = c.width, d = c.getContext('2d').getImageData(0, 0, w, c.height).data, kx = w / (TW * NAMES.length), ky = c.height / (TH * V); mask = new Uint8Array(NX * NY * NAMES.length * V); for (let v = 0; v < V; v++) for (let i = 0; i < NAMES.length; i++) for (let y = 0; y < Math.floor(TH * ky); y++) for (let x = 0; x < Math.floor(TW * kx); x++) if (d[(((v * TH * ky) | 0) + y) * w * 4 + (((i * TW * kx) | 0) + x) * 4 + 3] > 6) mask[(v * NAMES.length + i) * NX * NY + Math.floor(y / ky / C2) * NX + Math.floor(x / kx / C2)] = 1; }
+    const s = t[6] / TW, o = (Math.round(t[1] / (TH * Q)) * NAMES.length + Math.round(t[0] / (TW * Q))) * NX * NY, a = Math.max(0, Math.floor((x0 - t[4]) / s / C2)), b = Math.min(NX - 1, Math.floor((x1 - t[4]) / s / C2)), c = Math.max(0, Math.floor((y0 - t[5]) / s / C2)), e = Math.min(NY - 1, Math.floor((y1 - t[5]) / s / C2));
+    for (let j = c; j <= e; j++) for (let i = a; i <= b; i++) if (mask[o + j * NX + i]) return true; return false;
+  }
+  // for the shadow on the ground: height of the middle of the crown, half width, half height
+  const size = (x, y, k) => { const M = get(kind(x, y, k), hash(Math.round(x * 5), Math.round(y * 7)) % V); return [M.top * 0.55, M.r, M.top * 0.42]; };
+  return { draw, sheet, size, rect, covers, ID, NAMES };
+};
+{ const A = window.CityArt, T = window.CityTrees(A); Object.assign(A, { tree: T.draw, treeSheet: T.sheet, treeSize: T.size, treeRect: T.rect, treeCovers: T.covers, TREE: T.ID }); }

@@ -2,11 +2,14 @@
 use crate::{canvas::Stage, scripts};
 use std::{cell::Cell, ptr, time::Instant};
 
+const PART: usize = 1 << 18; // where the shim flushes
 const WORDS: usize = 1 << 20; // 4 MB command buffer; longer frames are flushed in parts
 
 pub struct Ctx {
     pub stage: Stage,
     words: *mut u32,
+    /// commands since the frame began
+    sent: usize,
     t0: Instant,
     told: i64,
     tag: String,
@@ -29,6 +32,7 @@ pub struct World {
 
 pub fn init_v8() {
     v8::V8::set_flags_from_string("--single-threaded-gc --max-lazy --stack-size=900");
+    if let Some(f) = crate::arg("v8") { v8::V8::set_flags_from_string(&f.replace(',', " ")); }
     let platform = v8::new_default_platform(1, false).make_shared();
     v8::V8::initialize_platform(platform);
     v8::V8::initialize();
@@ -49,6 +53,10 @@ fn run_words(n: usize) {
     // SAFETY: the buffer is WORDS long and the shim never reports more than it wrote
     let words = unsafe { std::slice::from_raw_parts(c.words, n.min(WORDS)) };
     c.stage.exec(words);
+    // a burst (a world that paints itself in one go): on to the GPU in parts. Kept back until the end of the frame, the
+    // recorded drawing and its upload buffers grew to hundreds of MB, and the process never gave them back
+    c.sent += n;
+    if c.sent > WORDS && n > PART { c.stage.hand_over(); }
     c.replay_ms += t.elapsed().as_secs_f64() * 1000.;
 }
 fn cb_flush(s: &mut v8::PinScope, a: Args, _: Ret) { let n = int(s, &a, 0); run_words(n as usize); }
@@ -81,7 +89,7 @@ fn cb_write(s: &mut v8::PinScope, a: Args, _: Ret) {
 impl World {
     /// `init` is the JSON the shim reads: size, settings, insets, search, seed.
     pub fn new(stage: Stage, init: &str, tag: &str) -> Result<World, String> {
-        let mut c = Box::new(Ctx { stage, words: ptr::null_mut(), t0: Instant::now(), told: 0, tag: tag.to_string(), replay_ms: 0. });
+        let mut c = Box::new(Ctx { stage, words: ptr::null_mut(), sent: 0, t0: Instant::now(), told: 0, tag: tag.to_string(), replay_ms: 0. });
         CTX.with(|p| p.set(&mut *c));
         let mut isolate = v8::Isolate::new(v8::CreateParams::default().heap_limits(0, 160 << 20));
         isolate.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
@@ -134,6 +142,7 @@ impl World {
             let u = v8::undefined(s).into();
             n = t.call(s, u, &[]).and_then(|v| v.int32_value(s)).unwrap_or(0) as usize;
             if n > 0 { run_words(n); }
+            ctx().sent = 0;
         }
         (out, n > 0)
     }
@@ -146,8 +155,7 @@ impl World {
         });
     }
     /// One screen refresh. Returns true if the world drew a frame.
-    pub fn frame(&mut self) -> bool {
-        let now = self.now();
+    pub fn frame(&mut self, now: f64) -> bool {
         self.with(|s, g| {
             let f = v8::Local::new(s, g.frame);
             let a = v8::Number::new(s, now).into();

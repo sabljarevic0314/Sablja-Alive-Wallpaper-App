@@ -58,7 +58,10 @@ fn run(gpu: Gpu, m: &Monitor, hwnd: isize, settings: Value, search: String, rx: 
         "insets": { "top": px((m.work.top - m.rect.top).max(0)), "left": px((m.work.left - m.rect.left).max(0)), "bottom": px((m.rect.bottom - m.work.bottom).max(0)), "right": px((m.rect.right - m.work.right).max(0)) }
     });
     let mut world = World::new(stage, &init.to_string(), "")?;
+    let (mut gaps, mut shown) = (Vec::<f64>::new(), Instant::now());
     let mut screen: Option<Screen> = None;
+    let slow: u64 = crate::arg("slow").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let (clock, mut pace) = (world.now(), crate::pace::Pace::new()); // the world's clock started a little earlier
     let output = gpu.output_for(m.rect);
     if output.is_none() { crate::log("no display output found: falling back to a timer"); }
     let (mut paused, mut slim) = (false, false);
@@ -96,11 +99,9 @@ fn run(gpu: Gpu, m: &Monitor, hwnd: isize, settings: Value, search: String, rx: 
                 }
             }
         }
-        let waited = Instant::now();
-        let ok = output.as_ref().is_some_and(|o| unsafe { o.WaitForVBlank() }.is_ok());
-        // no output, or the wait returns at once (screen asleep): pace by hand
-        if !ok { std::thread::sleep(Duration::from_millis(16).saturating_sub(waited.elapsed())); }
-        if world.frame() {
+        let Some(now) = pace.next(|| output.as_ref().is_some_and(|o| unsafe { o.WaitForVBlank() }.is_ok())) else { continue };
+        if world.frame(clock + now) {
+            if slow > 0 { let t = Instant::now(); while t.elapsed() < Duration::from_millis(slow) { std::hint::spin_loop(); } } // --slow=MS: plays a slower PC
             if let Some(img) = world.ctx.stage.screen() {
                 world.ctx.stage.upload();
                 let ctx = world.ctx.stage.gpu.as_mut().unwrap();
@@ -110,10 +111,13 @@ fn run(gpu: Gpu, m: &Monitor, hwnd: isize, settings: Value, search: String, rx: 
                 let s = screen.as_mut().unwrap();
                 s.ready();
                 s.show(ctx, img).map_err(e)?;
+                if perf { gaps.push(shown.elapsed().as_secs_f64() * 1000.); shown = Instant::now(); }
+                if let Some(l) = pace.done() { crate::log(&format!("monitor {}: {l}", m.id)); }
                 if sweep.elapsed() > Duration::from_secs(3) {
                     sweep = Instant::now();
                     world.ctx.stage.tidy();
                     let ctx = world.ctx.stage.gpu.as_mut().unwrap();
+                    if perf && gaps.len() > 9 { gaps.sort_by(f64::total_cmp); let mid = gaps[gaps.len() / 2]; crate::log(&format!("shown {}: {} frames, usual gap {mid:.1} ms, {:.1}% uneven, longest {:.0} ms", m.id, gaps.len(), 100. * gaps.iter().filter(|g| (**g - mid).abs() > mid * 0.4).count() as f64 / gaps.len() as f64, gaps[gaps.len() - 1])); gaps.clear(); }
                     if perf { let u = ctx.resource_cache_usage(); crate::log(&format!("gpu {} app vram {} MB; this monitor: skia cache {} items {} MB, canvases {} MB, js heap {:.0} MB", m.id, crate::gfx::vram(&gpu.adapter), u.resource_count, u.resource_bytes >> 20, world.ctx.stage.held >> 20, world.heap_mb())); }
                 }
             }

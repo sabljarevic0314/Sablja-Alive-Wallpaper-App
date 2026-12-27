@@ -637,19 +637,19 @@ Modes.terrarium = function (E) {
   }
 
   // ------------------------------------------------------------ events
-  function say(x, y, lines2, d = 3) { if (quipCool > 0) return; E.say(x, y, U.pick(lines2), d); quipCool = 4.5; }
+  function say(x, y, lines2, d = 3) { if (quipCool > 0) return; E.say(x, y, Quip(lines2), d); quipCool = 4.5; }
   function fire(k) {
-    if (k === 'crumb') { const bs = bugs.filter((b) => b.kind === 'beetle' && b.state === 'walk'); for (const b of bs) { const mate = bs.find((q) => q !== b && q.line === b.line); if (!mate) continue; const s = (b.s + mate.s) / 2; crumbs.push({ line: b.line, s, t: 0, bugs: [b, mate] }); for (const q of [b, mate]) { q.state = 'crumb'; q.target = s; q.t = 0; } const p = at(b.line, s); say(p.x, p.y - 20, ['That crumb has my name on it!', 'Finders keepers, shiny-pants.', 'I saw it first. I have six witnesses. They are my legs.']); return; } fire('roll'); }
-    if (k === 'roll') { const p = U.pick(bugs.filter((b) => b.kind === 'pill' && b.state === 'walk')); if (!p) return; p.state = 'roll'; p.t = 0; const q = at(p.line, p.s); if (p.line.kind === 'decor') { p.dir = p.s < p.line.len / 2 ? -1 : 1; } else if (p.line.kind === 'branch') { p.dir = at(p.line, 0).y > at(p.line, p.line.len).y ? -1 : 1; } else { p.dir = sy(q.x + 20) > sy(q.x - 20) ? 1 : -1; } say(q.x, q.y - 16, ['Wheee! I meant to do that.', 'Gravity, my old nemesis.', 'Tuck and roll! Mostly roll.']); }
+    if (k === 'crumb') { const bs = bugs.filter((b) => b.kind === 'beetle' && b.state === 'walk'); for (const b of bs) { const mate = bs.find((q) => q !== b && q.line === b.line); if (!mate) continue; const s = (b.s + mate.s) / 2; crumbs.push({ line: b.line, s, t: 0, bugs: [b, mate] }); for (const q of [b, mate]) { q.state = 'crumb'; q.target = s; q.t = 0; } const p = at(b.line, s); say(p.x, p.y - 20, 'terrarium.crumb'); return; } fire('roll'); }
+    if (k === 'roll') { const p = U.pick(bugs.filter((b) => b.kind === 'pill' && b.state === 'walk')); if (!p) return; p.state = 'roll'; p.t = 0; const q = at(p.line, p.s); if (p.line.kind === 'decor') { p.dir = p.s < p.line.len / 2 ? -1 : 1; } else if (p.line.kind === 'branch') { p.dir = at(p.line, 0).y > at(p.line, p.line.len).y ? -1 : 1; } else { p.dir = sy(q.x + 20) > sy(q.x - 20) ? 1 : -1; } say(q.x, q.y - 16, 'terrarium.roll'); }
     if (k === 'fly' && webs.length) { const ready = webs.filter((q) => q.prog >= 1), w = U.pick(ready.length ? ready : webs); const side = Math.random() < 0.5 ? -40 : E.w + 40; flies.push({ x: side, y: U.rand(40, E.h * 0.5), web: w, state: 'buzz', t: 0, ph: 0 }); }
-    if (k === 'groom' && rats.length >= 2) { const t = U.pick(tunnels); const rs = rats.filter((q) => q.t === t).slice(0, 2); if (rs.length < 2) { rs.length = 0; rs.push(...rats.slice(0, 2)); for (const q of rs) q.t = t; } const cs = t.cum[Math.floor(t.cum.length / 2)]; rs.forEach((q, i) => { q.state = 'groom'; q.goal = cs + (i ? 14 : -14); q.wait = 7; }); say(t.chamber.x, t.chamber.y - 26, ['You missed a spot behind your ear.', 'Best friends groom together. It is the law.', 'Hold still, you have cheese in your whiskers.']); }
-    if (k === 'moult') { const b = bugs.find((q) => q.kind === 'beetle' && q.state === 'walk') || bugs.find((q) => q.state === 'walk'); if (!b) return; b.state = 'moult'; b.t = 0; const p = at(b.line, b.s); say(p.x, p.y - 22, ['New me. Same appetite.', 'Excuse me, I am changing.', 'This shell was so last season.'], 3.2); }
-    if (k === 'feed') { let x = E.w * U.rand(0.3, 0.7); for (let q = 0; q < 12 && iconBoxHit(x - 60, 0, x + 60, 150, 10); q++) x = E.w * U.rand(0.1, 0.9); hand = { x, t: 0, dur: 5.5 }; for (const b of bugs) b.hype = 12; for (const r of rats) { r.state = 'run'; r.hype = 12; } say(x, 170, ['Dinner time! Everybody act natural!', 'The Giant Hand provides!', 'Crickets! CRICKETS! This is not a drill!'], 3); }
-    if (k === 'croak' && frogs.length) { const f = U.pick(frogs.filter((q) => !q.hop && !q.tg)); if (!f) return; f.croak = 1.3; f.t = Math.max(f.t, 1.8); const p = at(f.line, f.s); say(p.x, p.y - 32, ['I am tiny, toxic and frankly fabulous.', 'Ribbit is a cliché. I prefer a refined chirp.', 'Do not lick me. Read the label. There is a label.']); const o = frogs.find((q) => q !== f); if (o) o.answer = 2.4; }
-    if (k === 'snail' && snail) say(snail.x, snail.y - 56, ['Top speed: one icon per hour. Please do not tailgate.', 'I have been on this pane since Tuesday. Worth it.', 'Yes, you can see my foot. No, you may not comment.']);
-    if (k === 'spores' && glows.length) { sporeT = 11; say(E.w / 2, 80, ['The mushrooms are doing the sparkly thing again!', 'Spore season! Nobody sneeze.', 'Is it a rave? It is a rave. A tiny fungal rave.'], 3.2); }
+    if (k === 'groom' && rats.length >= 2) { const t = U.pick(tunnels); const rs = rats.filter((q) => q.t === t).slice(0, 2); if (rs.length < 2) { rs.length = 0; rs.push(...rats.slice(0, 2)); for (const q of rs) q.t = t; } const cs = t.cum[Math.floor(t.cum.length / 2)]; rs.forEach((q, i) => { q.state = 'groom'; q.goal = cs + (i ? 14 : -14); q.wait = 7; }); say(t.chamber.x, t.chamber.y - 26, 'terrarium.groom'); }
+    if (k === 'moult') { const b = bugs.find((q) => q.kind === 'beetle' && q.state === 'walk') || bugs.find((q) => q.state === 'walk'); if (!b) return; b.state = 'moult'; b.t = 0; const p = at(b.line, b.s); say(p.x, p.y - 22, 'terrarium.moult', 3.2); }
+    if (k === 'feed') { let x = E.w * U.rand(0.3, 0.7); for (let q = 0; q < 12 && iconBoxHit(x - 60, 0, x + 60, 150, 10); q++) x = E.w * U.rand(0.1, 0.9); hand = { x, t: 0, dur: 5.5 }; for (const b of bugs) b.hype = 12; for (const r of rats) { r.state = 'run'; r.hype = 12; } say(x, 170, 'terrarium.feed', 3); }
+    if (k === 'croak' && frogs.length) { const f = U.pick(frogs.filter((q) => !q.hop && !q.tg)); if (!f) return; f.croak = 1.3; f.t = Math.max(f.t, 1.8); const p = at(f.line, f.s); say(p.x, p.y - 32, 'terrarium.frog'); const o = frogs.find((q) => q !== f); if (o) o.answer = 2.4; }
+    if (k === 'snail' && snail) say(snail.x, snail.y - 56, 'terrarium.snail');
+    if (k === 'spores' && glows.length) { sporeT = 11; say(E.w / 2, 80, 'terrarium.spores', 3.2); }
     if (k === 'cat' && !kitty && !startKitty()) kittyWant = 30; // not possible right now (icons still arriving / no room): keep trying for a while
-    if (k === 'mist') { mist = { t: 0, dur: 9 }; if (!fog) { fog = document.createElement('canvas'); fog.width = Math.ceil(E.w / 8); fog.height = Math.ceil(E.h / 8); fogG = fog.getContext('2d'); fogG.clearRect(0, 0, fog.width, fog.height); fog.a = 0; } say(E.w / 2, 60, ['Is it raining? Indoors? Again?', 'Ah, the weekly spa treatment.', 'Somebody fogged up my view of the human.'], 3); }
+    if (k === 'mist') { mist = { t: 0, dur: 9 }; if (!fog) { fog = document.createElement('canvas'); fog.width = Math.ceil(E.w / 8); fog.height = Math.ceil(E.h / 8); fogG = fog.getContext('2d'); fogG.clearRect(0, 0, fog.width, fog.height); fog.a = 0; } say(E.w / 2, 60, 'terrarium.mist', 3); }
   }
 
   // ------------------------------------------------------------ update
@@ -671,9 +671,9 @@ Modes.terrarium = function (E) {
       if (b.state === 'moult') { b.t += dt; if (b.t > 7) { shells.push({ x: p.x, y: p.y, a: p.a, dir: b.dir, c: b.c, t: 0 }); b.state = 'walk'; b.fresh = 1; } continue; }
       b.fresh = Math.max(0, (b.fresh || 0) - dt / 10);
       if (b.state === 'roll') { b.t += dt; b.s += b.dir * 46 * dt; if (b.s <= 0 || b.s >= b.line.len) { if (b.line.kind === 'decor') { const q = at(b.line, U.clamp(b.s, 0, b.line.len)), fx = q.x + b.dir * 6, drop = landOn(fx + b.dir * 30, q.y + 2, E.h + 40), ly = drop ? drop.y : E.h; if (!iconBoxHit(Math.min(fx, fx + b.dir * 50) - 12, q.y - 16, Math.max(fx, fx + b.dir * 50) + 12, ly, 4)) { b.fall = { x: fx, y: q.y + 1, vx: b.dir * 40, vy: 0 }; continue; } } b.s = U.clamp(b.s, 0, b.line.len); if (b.line.kind === 'branch') { b.state = 'walk'; b.wait = 1; continue; } b.dir *= -1; } if (b.t > 2.6) { b.state = 'walk'; b.wait = 1; } continue; }
-      if (b.kind === 'pill' && near && b.state === 'walk') { b.state = 'curl'; b.t = 0; if (Math.random() < 0.3) say(p.x, p.y - 16, ['Nobody here but us pebbles.', 'I am a rock. Rocks are not interesting.']); }
+      if (b.kind === 'pill' && near && b.state === 'walk') { b.state = 'curl'; b.t = 0; if (Math.random() < 0.3) say(p.x, p.y - 16, 'terrarium.curl'); }
       if (b.state === 'curl') { b.t += dt; if (!near && b.t > 1.5) b.state = 'walk'; continue; }
-      if (b.state === 'crumb') { const c = crumbs.find((q) => q.bugs.includes(b)); if (!c) { b.state = 'walk'; continue; } const d = c.s - b.s; if (Math.abs(d) > 12) { b.dir = Math.sign(d); b.s += b.dir * 30 * dt; } else { b.dir = Math.sign(d) || b.dir; b.chew = 0.5 + Math.sin(t * 14 + b.ph) * 0.5; } c.t += dt / 2; if (c.t > 4) { crumbs.splice(crumbs.indexOf(c), 1); for (const q of c.bugs) q.state = 'walk'; say(p.x, p.y - 18, ['Victory! Crumbs for one.', 'We will split it. I get the crumb, you get the memory.']); } continue; }
+      if (b.state === 'crumb') { const c = crumbs.find((q) => q.bugs.includes(b)); if (!c) { b.state = 'walk'; continue; } const d = c.s - b.s; if (Math.abs(d) > 12) { b.dir = Math.sign(d); b.s += b.dir * 30 * dt; } else { b.dir = Math.sign(d) || b.dir; b.chew = 0.5 + Math.sin(t * 14 + b.ph) * 0.5; } c.t += dt / 2; if (c.t > 4) { crumbs.splice(crumbs.indexOf(c), 1); for (const q of c.bugs) q.state = 'walk'; say(p.x, p.y - 18, 'terrarium.crumbwin'); } continue; }
       if (b.kind === 'mantis') { continue; }
       if (b.kind === 'iso' && near) continue; // freezes under the glass
       let sp = b.sp * (b.hype > 0 ? 2.2 : 1);
@@ -684,7 +684,7 @@ Modes.terrarium = function (E) {
       if (b.wait > 0) { b.wait -= dt; continue; }
       const s0 = b.s; b.s += b.dir * sp * dt; if (cross(b, s0)) continue; if (b.s < 3 || b.s > b.line.len - 3) { b.s = U.clamp(b.s, 3, b.line.len - 3); b.dir *= -1; b.wait = U.rand(0.3, 1.5); }
       if (Math.random() < dt * 0.15) { b.wait = U.rand(0.6, 2.5); if (Math.random() < 0.4) b.dir *= -1; }
-      if (b.said < 0 && quipCool < 0 && Math.random() < dt * 0.03) { b.said = 25; say(p.x, p.y - 18, b.kind === 'beetle' ? ['I polish my shell every morning. It shows.', 'Is that a giant eye? Rude, honestly.', 'I am not lost, I am foraging with style.'] : b.kind === 'stick' ? ['I am a twig. Carry on.', 'Moving slowly is a lifestyle choice.'] : b.kind === 'iso' ? ['Yes, I glow. No, you cannot borrow it.', 'I am basically a tiny nightlight with legs.'] : ['Rolling is cheaper than therapy.', 'I have fourteen legs and zero plans.']); }
+      if (b.said < 0 && quipCool < 0 && Math.random() < dt * 0.03) { b.said = 25; say(p.x, p.y - 18, b.kind === 'beetle' ? 'terrarium.beetle' : b.kind === 'stick' ? 'terrarium.stick' : b.kind === 'iso' ? 'terrarium.iso' : 'terrarium.pill'); }
     }
     // legs only move while the bug actually moves (no moonwalking), and it turns round smoothly instead of snapping
     for (const b of bugs) { const mv = b.ps != null && Math.abs(b.s - b.ps) > 0.01 && !b.fall; b.moving = mv; if (mv) b.ph += dt * 11; b.ps = b.s; if (b.face == null) b.face = b.dir; b.face += (b.dir - b.face) * Math.min(1, dt * 9); }
@@ -694,17 +694,17 @@ Modes.terrarium = function (E) {
       if (r.state === 'groom') { const d = r.goal - r.s; if (Math.abs(d) > 2) r.s += Math.sign(d) * 60 * dt; else { r.wait -= dt; if (r.wait < 0) r.state = 'run'; } continue; }
       if (r.state === 'nibble') { r.wait -= dt; if (r.wait < 0) { r.state = 'run'; r.dir *= -1; } continue; }
       r.s += r.dir * r.sp * (r.hype > 0 ? 1.6 : 1) * dt; r.hype = Math.max(0, (r.hype || 0) - dt);
-      if (r.s <= 0 || r.s >= T.len) { r.s = U.clamp(r.s, 0, T.len); r.state = 'nibble'; r.wait = U.rand(2, 5); if (r.said < 0 && quipCool < 0 && Math.random() < 0.3) { const q = at(T, r.s); r.said = 20; say(q.x, q.y - 18, ['Seeds again? I ordered the cheese platter.', 'Just one more seed. Then six more.', 'This tunnel is rent-controlled, you know.']); } }
+      if (r.s <= 0 || r.s >= T.len) { r.s = U.clamp(r.s, 0, T.len); r.state = 'nibble'; r.wait = U.rand(2, 5); if (r.said < 0 && quipCool < 0 && Math.random() < 0.3) { const q = at(T, r.s); r.said = 20; say(q.x, q.y - 18, 'terrarium.rat'); } }
       else if (Math.random() < dt * 0.1) r.dir *= -1; }
     // spiders: spin webs, sit, sometimes drop down on a thread from the lid
     for (const s of spiders) { s.t -= dt;
       if (s.web) { if (s.web.prog < 1) s.web.prog = Math.min(1, s.web.prog + dt / 12); const target = s.target || [s.web.cx, s.web.cy]; s.x += (target[0] - s.x) * Math.min(1, dt * 3); s.y += (target[1] - s.y) * Math.min(1, dt * 3); if (s.target && Math.hypot(s.target[0] - s.x, s.target[1] - s.y) < 3 && s.wrap) { s.wrap -= dt; if (s.wrap <= 0) { s.target = null; s.wrap = 0; } } }
-      else if (drops.length) { if (s.state === 'idle' && s.t < 0) { s.drop = U.pick(drops); s.x = s.drop.x; s.y = 8; s.state = 'down'; } if (s.state === 'down') { s.y += 40 * dt; if (s.y >= s.drop.L) { s.state = 'hang'; s.t = U.rand(3, 6); if (Math.random() < 0.4) say(s.x, s.y - 14, ['Just hanging around. As one does.', 'Do not mind me, I am inspecting the ceiling.']); } } else if (s.state === 'hang' && s.t < 0) s.state = 'up'; else if (s.state === 'up') { s.y -= 30 * dt; if (s.y <= 8) { s.state = 'idle'; s.t = U.rand(6, 14); } } } }
+      else if (drops.length) { if (s.state === 'idle' && s.t < 0) { s.drop = U.pick(drops); s.x = s.drop.x; s.y = 8; s.state = 'down'; } if (s.state === 'down') { s.y += 40 * dt; if (s.y >= s.drop.L) { s.state = 'hang'; s.t = U.rand(3, 6); if (Math.random() < 0.4) say(s.x, s.y - 14, 'terrarium.spider'); } } else if (s.state === 'hang' && s.t < 0) s.state = 'up'; else if (s.state === 'up') { s.y -= 30 * dt; if (s.y <= 8) { s.state = 'idle'; s.t = U.rand(6, 14); } } } }
     // flies buzz around; one blunders into a web
     flyT -= dt; if (flyT < 0) { flyT = U.rand(5, 10); if (flies.length < 3) flies.push({ x: Math.random() < 0.5 ? -30 : E.w + 30, y: U.rand(40, E.h * 0.6), web: null, state: 'buzz', t: 0, ph: 0, life: U.rand(8, 14) }); }
     for (let i = flies.length - 1; i >= 0; i--) { const f = flies[i]; if (f.gone) { flies.splice(i, 1); continue; } f.t += dt; f.ph += dt * 40;
       if (f.state === 'buzz') { const tx = f.web ? f.web.cx + 20 : E.w / 2 + Math.sin(f.t * 0.7) * E.w * 0.4, ty = f.web ? f.web.cy + 10 : E.h * 0.35 + Math.cos(f.t * 0.9) * E.h * 0.2; const dx = tx - f.x, dy = ty - f.y, d = Math.hypot(dx, dy) || 1; f.x += dx / d * 110 * dt + Math.sin(f.t * 13) * 40 * dt; f.y += dy / d * 110 * dt + Math.cos(f.t * 11) * 40 * dt;
-        if (f.web && d < 14) { f.state = 'stuck'; f.web.stuck.push(f); const sp = spiders.find((s) => s.web === f.web); if (sp) { sp.target = [f.x, f.y]; sp.wrap = 3; } say(f.x, f.y - 16, ['Dinner is served. It even delivered itself.', 'Ah, a fly. Right on schedule.'], 2.6); }
+        if (f.web && d < 14) { f.state = 'stuck'; f.web.stuck.push(f); const sp = spiders.find((s) => s.web === f.web); if (sp) { sp.target = [f.x, f.y]; sp.wrap = 3; } say(f.x, f.y - 16, 'terrarium.web', 2.6); }
         if (!f.web && f.t > f.life) { f.x += (f.x < E.w / 2 ? -1 : 1) * 160 * dt; if (f.x < -40 || f.x > E.w + 40) flies.splice(i, 1); } }
       else if (f.state === 'stuck') { f.wrapped = Math.min(1, (f.wrapped || 0) + dt / 4); if (f.t > 40) { flies.splice(i, 1); f.web.stuck = f.web.stuck.filter((q) => q !== f); } } }
     // the feeding hand drops crickets, crickets hop until eaten
@@ -715,7 +715,7 @@ Modes.terrarium = function (E) {
       else { c.hop -= dt; const p = at(c.line, c.s); c.x = p.x; c.y = p.y; if (c.hop < 0) { c.hop = U.rand(0.7, 1.8); c.h0 = c.s; c.h1 = U.clamp(c.s + (Math.random() < 0.5 ? -1 : 1) * U.rand(18, 55), 2, c.line.len - 2); c.dir = Math.sign(c.h1 - c.h0) || 1; c.hopT = 0; } } }
     for (let i = pellets.length - 1; i >= 0; i--) { const p = pellets[i]; if (p.gone) { pellets.splice(i, 1); continue; } if (!p.landed) { p.vy += 500 * dt; const ny = p.y + p.vy * dt; const hitL = landOn(p.x, p.y, ny); p.y = ny; if (hitL) { p.landed = true; p.line = hitL.l; p.s = hitL.s; const q = at(p.line, p.s); p.x = q.x; p.y = q.y; } if (p.y > E.h + 20) pellets.splice(i, 1); } else { p.age = (p.age || 0) + dt; if (p.age > 40) p.gone = true; } }
     // mantis strikes at nearby crickets / flies
-    for (const b of bugs) if (b.kind === 'mantis') { const p = at(b.line, b.line.len); b.x = p.x; b.y = p.y; b.strike = Math.max(0, (b.strike || 0) - dt * 3); const prey = [...crickets.filter((c) => !c.gone), ...flies.filter((f) => f.state === 'buzz')].find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60); if (prey && b.strike <= 0) { b.strike = 1; prey.gone = true; say(p.x, p.y - 30, ['Snack acquired. Elegantly.', 'I did not pray for that, but thank you.']); } }
+    for (const b of bugs) if (b.kind === 'mantis') { const p = at(b.line, b.line.len); b.x = p.x; b.y = p.y; b.strike = Math.max(0, (b.strike || 0) - dt * 3); const prey = [...crickets.filter((c) => !c.gone), ...flies.filter((f) => f.state === 'buzz')].find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 60); if (prey && b.strike <= 0) { b.strike = 1; prey.gone = true; say(p.x, p.y - 30, 'terrarium.mantis'); } }
     updateFrogs(dt, lens);
     // the snail on the glass: crawls up its column, rests, crawls back; hides from the magnifier
     if (snail) { const S = snail; S.t -= dt; S.said -= dt; const near = lens && Math.hypot(lens.x - S.x, lens.y - S.y) < 90;
@@ -740,10 +740,10 @@ Modes.terrarium = function (E) {
     if (fog) { const tgt = mist && mist.t < mist.dur ? 0.3 : 0; fog.a += (tgt - fog.a) * Math.min(1, dt * (tgt > fog.a ? 0.6 : 0.12)); fogG.globalCompositeOperation = 'source-over'; fogG.fillStyle = `rgba(235,240,245,${dt * 0.2})`; fogG.fillRect(0, 0, fog.width, fog.height); if (lens) { fogG.globalCompositeOperation = 'destination-out'; fogG.beginPath(); fogG.arc(lens.x / 8, lens.y / 8, 7, 0, TAU); fogG.fill(); } if (!mist && fog.a < 0.005) { fog.width = 0; fog = null; } }
   }
   // dart frogs: sit and breathe, hop along walk lines (and across junctions), croak, soak in the dish, snap prey
-  const FQ = { tongue: ['Fly? Gone. Reflexes? Legendary.', 'That fly wandered into the wrong neighbourhood.', 'Snack acquired. Tongue retracted. Smug mode on.'], soak: ['Ahh, the hot tub. Well, the lukewarm tub.', 'Do not mind me, I am hydrating my entire skin.', 'Spa day. Please hold my calls.'], lens: ['Do I have something on my face? Besides my face?', 'Closer. Admire the colours. Do not touch.'], answer: ['Chirp received. Chirping back. Very important chirp.', 'Inside voice, please. The beetles are napping.', 'Fabulous, yes. Humble, no.'] };
+  const FQ = { tongue: 'terrarium.tongue', soak: 'terrarium.soak', lens: 'terrarium.lens', answer: 'terrarium.answer' };
   function updateFrogs(dt, lens) {
     for (const f of frogs) { f.said -= dt; f.croak = Math.max(0, f.croak - dt); f.soakCd -= dt; f.t -= dt;
-      if (f.answer != null) { f.answer -= dt; if (f.answer < 0 && !f.hop) { f.answer = null; f.croak = 1.3; const q = at(f.line, f.s); E.say(q.x, q.y - 32, U.pick(FQ.answer), 2.6); } }
+      if (f.answer != null) { f.answer -= dt; if (f.answer < 0 && !f.hop) { f.answer = null; f.croak = 1.3; const q = at(f.line, f.s); E.say(q.x, q.y - 32, Quip(FQ.answer), 2.6); } }
       if (f.hop) { const H2 = f.hop; H2.u += dt / H2.dur; if (H2.u >= 1) { f.line = H2.l1; f.s = H2.s1; f.hop = null; f.t = U.rand(1.2, 4.5);
           if (f.wantDish && dish && f.line.kind === 'surface') { const sd = sAtX(f.line, dish.x); if (sd != null && Math.abs(sd - f.s) < 14) { f.state = 'soak'; f.t = U.rand(7, 13); f.wantDish = null; f.soakCd = 70; if (f.said < 0) { f.said = 20; say(dish.x, dish.y - 44, FQ.soak); } } } }
         continue; }
@@ -921,7 +921,7 @@ Modes.terrarium = function (E) {
     if (!best || best.cover > 0.75) return false;
     const fur = U.pick([['#e8a050', '#c8742a', '#fff3e0'], ['#8a8f9a', '#5f6470', '#eef0f4'], ['#f2ece2', '#d6c8b4', '#ffffff']]);
     kitty = { cx: best.cx, cy: best.cy, R: best.R, cover: best.cover, side: best.cx > W / 2 ? 1 : -1, fur, t: 0, dur: 18, taps: [4, 5.2, 6.2], tap: 0, paw: null, breath: 0, eyeX: 0, eyeY: 0 };
-    freeze = 18; say(best.cx, best.cy - best.R * 0.9, ['Nobody move. It can only see you if you move.', 'GIANT EYES. Giant, hungry eyes.', 'Stay calm. We are decorative. We are just decorations.'], 3);
+    freeze = 18; say(best.cx, best.cy - best.R * 0.9, 'terrarium.cat', 3);
     return true;
   }
   function updKitty(dt) {
@@ -932,7 +932,7 @@ Modes.terrarium = function (E) {
     // watch the cursor, else let the eyes wander over the vegetation
     let tx = k.cx + Math.sin(k.t * 0.7) * 400, ty = k.cy + 120 + Math.sin(k.t * 1.3) * 160; if (E.mouse.power > 0.3) { tx = E.mouse.x; ty = E.mouse.y; }
     const a = Math.atan2(ty - k.cy, tx - k.cx); k.eyeX += (Math.cos(a) * k.R * 0.07 - k.eyeX) * Math.min(1, dt * 4); k.eyeY += (Math.sin(a) * k.R * 0.04 - k.eyeY) * Math.min(1, dt * 4);
-    while (k.taps.length && k.t > k.taps[0]) { k.taps.shift(); k.tap = 0.5; k.paw = { x: k.cx - k.side * k.R * U.rand(0.55, 0.85), y: k.cy + k.R * U.rand(0.55, 0.85) }; prints.push({ x: k.paw.x, y: k.paw.y, t: 0, a: U.rand(-0.3, 0.3), R: k.R }); if (!k.taps.length) say(k.paw.x, k.paw.y - 30, ['Tap. Tap. TAP. Why is the water box not opening?', 'I just want to say hello.', 'Is that a frog? Can I have the frog?'], 3); }
+    while (k.taps.length && k.t > k.taps[0]) { k.taps.shift(); k.tap = 0.5; k.paw = { x: k.cx - k.side * k.R * U.rand(0.55, 0.85), y: k.cy + k.R * U.rand(0.55, 0.85) }; prints.push({ x: k.paw.x, y: k.paw.y, t: 0, a: U.rand(-0.3, 0.3), R: k.R }); if (!k.taps.length) say(k.paw.x, k.paw.y - 30, 'terrarium.paw', 3); }
     k.tap = Math.max(0, k.tap - dt);
     k.breath = k.t > 8 && k.t < 12 ? Math.min(1, k.breath + dt * 0.8) : Math.max(0, k.breath - dt * 0.25);
     if (k.t > k.dur) kitty = null;
@@ -989,7 +989,7 @@ Modes.terrarium = function (E) {
     const mine = crickets.filter((c) => c.mine && !c.gone); if (mine.length >= 4) mine[0].gone = true;
     crickets.push({ x, y, vx: U.rand(-60, 60), vy: -140, line: null, s: 0, landed: false, hop: U.rand(0.4, 1), mine: true, dir: Math.random() < 0.5 ? -1 : 1 });
     const near = bugs.filter((b) => Math.hypot((b.x || 0) - x, (b.y || 0) - y) < 260);
-    if (near.length) say(near[0].x, near[0].y - 18, ['Live food! Somebody hold my antennae.', 'It hops. Why does it always hop?', 'Mine! Unless somebody bigger wants it.']);
+    if (near.length) say(near[0].x, near[0].y - 18, 'terrarium.click');
   }
   function init() { makeBg(); frogs = []; snail = null; springs = []; spores = []; sporeT = 0; bugs = []; rats = []; spiders = []; flies = []; crickets = []; pellets = []; crumbs = []; shells = []; hand = null; mist = null; if (fog) { fog.width = 0; fog = null; } version = -1; }
   init();

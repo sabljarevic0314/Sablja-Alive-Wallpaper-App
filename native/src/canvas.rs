@@ -1,6 +1,6 @@
 //! Replays the command stream written by js/shim.js onto Skia surfaces, with the rules of the browser's 2D canvas.
 use crate::text::Fonts;
-use skia_safe::{
+use skia_safe::{RSXform, 
     canvas::{SaveLayerRec, SrcRectConstraint},
     dash_path_effect,
     gpu::{self, DirectContext},
@@ -278,6 +278,11 @@ impl Stage {
         self.upload();
         if let Some(g) = self.gpu.as_mut() { g.flush_and_submit().ok(); }
     }
+    /// The same, and waits until the GPU is done, so that its buffers are free for what comes next.
+    pub fn hand_over(&mut self) {
+        self.upload();
+        if let Some(g) = self.gpu.as_mut() { g.flush_submit_and_sync_cpu().ok(); }
+    }
     /// For a caller that flushes Skia right after.
     pub fn upload(&mut self) {
         if let Some(m) = self.masks.as_mut() { m.upload(self.canvases.values().any(|c| c.sheet_clip.is_some())); }
@@ -423,7 +428,7 @@ impl Stage {
                     match op {
                         52 | 55 => {
                             if let (false, Some(g), Some(ms)) = (c.soft || p.is_rect().is_some() || p.is_oval().is_some() || p.is_rrect().is_some(), self.gpu.as_mut(), self.masks.as_mut()) {
-                                match ms.add(g, &p, &c.st.m, k.device_clip_bounds()) {
+                                match ms.add(g, &p, None, &c.st.m, k.device_clip_bounds()) {
                                     Ok(Some(q)) => { q.clip(k, &c.st.m); if c.sheet_clip.is_none() { c.sheet_clip = Some(c.stack.len()); } continue; }
                                     Ok(None) => { k.clip_rect(Rect::new_empty(), None, false); continue; }
                                     Err(()) => {}
@@ -437,7 +442,7 @@ impl Stage {
                             let mut q = paint(&c.st, false);
                             if !c.soft && c.st.filter.is_none() && !p.is_convex() && p.is_rect().is_none() {
                                 if let (Some(g), Some(ms)) = (self.gpu.as_mut(), self.masks.as_mut()) {
-                                    if let Ok(a) = ms.add(g, &p, &c.st.m, k.device_clip_bounds()) {
+                                    if let Ok(a) = ms.add(g, &p, None, &c.st.m, k.device_clip_bounds()) {
                                         if a.is_some() || !matches!(c.st.comp, Comp::Plain(_)) { composite(k, &c.st, &mut q, |k, q| if let Some(a) = a { a.draw(k, &c.st.m, q) }); }
                                         continue;
                                     }
@@ -453,9 +458,17 @@ impl Stage {
                             let thick = c.st.width * c.st.m.scale_x().hypot(c.st.m.skew_y()).max(c.st.m.scale_y().hypot(c.st.m.skew_x())) > 1.;
                             if thick && !c.soft && c.st.filter.is_none() && p.is_line().is_none() && p.is_oval().is_none() && p.is_rect().is_none() {
                                 if let (Some(g), Some(ms)) = (self.gpu.as_mut(), self.masks.as_mut()) {
-                                    let mut b = PathBuilder::new();
-                                    if skia_safe::path_utils::fill_path_with_paint(&p, &q, &mut b, None, c.st.m) {
-                                        if let Ok(a) = ms.add(g, &b.detach(), &c.st.m, k.device_clip_bounds()) {
+                                    // sharp corners stick out by an unknown length: outline those here, the rest on the shape threads
+                                    let outline = if c.st.join == PaintJoin::Miter {
+                                        let mut b = PathBuilder::new();
+                                        if skia_safe::path_utils::fill_path_with_paint(&p, &q, &mut b, None, c.st.m) { Some((b.detach(), None)) } else { None }
+                                    } else {
+                                        let mut pen = q.clone();
+                                        pen.set_shader(None);
+                                        Some((p.clone(), Some(pen)))
+                                    };
+                                    if let Some((o, pen)) = outline {
+                                        if let Ok(a) = ms.add(g, &o, pen.as_ref(), &c.st.m, k.device_clip_bounds()) {
                                             if a.is_some() || !matches!(c.st.comp, Comp::Plain(_)) { composite(k, &c.st, &mut q, |k, q| if let Some(a) = a { a.draw(k, &c.st.m, q) }); }
                                             continue;
                                         }
@@ -515,6 +528,32 @@ impl Stage {
                     self.draws += 1;
                     draw_image(k, &st, &img, &v);
                     if src == cur { self.canvases.get_mut(&cur).unwrap().snap = None; }
+                }
+                65 => {
+                    let (src, n) = (words[i] as i32, words[i + 1] as usize);
+                    i += 2;
+                    let at = i;
+                    i += n * 9;
+                    let Some(k) = k else { continue };
+                    let cur = self.cur;
+                    let st = c.st.clone();
+                    if src == cur { continue; }
+                    let Some(img) = self.snapshot(src) else { continue };
+                    self.canvases.get_mut(&cur).unwrap().snap = None;
+                    let (mut form, mut tex, mut tint) = (Vec::with_capacity(n), Vec::with_capacity(n), Vec::with_capacity(n));
+                    for q in 0..n {
+                        let v: [f32; 9] = std::array::from_fn(|j| f(at + q * 9 + j));
+                        if v.iter().any(|x| !x.is_finite()) { continue; }
+                        form.push(RSXform::new(v[4], v[5], (v[6], v[7])));
+                        tex.push(Rect::from_xywh(v[0], v[1], v[2], v[3]));
+                        tint.push(Color::from_argb((v[8].clamp(0., 1.) * 255.).round() as u8, 255, 255, 255));
+                    }
+                    self.draws += 1;
+                    let mut p = Paint::default();
+                    p.set_alpha_f(st.alpha);
+                    let see_through = tint.iter().any(|t| t.a() < 255);
+                    let sampling = SamplingOptions::new(if st.smooth == 0 { FilterMode::Nearest } else { FilterMode::Linear }, MipmapMode::None);
+                    composite(k, &st, &mut p, |k, p| { k.draw_atlas(&img, &form, &tex, see_through.then_some(&tint[..]), BlendMode::Modulate, sampling, None, p); });
                 }
                 64 => {
                     let (id, stroke, x, y, mw) = (words[i] as usize, words[i + 1] != 0, f(i + 2), f(i + 3), f(i + 4)); i += 5;

@@ -33,7 +33,7 @@ function glass(g, d, tint = '90,200,255') {
 const thruster = (g, x, y, rgb, w = 7) => { oval(g, x, y, w, 2.6, '#0b0918'); oval(g, x, y + 1, w - 2, 1.5, `rgb(${rgb})`); rad(g, x, y + 7, w * 2.4, rgb, 0.55); };
 const lamps = (g, nose, ny, tail, ty) => { rad(g, nose + 10, ny, 22, WH, 0.4); oval(g, nose, ny, 2.6, 1.6, '#fffbe6'); rad(g, tail, ty, 11, RD, 0.75); rr(g, tail - 1.5, ty - 2, 3.5, 4, 1, '#ff5a6e'); };
 const seams = (g, ds) => ds.forEach((d) => { line(g, d, 'rgba(0,0,0,.45)', 0.8); });
-const txt = (g, s, x, y, size, col, font = '"Segoe UI",sans-serif') => { g.font = `800 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; g.save(); g.translate(x, y); if (g.getTransform().a < 0) g.scale(-1, 1); g.fillText(s, 0, 0); g.restore(); };
+const txt = (g, s, x, y, size, col, font = Text.font, max) => { const own = s; s = Sign(s); g.font = `800 ${size}px ${font}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = col; if (s !== own && !max) max = g.measureText(own).width * 1.15; g.save(); g.translate(x, y); if (g.getTransform().a < 0) g.scale(-1, 1); g.fillText(s, 0, 0, max); g.restore(); };
 
 const VEH = [
   { name: 'Spinner coupe', len: 88, draw(g) {
@@ -481,7 +481,7 @@ const glare = (g, x, y, w, h) => { g.save(); g.beginPath(); g.rect(x, y, w, h); 
 const door = (g, x, col, glow) => { rr(g, x, -62, 26, 62, 2, '#0c0a18'); rr(g, x + 3, -59, 20, 59, 1, lin(g, 0, -59, 0, 0, [`rgba(${glow},.5)`, `rgba(${glow},.14)`])); line(g, `M${x + 13} -59 L${x + 13} -1`, '#0c0a18', 1.6); line(g, `M${x + 10} -30 v8 M${x + 16} -30 v8`, col, 1.6); };
 function sign(g, w, text, rgb, font) {
   rr(g, 4, -83, w - 8, 17, 3, '#0b0716'); g.strokeStyle = `rgba(${rgb},.85)`; g.lineWidth = 1.3; g.strokeRect(6, -81, w - 12, 13);
-  rad(g, w / 2, -74, w * 0.45, rgb, 0.22); txt(g, text, w / 2, -74.2, 10.5, `rgb(${rgb})`, font || '"Segoe UI","Yu Gothic UI",sans-serif');
+  rad(g, w / 2, -74, w * 0.45, rgb, 0.22); txt(g, text, w / 2, -74.2, 10.5, `rgb(${rgb})`, font || Text.font, w - 16);
 }
 const bowl = (g, x, y) => { fill(g, `M${x - 5} ${y - 4} h10 q-1 5 -5 5 q-4 0 -5 -5 Z`, '#e8e2f4'); line(g, `M${x - 5} ${y - 4} h10`, '#d8283c', 1.2); };
 const SHOPS = [

@@ -134,7 +134,7 @@ Modes.graveyard = function (E) {
       gh.rise = Math.min(1, gh.rise + dt * 0.5);
       if (Math.hypot(gh.tx - gh.x, gh.ty - gh.y) < 40 || Math.random() < dt * 0.05) { gh.tx = U.rand(40, W - 40); gh.ty = U.rand(H * 0.2, gy - 80); }
       const a = Math.atan2(gh.ty - gh.y, gh.tx - gh.x); gh.vx += (Math.cos(a) * 30 - gh.vx) * dt; gh.vy += (Math.sin(a) * 22 - gh.vy) * dt;
-      if (m.power > 0.3) { const d = Math.hypot(gh.x - m.x, gh.y - m.y); if (d < 200 && d > 1) { gh.vx += ((gh.x - m.x) / d) * 140 * dt; gh.vy += ((gh.y - m.y) / d) * 140 * dt; if (quipCool < 0 && d < 120) { E.say(gh.x, gh.y - 40, U.pick(['lower the lantern, I am in my pyjamas', 'I was haunting here before it was cool', 'the light! it shows my good side!']), 2.2); quipCool = 6; } } }
+      if (m.power > 0.3) { const d = Math.hypot(gh.x - m.x, gh.y - m.y); if (d < 200 && d > 1) { gh.vx += ((gh.x - m.x) / d) * 140 * dt; gh.vy += ((gh.y - m.y) / d) * 140 * dt; if (quipCool < 0 && d < 120) { E.say(gh.x, gh.y - 40, Quip('graveyard.ghost'), 2.2, gh); quipCool = 6; } } }
       gh.x += gh.vx * dt; gh.y += gh.vy * dt * gh.rise;
     }
     for (const w of wisps) { w.x += w.vx * dt + Math.sin(t * 0.7 + w.ph) * 10 * dt; w.y += Math.sin(t * 1.1 + w.ph) * 8 * dt; if (w.x < -20) w.x = W + 20; if (w.x > W + 20) w.x = -20; }
@@ -142,18 +142,18 @@ Modes.graveyard = function (E) {
       let tx, ty; if (m.power > 0.3) { tx = m.x + Math.cos(t * 1.5 + b.o) * b.d; ty = m.y + Math.sin(t * 2 + b.o) * b.d * 0.7; } else { tx = moon.x + Math.cos(t * 0.35 + b.o) * moon.r * 2.4; ty = moon.y + Math.sin(t * 0.5 + b.o * 1.3) * moon.r * 1.4; }
       b.vx += (tx - b.x) * 1.6 * dt; b.vy += (ty - b.y) * 1.6 * dt; b.vx *= 1 - dt * 1.4; b.vy *= 1 - dt * 1.4; b.x += b.vx * dt; b.y += b.vy * dt; b.ph += dt * 18;
     }
-    for (const c of crows) { c.flap = Math.max(0, c.flap - dt); if (m.power > 0.3 && Math.hypot(m.x - c.x, m.y - c.y) < 90 && c.flap <= 0) { c.flap = 1.2; if (quipCool < 0) { E.say(c.x, c.y - 16, U.pick(['caw. how rude.', 'nevermore. ok, maybe once more.']), 1.6); quipCool = 4; } } }
+    for (const c of crows) { c.flap = Math.max(0, c.flap - dt); if (m.power > 0.3 && Math.hypot(m.x - c.x, m.y - c.y) < 90 && c.flap <= 0) { c.flap = 1.2; if (quipCool < 0) { E.say(c.x, c.y - 16, Quip('graveyard.crow'), 1.6, c); quipCool = 4; } } }
     blinkT -= dt; if (blinkT < -0.18) blinkT = U.rand(2, 6);
     if (terrain.version !== handsV) { handsV = terrain.version; placeHands(); }
     // zombie hands rise, claw at the air and sink back into their graves
     for (let i = hands.length - 1; i >= 0; i--) { const hd = hands[i]; if (hd.temp) { hd.t -= dt; if (hd.t < 0) hd.target = 0; hd.h += U.clamp(hd.target - hd.h, -0.7 * dt, 1.8 * dt); if (!hd.target && hd.h <= 0) hands.splice(i, 1); } }
     for (const hd of hands) { if (hd.temp) continue; hd.t -= dt; if (hd.t < 0) { hd.target = hd.target ? 0 : 1; hd.t = hd.target ? U.rand(8, 20) : U.rand(4, 12); if (hd.target) for (let k = 0; k < 6; k++) dirt.push({ x: hd.x + U.rand(-4, 4), y: hd.y, vx: U.rand(-25, 25), vy: U.rand(-60, -20), t: 0 }); }
       const sp = hd.target ? 0.35 : 0.6; hd.h += U.clamp(hd.target - hd.h, -sp * dt, sp * dt);
-      if (m.power > 0.3 && hd.h > 0.6 && Math.hypot(m.x - hd.x, m.y - hd.y) < 70 && quipCool < 0) { E.say(hd.x, hd.y - 30, U.pick(['could someone give me a hand? I lost mine.', 'is it Halloween yet? I set an alarm.', 'six feet is a lot of feet']), 2); quipCool = 6; } }
+      if (m.power > 0.3 && hd.h > 0.6 && Math.hypot(m.x - hd.x, m.y - hd.y) < 70 && quipCool < 0) { E.say(hd.x, hd.y - 30, Quip('graveyard.hand'), 2, hd); quipCool = 6; } }
     // a whole zombie claws its way out now and then, shambles about, then goes back to bed
     zombieT -= dt; if (!zombie && zombieT < 0 && graves.length) { const gp = U.pick(graves.filter((q) => q.front).concat(graves.filter((q) => q.front)).concat(graves)); zombie = { x: gp.x, y: gp.y, x0: gp.x, rise: 0, state: 'up', t: 0, dir: Math.random() < 0.5 ? -1 : 1, ph: 0 }; for (let k = 0; k < 16; k++) dirt.push({ x: gp.x + U.rand(-10, 10), y: gp.y, vx: U.rand(-60, 60), vy: U.rand(-140, -40), t: 0 }); }
     if (zombie) { const z = zombie; z.t += dt; z.ph += dt;
-      if (z.state === 'up') { z.rise = Math.min(1, z.rise + dt * 0.35); if (Math.random() < dt * 6) dirt.push({ x: z.x + U.rand(-10, 10), y: z.y, vx: U.rand(-40, 40), vy: U.rand(-90, -30), t: 0 }); if (z.rise >= 1) { z.state = 'walk'; z.t = 0; if (quipCool < 0) { E.say(z.x, z.y - 50, U.pick(['brains... or a nice salad', 'uuurgh... it is Monday, isn\'t it', 'who moved my coffin? I had it how I liked it.']), 2.6); quipCool = 5; } } }
+      if (z.state === 'up') { z.rise = Math.min(1, z.rise + dt * 0.35); if (Math.random() < dt * 6) dirt.push({ x: z.x + U.rand(-10, 10), y: z.y, vx: U.rand(-40, 40), vy: U.rand(-90, -30), t: 0 }); if (z.rise >= 1) { z.state = 'walk'; z.t = 0; if (quipCool < 0) { E.say(z.x, z.y - 50, Quip('graveyard.zombie'), 2.6, z); quipCool = 5; } } }
       else if (z.state === 'walk') { z.x += z.dir * 5 * dt; if (Math.abs(z.x - z.x0) > 30) z.dir *= -1; if (m.power > 0.3 && Math.hypot(m.x - z.x, m.y - (z.y - 25)) < 140) z.dir = Math.sign(m.x - z.x) || 1; if (z.t > 9) { z.state = 'down'; z.x = z.x0; } }
       else { z.rise -= dt * 0.5; if (z.rise <= 0) { zombie = null; zombieT = U.rand(35, 70); } } }
     for (let i = dirt.length - 1; i >= 0; i--) { const p = dirt[i]; p.t += dt; p.vy += 400 * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 0.8) dirt.splice(i, 1); }
@@ -169,7 +169,7 @@ Modes.graveyard = function (E) {
     if (!rider && riderT < 0) { riderT = U.rand(110, 170);
       const dir = Math.random() < 0.5 ? 1 : -1, y = Math.max(moon.y + 20, 190), x0 = dir > 0 ? -220 : E.w + 220; // 190: the pumpkin stays on screen
       rider = { x: x0, x0, x1: dir > 0 ? E.w + 220 : -220, y0: y, y, dir, S: RIDER_S, ph: 0, t: 0, dur: RIDE_SECONDS };
-      if (quipCool < 0) { E.say(E.w / 2, y + 120, U.pick(['Hoofbeats... in the SKY? Oh no. Not him again.', 'Somebody tell him the party was last night.', 'He is still looking for his head. Nobody has the heart to tell him.']), 3); quipCool = 8; } }
+      if (quipCool < 0) { E.say(E.w / 2, y + 120, Quip('graveyard.horseman'), 3); quipCool = 8; } }
     for (let i = embers.length - 1; i >= 0; i--) { const e = embers[i]; e.t += dt; e.x += e.vx * dt; e.y += e.vy * dt; e.vy += 30 * dt; if (e.t > e.life) embers.splice(i, 1); }
     const r = rider; if (!r) return; r.t += dt; r.ph += dt * 9;
     const k = r.t / r.dur; r.x = U.lerp(r.x0, r.x1, k); r.y = r.y0 + Math.sin(r.ph) * 3;
@@ -358,7 +358,7 @@ Modes.graveyard = function (E) {
     if (followers.length >= 4) followers[0].follow = 0; // the oldest drifts off to make room
     const gh = newGhost(gp.x, gp.y - 6); gh.follow = 16; gh.vy = -20; gh.s = U.rand(0.8, 1.05); ghosts.push(gh);
     while (ghosts.length > 10) { const i = ghosts.findIndex((q) => !(q.follow > 0)); ghosts.splice(i < 0 ? 0 : i, 1); }
-    if (quipCool < 1.5) { E.say(gp.x, gp.y - 40, U.pick(['five more minutes...', 'who disturbs my eternal nap?', 'I will follow the light. it is what we do.', 'the dead would like a word', 'is it morning? it feels like 1847.']), 2.4); quipCool = 5; }
+    if (quipCool < 1.5) { E.say(gp.x, gp.y - 40, Quip('graveyard.click'), 2.4, gp); quipCool = 5; }
   }
   return { dbg: () => ({ rider, summon(k) { if (k === 'horseman') riderT = 0; } }), update, draw, click, resize() { makeBg(); init(); terrain.tick(); } };
 };

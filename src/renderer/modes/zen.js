@@ -162,7 +162,7 @@ Modes.zen = function (E) {
     koiT -= dt; if (koiT < 0 && !koi) { koiT = U.rand(7, 14); const x = U.rand(W * 0.05, W * 0.95); koi = { x0: x, x1: x + U.rand(40, 80) * (Math.random() < 0.5 ? 1 : -1), t: 0, dur: 0.9, h: U.rand(30, 55) }; ripples.push({ x, t: 0, dur: 2.4, big: false }); }
     if (koi) { koi.t += dt; if (koi.t > koi.dur) { ripples.push({ x: koi.x1, t: 0, dur: 2.4, big: false }); koi = null; } }
     updLegend(dt);
-    if (quipCool < 0 && Math.random() < dt * 0.03) { const l = U.pick(lights.length ? lights : [{ x: W / 2, y: H / 2 }]); E.say(l.x, l.y - 30, U.pick(['breathe in. Ctrl+S. breathe out.', 'the pond has no deadlines', 'inner peace: 87% downloaded', 'the rake teaches patience. and blisters.']), 3.2); quipCool = 25; }
+    if (quipCool < 0 && Math.random() < dt * 0.03) { const l = U.pick(lights.length ? lights : [{ x: W / 2, y: H / 2 }]); E.say(l.x, l.y - 30, Quip('zen.calm'), 3.2, l); quipCool = 25; }
   }
 
   // ------------------------------------------------------------ big event: the koi that became a dragon
@@ -178,14 +178,14 @@ Modes.zen = function (E) {
       const f = falls.length ? U.pick(falls) : null, fx = f ? f.x : U.rand(W * 0.2, W * 0.8), top = f ? f.y + 10 : H * 0.35;
       legend = { skin: ZenDragon.SKINS[skinAt++ % ZenDragon.SKINS.length], state: 'swim', t: 0, f, fx, top, kx: fx + (Math.random() < 0.5 ? -1 : 1) * U.rand(160, 260), ky: ly + 14, trail: [], hx: 0, hy: 0, ha: -Math.PI / 2, wp: [], rain: 0, flash: 0, dir: fx < W / 2 ? 1 : -1 };
       legend.kx = U.clamp(legend.kx, 40, W - 40);
-      if (quipCool < 0) { E.say(legend.kx, ly - 30, U.pick(['This koi has been training for a thousand years. Today is the day.', 'Up the waterfall? With fins? Bold.', 'Every koi has a dream. This one dreams BIG.']), 3); quipCool = 8; } }
+      if (quipCool < 0) { E.say(legend.kx, ly - 30, Quip('zen.koi'), 3); quipCool = 8; } }
     const L = legend; if (!L) return; L.t += dt; L.flash = Math.max(0, L.flash - dt * 1.2);
     if (L.state === 'swim') { const d = L.fx - L.kx; L.kx += Math.sign(d) * Math.min(Math.abs(d), 60 * dt); if (Math.abs(d) < 2) { L.state = 'climb'; L.t = 0; L.ky = ly; } if (Math.random() < dt * 3) ripples.push({ x: L.kx, t: 0, dur: 1.6, big: false }); }
     else if (L.state === 'climb') { const dur = Math.max(4, (ly - L.top) / 45); const u = Math.min(1, L.t / dur); L.ky = U.lerp(ly, L.top, u - Math.sin(u * 20) * 0.01); L.kx = L.fx + Math.sin(L.t * 9) * 4;
       if (u >= 1) { L.state = 'rise'; L.t = 0; L.flash = 1; L.hx = L.fx; L.hy = L.top - 20; L.ha = -Math.PI / 2; L.rain = 0;
         L.pass = 0; L.flip = L.dir; L.bx = L.fx; L.by = L.top - 20; L.ba = -Math.PI / 2;
         L.age = 0;
-        if (quipCool < 0) { E.say(L.fx, Math.max(60, L.top - 60), U.pick(['It made it! The koi is a DRAGON now!', 'Told you. Thousand years of leg day. Fin day.', 'Gentlemen, that is a dragon. Bow politely.']), 3); quipCool = 8; } } }
+        if (quipCool < 0) { E.say(L.fx, Math.max(60, L.top - 60), Quip('zen.dragon'), 3); quipCool = 8; } } }
     else if (L.state === 'rise') {
       // one simple, smooth flight: it lifts off the falls, eases round towards its side of the sky, climbs to a cruising
       // height and then holds that heading until it is gone. The serpentine ripple is a gentle wave laid over that
@@ -292,7 +292,7 @@ Modes.zen = function (E) {
     ripples.push({ x, t: 0, dur: 4, big: true });
     for (let i = 0; i < 26; i++) petals.push({ x: x + U.rand(-20, 20), y: y + U.rand(-20, 20), vx: U.rand(-90, 90), a: Math.random() * TAU, v: U.rand(10, 40), s: U.rand(2.5, 4.5), ph: Math.random() * 6 });
     if (petals.length > 260) petals.splice(0, petals.length - 260);
-    E.say(x, y - 10, U.pick(['the bell remembers every ring', 'gong-ratulations, you are enlightened. for a second.', 'that sound was your inbox leaving']), 2.2);
+    E.say(x, y - 10, Quip('zen.bell'), 2.2);
   }
   return { dbg: () => ({ legend, falls, summon(k) { const m = /^dragon(?:-([a-c]))?$/.exec(k); if (m) { legendT = 0; if (m[1]) skinAt = ZenDragon.SKINS.indexOf(m[1]); } } }), update, draw, click, resize() { makeBg(); terrain.tick(); } };
 };

@@ -80,7 +80,8 @@ impl Gpu {
     }
 }
 
-const BUFFERS: u32 = 2;
+/// Two frames may be on their way, so processor and graphics card work at the same time instead of waiting for each other.
+const BUFFERS: u32 = 3;
 
 /// What one wallpaper window shows: a swap chain at render scale that the compositor stretches to the window.
 pub struct Screen {
@@ -112,7 +113,7 @@ impl Screen {
                 ..Default::default()
             };
             let swap: IDXGISwapChain3 = gpu.factory.CreateSwapChainForComposition(queue, &desc, None)?.cast()?;
-            swap.SetMaximumFrameLatency(1)?;
+            swap.SetMaximumFrameLatency(2)?;
             let wait = swap.GetFrameLatencyWaitableObject();
             let dcomp: IDCompositionDevice = DCompositionCreateDevice(None::<&IDXGIDevice>)?;
             let target = dcomp.CreateTargetForHwnd(hwnd, true)?;
@@ -143,7 +144,7 @@ impl Screen {
         }
         Ok(())
     }
-    /// Waits until the last frame has been taken by the compositor, so frames never queue up.
+    /// Waits while two frames are still on their way to the screen, so they never queue up.
     pub fn ready(&self) { unsafe { WaitForSingleObjectEx(self.wait, 100, false); } }
 
     pub fn show(&mut self, ctx: &mut DirectContext, mut img: Surface) -> Result<()> {

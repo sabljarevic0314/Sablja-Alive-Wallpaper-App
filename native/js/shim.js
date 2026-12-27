@@ -7,7 +7,7 @@
   const W = globalThis;
   W.window = W; W.self = W;
   const host = W.__host; delete W.__host;
-  const F = new Float32Array(host.buffer), I = new Int32Array(host.buffer), CAP = F.length - 4096;
+  const F = new Float32Array(host.buffer), I = new Int32Array(host.buffer), CAP = F.length - 4096, PART = 1 << 18;
   let p = 0, cur = 0;
   const flush = () => { if (p) { const n = p; p = 0; host.flush(n); } };
   host.takeCommands = () => { const n = p; p = 0; return n; };
@@ -69,7 +69,7 @@
 
   // ------------------------------------------------------------------ objects living in Rust are freed with their JS side
   let nextId = 2, nextPath = 1;
-  const gone = new FinalizationRegistry((id) => { if (p > CAP) flush(); if (id > 0) { I[p++] = 2; I[p++] = id; I[p++] = 0; I[p++] = 0; I[p++] = 0; if (cur === id) cur = 0; } else { I[p++] = 71; I[p++] = -id; } });
+  const gone = new FinalizationRegistry((id) => { if (p > PART) flush(); if (id > 0) { I[p++] = 2; I[p++] = id; I[p++] = 0; I[p++] = 0; I[p++] = 0; if (cur === id) cur = 0; } else { I[p++] = 71; I[p++] = -id; } });
 
   // ------------------------------------------------------------------ Path2D
   class Path2D {
@@ -129,57 +129,57 @@
     constructor(canvas) { this.canvas = canvas; this._c = canvas._id; this._s = new St(); this._k = []; this._n = 0; }
     _reset() { this._s.reset(); this._n = 0; }
 
-    save() { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 3; const k = this._k; let t = k[this._n]; if (!t) t = k[this._n] = new St(); t.copy(this._s); this._n++; }
-    restore() { if (!this._n) return; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 4; const t = this._k[--this._n]; this._k[this._n] = this._s; this._s = t; }
-    translate(x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 7; F[p + 1] = x; F[p + 2] = y; p += 3; }
-    scale(x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 8; F[p + 1] = x; F[p + 2] = y; p += 3; }
-    rotate(a) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 9; F[p + 1] = a % 6.283185307179586; p += 2; }
-    transform(a, b, c, d, e, f) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 5; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = e; F[p + 6] = f; p += 7; }
+    save() { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 3; const k = this._k; let t = k[this._n]; if (!t) t = k[this._n] = new St(); t.copy(this._s); this._n++; }
+    restore() { if (!this._n) return; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 4; const t = this._k[--this._n]; this._k[this._n] = this._s; this._s = t; }
+    translate(x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 7; F[p + 1] = x; F[p + 2] = y; p += 3; }
+    scale(x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 8; F[p + 1] = x; F[p + 2] = y; p += 3; }
+    rotate(a) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 9; F[p + 1] = a % 6.283185307179586; p += 2; }
+    transform(a, b, c, d, e, f) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 5; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = e; F[p + 6] = f; p += 7; }
     setTransform(a, b, c, d, e, f) {
       if (typeof a === 'object' && a) { f = a.f; e = a.e; d = a.d; c = a.c; b = a.b; a = a.a; } else if (a === undefined) { a = d = 1; b = c = e = f = 0; }
-      if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 6; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = e; F[p + 6] = f; p += 7;
+      if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 6; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = e; F[p + 6] = f; p += 7;
     }
     resetTransform() { this.setTransform(1, 0, 0, 1, 0, 0); }
-    getTransform() { if (p > CAP) flush(); if (cur !== this._c) aim(this); flush(); const m = host.getTransform(this._c); return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5], is2D: true }; }
+    getTransform() { if (p > PART) flush(); if (cur !== this._c) aim(this); flush(); const m = host.getTransform(this._c); return { a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5], is2D: true }; }
 
     get fillStyle() { const v = this._s.fs; return typeof v === 'string' ? colourText(this._s.fv) : v; }
     set fillStyle(v) {
       const s = this._s;
-      if (typeof v === 'string') { if (v === s.fs) return; const c = colour(v); if (c === null) return; s.fs = v; s.fv = c; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 10; I[p++] = c; }
+      if (typeof v === 'string') { if (v === s.fs) return; const c = colour(v); if (c === null) return; s.fs = v; s.fv = c; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 10; I[p++] = c; }
       else if (v instanceof CanvasGradient) { s.fs = v; grad(this, 12, v); }
     }
     get strokeStyle() { const v = this._s.ss; return typeof v === 'string' ? colourText(this._s.sv) : v; }
     set strokeStyle(v) {
       const s = this._s;
-      if (typeof v === 'string') { if (v === s.ss) return; const c = colour(v); if (c === null) return; s.ss = v; s.sv = c; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 11; I[p++] = c; }
+      if (typeof v === 'string') { if (v === s.ss) return; const c = colour(v); if (c === null) return; s.ss = v; s.sv = c; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 11; I[p++] = c; }
       else if (v instanceof CanvasGradient) { s.ss = v; grad(this, 13, v); }
     }
     get globalAlpha() { return this._s.al; }
-    set globalAlpha(v) { v = +v; if (!(v >= 0 && v <= 1) || v === this._s.al) return; this._s.al = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 14; F[p + 1] = v; p += 2; }
+    set globalAlpha(v) { v = +v; if (!(v >= 0 && v <= 1) || v === this._s.al) return; this._s.al = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 14; F[p + 1] = v; p += 2; }
     get globalCompositeOperation() { return this._s.gco; }
-    set globalCompositeOperation(v) { if (v === this._s.gco) return; const c = COMP[v]; if (c === undefined) return; this._s.gco = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 15; I[p++] = c; }
+    set globalCompositeOperation(v) { if (v === this._s.gco) return; const c = COMP[v]; if (c === undefined) return; this._s.gco = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 15; I[p++] = c; }
     get lineWidth() { return this._s.lw; }
-    set lineWidth(v) { v = +v; if (!(v > 0 && v < Infinity) || v === this._s.lw) return; this._s.lw = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 16; F[p + 1] = v; p += 2; }
+    set lineWidth(v) { v = +v; if (!(v > 0 && v < Infinity) || v === this._s.lw) return; this._s.lw = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 16; F[p + 1] = v; p += 2; }
     get lineCap() { return this._s.cap; }
-    set lineCap(v) { if (v === this._s.cap) return; const c = CAPS[v]; if (c === undefined) return; this._s.cap = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 17; I[p++] = c; }
+    set lineCap(v) { if (v === this._s.cap) return; const c = CAPS[v]; if (c === undefined) return; this._s.cap = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 17; I[p++] = c; }
     get lineJoin() { return this._s.join; }
-    set lineJoin(v) { if (v === this._s.join) return; const c = JOINS[v]; if (c === undefined) return; this._s.join = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 18; I[p++] = c; }
+    set lineJoin(v) { if (v === this._s.join) return; const c = JOINS[v]; if (c === undefined) return; this._s.join = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 18; I[p++] = c; }
     get miterLimit() { return this._s.ml; }
-    set miterLimit(v) { v = +v; if (!(v > 0) || v === this._s.ml) return; this._s.ml = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 19; F[p + 1] = v; p += 2; }
+    set miterLimit(v) { v = +v; if (!(v > 0) || v === this._s.ml) return; this._s.ml = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 19; F[p + 1] = v; p += 2; }
     getLineDash() { return this._s.dash.slice(); }
     setLineDash(d) {
       const n = d.length; if (!n && !this._s.dash.length) return;
       for (let i = 0; i < n; i++) if (!(d[i] >= 0)) return;
       const q = n & 1 ? [...d, ...d] : [...d]; this._s.dash = q;
-      if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 20; I[p++] = q.length; for (let i = 0; i < q.length; i++) F[p++] = q[i];
+      if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 20; I[p++] = q.length; for (let i = 0; i < q.length; i++) F[p++] = q[i];
     }
     get lineDashOffset() { return this._s.doff; }
-    set lineDashOffset(v) { v = +v; if (v !== v || v === this._s.doff) return; this._s.doff = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 21; F[p + 1] = v; p += 2; }
+    set lineDashOffset(v) { v = +v; if (v !== v || v === this._s.doff) return; this._s.doff = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 21; F[p + 1] = v; p += 2; }
     get imageSmoothingEnabled() { return this._s.sm; }
     set imageSmoothingEnabled(v) { v = !!v; if (v === this._s.sm) return; this._s.sm = v; this._smooth(); }
     get imageSmoothingQuality() { return this._s.q; }
     set imageSmoothingQuality(v) { if (v === this._s.q || QUAL[v] === undefined) return; this._s.q = v; this._smooth(); }
-    _smooth() { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 22; I[p++] = this._s.sm ? 1 + QUAL[this._s.q] : 0; }
+    _smooth() { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 22; I[p++] = this._s.sm ? 1 + QUAL[this._s.q] : 0; }
     get filter() { return this._s.flt; }
     set filter(v) {
       if (v === this._s.flt) return;
@@ -188,57 +188,63 @@
       else if ((m = /^blur\(([\d.]+)px\)$/.exec(v))) { kind = 1; arg = +m[1]; }
       else if ((m = /^url\(#(.+)\)$/.exec(v)) && litFilters.has(m[1])) { kind = 2; mat = litFilters.get(m[1]); }
       else { host.log('canvas filter not supported: ' + v); return; }
-      this._s.flt = v; if (p > CAP) flush(); if (cur !== this._c) aim(this);
+      this._s.flt = v; if (p > PART) flush(); if (cur !== this._c) aim(this);
       I[p++] = 23; I[p++] = kind; F[p++] = arg; for (let i = 0; i < 20; i++) F[p++] = mat ? mat[i] : 0;
     }
     get font() { return this._s.font; }
-    set font(v) { if (v === this._s.font) return; const i = fontId(v); if (i < 0) return; this._s.font = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 24; I[p++] = i; }
+    set font(v) { if (v === this._s.font) return; const i = fontId(v); if (i < 0) return; this._s.font = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 24; I[p++] = i; }
     get textAlign() { return this._s.ta; }
-    set textAlign(v) { if (v === this._s.ta) return; const c = ALIGN[v]; if (c === undefined) return; this._s.ta = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 25; I[p++] = c; }
+    set textAlign(v) { if (v === this._s.ta) return; const c = ALIGN[v]; if (c === undefined) return; this._s.ta = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 25; I[p++] = c; }
     get textBaseline() { return this._s.tb; }
-    set textBaseline(v) { if (v === this._s.tb) return; const c = BASE[v]; if (c === undefined) return; this._s.tb = v; if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 26; I[p++] = c; }
+    set textBaseline(v) { if (v === this._s.tb) return; const c = BASE[v]; if (c === undefined) return; this._s.tb = v; if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 26; I[p++] = c; }
 
-    beginPath() { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 30; }
-    moveTo(x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 31; F[p + 1] = x; F[p + 2] = y; p += 3; }
-    lineTo(x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 32; F[p + 1] = x; F[p + 2] = y; p += 3; }
-    quadraticCurveTo(a, b, x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 33; F[p + 1] = a; F[p + 2] = b; F[p + 3] = x; F[p + 4] = y; p += 5; }
-    bezierCurveTo(a, b, c, d, x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 34; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = x; F[p + 6] = y; p += 7; }
-    closePath() { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 35; }
+    beginPath() { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 30; }
+    moveTo(x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 31; F[p + 1] = x; F[p + 2] = y; p += 3; }
+    lineTo(x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 32; F[p + 1] = x; F[p + 2] = y; p += 3; }
+    quadraticCurveTo(a, b, x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 33; F[p + 1] = a; F[p + 2] = b; F[p + 3] = x; F[p + 4] = y; p += 5; }
+    bezierCurveTo(a, b, c, d, x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 34; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = x; F[p + 6] = y; p += 7; }
+    closePath() { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 35; }
     arc(x, y, r, a0, a1, ccw) { this.ellipse(x, y, r, r, 0, a0, a1, ccw); }
     ellipse(x, y, rx, ry, rot, a0, a1, ccw) {
       if (rx < 0 || ry < 0) throw new Error('ellipse: negative radius ' + rx + ', ' + ry);
-      if (p > CAP) flush(); if (cur !== this._c) aim(this);
+      if (p > PART) flush(); if (cur !== this._c) aim(this);
       I[p] = 37; F[p + 1] = x; F[p + 2] = y; F[p + 3] = rx; F[p + 4] = ry; F[p + 5] = rot; F[p + 6] = a0; F[p + 7] = a1; F[p + 8] = ccw ? 1 : 0; p += 9;
     }
-    rect(x, y, w, h) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 38; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
-    roundRect(x, y, w, h, r) { const q = radii(r); if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 39; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; F[p + 5] = q[0]; F[p + 6] = q[1]; F[p + 7] = q[2]; F[p + 8] = q[3]; p += 9; }
-    arcTo(a, b, c, d, r) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 40; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = r; p += 6; }
+    rect(x, y, w, h) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 38; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
+    roundRect(x, y, w, h, r) { const q = radii(r); if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 39; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; F[p + 5] = q[0]; F[p + 6] = q[1]; F[p + 7] = q[2]; F[p + 8] = q[3]; p += 9; }
+    arcTo(a, b, c, d, r) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 40; F[p + 1] = a; F[p + 2] = b; F[p + 3] = c; F[p + 4] = d; F[p + 5] = r; p += 6; }
 
     fill(a, b) { this._area(50, a, b); }
     clip(a, b) { this._area(52, a, b); }
     _area(op, a, b) {
-      if (a instanceof Path2D) { sendPath(a); if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = op + 3; I[p++] = a.id; I[p++] = b === 'evenodd' ? 1 : 0; }
-      else { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = op; I[p++] = a === 'evenodd' ? 1 : 0; }
+      if (a instanceof Path2D) { sendPath(a); if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = op + 3; I[p++] = a.id; I[p++] = b === 'evenodd' ? 1 : 0; }
+      else { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = op; I[p++] = a === 'evenodd' ? 1 : 0; }
     }
     stroke(a) {
-      if (a instanceof Path2D) { sendPath(a); if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 54; I[p++] = a.id; }
-      else { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p++] = 51; }
+      if (a instanceof Path2D) { sendPath(a); if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 54; I[p++] = a.id; }
+      else { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p++] = 51; }
     }
-    fillRect(x, y, w, h) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 60; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
-    strokeRect(x, y, w, h) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 61; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
-    clearRect(x, y, w, h) { if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 62; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
+    fillRect(x, y, w, h) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 60; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
+    strokeRect(x, y, w, h) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 61; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
+    clearRect(x, y, w, h) { if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 62; F[p + 1] = x; F[p + 2] = y; F[p + 3] = w; F[p + 4] = h; p += 5; }
     drawImage(im, a, b, c, d, e, f, g, h) {
       if (!im || !im._id) throw new TypeError('drawImage: not a canvas');
       const iw = im._w, ih = im._h; if (!iw || !ih) throw new Error('drawImage: the source canvas has no size');
-      if (p > CAP) flush(); if (cur !== this._c) aim(this);
+      if (p > PART) flush(); if (cur !== this._c) aim(this);
       I[p] = 63; I[p + 1] = im._id;
       if (e !== undefined) { F[p + 2] = a; F[p + 3] = b; F[p + 4] = c; F[p + 5] = d; F[p + 6] = e; F[p + 7] = f; F[p + 8] = g; F[p + 9] = h; }
       else { F[p + 2] = 0; F[p + 3] = 0; F[p + 4] = iw; F[p + 5] = ih; F[p + 6] = a; F[p + 7] = b; F[p + 8] = c === undefined ? iw : c; F[p + 9] = d === undefined ? ih : d; }
       p += 10;
     }
+    // not in browsers: many pieces of one canvas in one go. d holds nine numbers for each of the n pieces:
+    // x, y, w, h in the source, then cos * scale, sin * scale, the place of its top left corner, opacity
+    sprites(im, d, n) {
+      if (!n || !im._w || !im._h) return; const l = n * 9; if (p > PART || p + l + 8 > CAP) flush(); if (cur !== this._c) aim(this);
+      I[p] = 65; I[p + 1] = im._id; I[p + 2] = n; F.set(l === d.length ? d : d.subarray(0, l), p + 3); p += 3 + l;
+    }
     fillText(s, x, y, mw) { this._text(0, s, x, y, mw); }
     strokeText(s, x, y, mw) { this._text(1, s, x, y, mw); }
-    _text(k, s, x, y, mw) { s = String(s); if (!s) return; const i = textId(s); if (p > CAP) flush(); if (cur !== this._c) aim(this); I[p] = 64; I[p + 1] = i; I[p + 2] = k; F[p + 3] = x; F[p + 4] = y; F[p + 5] = mw === undefined ? 0 : mw; p += 6; }
+    _text(k, s, x, y, mw) { s = String(s); if (!s) return; const i = textId(s); if (p > PART) flush(); if (cur !== this._c) aim(this); I[p] = 64; I[p + 1] = i; I[p + 2] = k; F[p + 3] = x; F[p + 4] = y; F[p + 5] = mw === undefined ? 0 : mw; p += 6; }
     measureText(s) {
       s = String(s); const f = this._s.font, key = f + '\n' + s; let w = measured.get(key);
       if (w === undefined) { if (measured.size > 2000) measured = new Map(); w = host.measure(fontId(f), s); measured.set(key, w); }
@@ -249,8 +255,8 @@
     createRadialGradient(a, b, r0, c, d, r1) { if (r0 < 0 || r1 < 0) throw new Error('createRadialGradient: negative radius'); return new CanvasGradient(1, fin(a), fin(b), fin(r0), fin(c), fin(d), fin(r1)); }
 
     createImageData(w, h) { if (typeof w === 'object') { h = w.height; w = w.width; } return new ImageData(Math.abs(w | 0), Math.abs(h | 0)); }
-    getImageData(x, y, w, h) { if (p > CAP) flush(); if (cur !== this._c) aim(this); flush(); return new ImageData(new Uint8ClampedArray(host.read(this._c, x | 0, y | 0, w | 0, h | 0)), w | 0, h | 0); }
-    putImageData(im, x, y) { if (p > CAP) flush(); if (cur !== this._c) aim(this); flush(); host.write(this._c, im.data, im.width, im.height, x | 0, y | 0); }
+    getImageData(x, y, w, h) { if (p > PART) flush(); if (cur !== this._c) aim(this); flush(); return new ImageData(new Uint8ClampedArray(host.read(this._c, x | 0, y | 0, w | 0, h | 0)), w | 0, h | 0); }
+    putImageData(im, x, y) { if (p > PART) flush(); if (cur !== this._c) aim(this); flush(); host.write(this._c, im.data, im.width, im.height, x | 0, y | 0); }
     getContextAttributes() { return { alpha: true }; }
   }
   const fin = (v) => { v = +v; if (v - v !== 0) throw new TypeError('gradient: non-finite value'); return v; };
@@ -275,7 +281,7 @@
     get height() { return this._h; }
     set height(v) { this._h = Math.max(0, Math.min(16384, v | 0)); this._sized(); }
     // setting either side wipes the canvas and its state, as in the browser
-    _sized() { if (this._g) { this._g._reset(); if (p > CAP) flush(); I[p++] = 2; I[p++] = this._id; I[p++] = this._w; I[p++] = this._h; I[p++] = this._soft ? 1 : 0; if (cur === this._id) cur = 0; } }
+    _sized() { if (this._g) { this._g._reset(); if (p > PART) flush(); I[p++] = 2; I[p++] = this._id; I[p++] = this._w; I[p++] = this._h; I[p++] = this._soft ? 1 : 0; if (cur === this._id) cur = 0; } }
     getContext(kind, o) { if (kind !== '2d') return null; if (!this._g) { this._soft = !!(o && o.willReadFrequently); this._g = new CanvasRenderingContext2D(this); } return this._g; }
   }
   Object.assign(W, { CanvasRenderingContext2D, CanvasGradient, Path2D, ImageData, HTMLElement, HTMLCanvasElement });

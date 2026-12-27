@@ -9,7 +9,7 @@ if (!window.wp && !/[?&]tester(=|&|$)/.test(location.search)) { // ?tester: tool
   if (params.get('layout') === '2') pos = [[600, 500], [675, 500], [750, 500], [825, 500], [600, 600], [825, 600], [675, 600], [230, 115], [900, 115], [10, 710], [85, 710], [1450, 40], [1450, 140], [1300, 700]];
   const icons = names.map((name, i) => ({ name, x: pos[i][0], y: pos[i][1], w: 74, h: 52 }));
   const sync = () => E.setIcons(icons.map((i) => ({ ...i })));
-  E.applySettings({ mode: params.get('mode') || 'aquarium', fps: 60 });
+  E.applySettings({ mode: params.get('mode') || 'aquarium', fps: 60, lang: params.get('lang') || 'en' });
   sync();
   const layer = document.createElement('div');
   layer.style.cssText = 'position:fixed;inset:0;pointer-events:none';

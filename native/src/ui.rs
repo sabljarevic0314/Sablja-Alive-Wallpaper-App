@@ -25,7 +25,7 @@ const BRIDGE: &str = r#"(() => {
   chrome.webview.addEventListener('message', (e) => { const { ch, v } = e.data; if (ch === 'init') wait.splice(0).forEach((f) => f(v)); else if (on[ch]) on[ch](v); });
   window.wp = {
     getInit: () => new Promise((r) => { wait.push(r); send('init'); }),
-    onSettings: (f) => { on.settings = f; }, onIcons() {}, onInput() {}, onPaused() {}, onBigEvent() {},
+    onSettings: (f) => { on.settings = f; }, onText: (f) => { on.text = f; }, onIcons() {}, onInput() {}, onPaused() {}, onBigEvent() {},
     setMode: (id, mon) => send('mode', id, mon ?? null), stepMode: (d) => send('step', d), triggerBigEvent: () => send('event'),
     updateSettings: (p) => send('update', p), reportError: (m) => send('log', String(m)), openKofi: () => send('kofi')
   };
@@ -70,7 +70,7 @@ fn failed(h: HWND, why: &str) {
     crate::log(&format!("settings window: {why}"));
     unsafe {
         let _ = DestroyWindow(h);
-        MessageBoxW(None, w!("The settings window needs the Microsoft Edge WebView2 Runtime, which is part of Windows 11.\n\nEverything is also in the menu of the tray icon (right-click it)."), w!("Sablja Alive Wallpaper"), MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(None, &windows::core::HSTRING::from(crate::lang::tr("webview")), w!("Sablja Alive Wallpaper"), MB_OK | MB_ICONINFORMATION);
     }
 }
 
@@ -137,7 +137,7 @@ fn heard(t: &str) {
     let Ok(v) = serde_json::from_str::<Value>(t) else { return };
     let a = &v["a"];
     match v["m"].as_str().unwrap_or("") {
-        "init" => { let s = sh.settings.lock().unwrap().all(); send("init", &json!({ "settings": s, "modes": sh.modes_json, "displays": sh.displays() })); }
+        "init" => { let s = sh.settings.lock().unwrap().all(); send("init", &json!({ "settings": s, "text": sh.page_text() })); }
         "mode" => sh.set_mode(a[0].as_str().unwrap_or(""), a[1].as_str()),
         "step" => sh.step_mode(a[0].as_i64().unwrap_or(1)),
         "event" => sh.big_event(),

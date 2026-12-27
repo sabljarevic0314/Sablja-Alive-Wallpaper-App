@@ -19,7 +19,7 @@
     dwarf: ['⛏️', 'Dwarf Hold', '#fbbf24'], graveyard: ['🪦', 'Haunted Graveyard', '#c4b5fd'],
     mushroom: ['🍄', 'Mushroom Forest', '#a7f3d0'], autumn: ['🍂', 'Autumn Treehouses', '#fdba74'],
     castle: ['🏰', 'Mega Castle', '#e9d5ff'], terrarium: ['🪲', 'Terrarium', '#bef264'], oasis: ['🐪', 'Desert Oasis', '#fcd34d'],
-    library: ['🪄', "Wizard's Library", '#c4a8ff'],
+    library: ['🪄', "Wizard's Library", '#c4a8ff'], city: ['🏙️', 'Wallpaper City', '#7dd3fc'],
     
   };
 
@@ -34,10 +34,14 @@
     toast: null,
     modeId: null, mode: null,
     transition: 0,
-    say(x, y, text, dur = 3.2, color = '#fff') {
-      if (!E.settings.humor) return;
+    // who: the one speaking ({ x, y }, the bubble goes along) or a paper colour
+    say(x, y, text, dur = 3.2, who = null) {
+      if (!E.settings.humor || !text) return;
       if (E.bubbles.length > 6) return;
-      E.bubbles.push({ x, y, text, t: 0, dur, color });
+      // long enough to be read: a Chinese or Japanese sign takes about as long as two and a half letters
+      let n = 0; for (const c of text) n += Text.wide(c) ? 2.5 : 1;
+      const o = who && typeof who === 'object' && Number.isFinite(who.x) && Number.isFinite(who.y) ? who : null;
+      E.bubbles.push({ x, y, text, t: 0, dur: Math.max(dur, 1.3 + n * 0.055), paper: typeof who === 'string' ? who : '#fffdf5', who: o, wx: o && o.x, wy: o && o.y });
     },
     showToast(label, accent = '#ffe14d', dur = 2.4) {
       E.toast = { label, accent, t: 0, dur };
@@ -57,8 +61,11 @@
 
   // ------------------------------------------------------------ icons
   const iconMap = new Map();
-  let nameCount = new Map();
+  let nameCount = new Map(), firstIcons = true;
   function setIcons(list) {
+    // icons that were there before the app started are simply there: growing them in repaints the whole landscape ten times
+    const grown = firstIcons ? 1 : 0;
+    if (list.length) firstIcons = false;
     const seen = new Set();
     nameCount = new Map();
     for (const raw of list) {
@@ -68,7 +75,7 @@
       let ic = iconMap.get(id);
       const tx = raw.x + raw.w / 2, ty = raw.y + raw.h / 2;
       if (!ic) {
-        ic = { id, name: raw.name, seed: U.hash(id), cx: tx, cy: ty, tx, ty, w: raw.w, h: raw.h, r: Math.max(raw.w, raw.h) / 2, grow: 0, dying: false, born: E.time, md: {}, s: null, gone: 0 };
+        ic = { id, name: raw.name, seed: U.hash(id), cx: tx, cy: ty, tx, ty, w: raw.w, h: raw.h, r: Math.max(raw.w, raw.h) / 2, grow: grown, dying: false, born: E.time, md: {}, s: null, gone: 0 };
         ic.s = ic.md[E.modeId] = {};
         iconMap.set(id, ic);
       }
@@ -127,7 +134,7 @@
     if (E.renderScale !== undefined && scaleFor() !== E.renderScale) resize();
     if (switched && MODE_META[id]) {
       const [em, nm, acc] = MODE_META[id];
-      E.showToast(`${em}  ${nm}`, acc, 2.2);
+      E.showToast(`${em}  ${(E.settings.names && E.settings.names[id]) || nm}`, acc, 2.2);
     }
   }
 
@@ -189,7 +196,7 @@
     const exit = U.clamp((o.dur - o.t) / 0.35, 0, 1);
     const alpha = Math.min(1, o.t * 6, exit);
     g.save();
-    g.font = '600 14px "Segoe UI", system-ui, sans-serif';
+    g.font = '600 14px ' + Text.font;
     const tw = g.measureText(o.label).width + 32, th = 34;
     const x = (E.w - tw) / 2, y = (E.safeTop || 0) + 18 - (1 - enter) * 14;
     g.globalAlpha = alpha * 0.92;
@@ -204,30 +211,59 @@
     g.restore();
   }
 
+  // ---- speech bubbles: up to three short lines, beside the speaker where no icon is covered
+  const LINE = 18, bubbleFont = () => '600 13px ' + Text.font;
+  function wrap(text, max) {
+    // Chinese and Japanese break between any two signs, but never in front of a closing one
+    const parts = Text.lang === 'zh' || Text.lang === 'ja' ? text.match(/[A-Za-z0-9+.%'"-]+\s?|[^]/gu).reduce((a, c) => { if (a.length && /^[、。，．！？!?…」』）)：:；;ー～ぁぃぅぇぉっゃゅょァィゥェォッャュョ”·.\s]/.test(c)) a[a.length - 1] += c; else a.push(c); return a; }, []) : text.match(/\S+\s*/g) || [text];
+    const w = (q) => g.measureText(q.trimEnd()).width, all = w(text), n = Math.min(3, Math.ceil(all / max));
+    if (n < 2) return [text];
+    const fit = (lim) => { const out = ['']; for (const p of parts) { const l = out[out.length - 1]; if (l && w(l + p) > lim) out.push(p); else out[out.length - 1] = l + p; } return out; };
+    // lines of about the same length look better than a full one and a leftover word
+    let lim = all / n, out = fit(lim); while (out.length > n && lim < max * 1.6) out = fit(lim *= 1.06);
+    return out.map((l) => l.trim());
+  }
+  const overIcons = (x, y, w, h) => { let a = 0; for (const i of E.icons) { const X = Math.min(x + w, i.cx + i.w / 2) - Math.max(x, i.cx - i.w / 2), Y = Math.min(y + h, i.cy + i.h / 2 + 22) - Math.max(y, i.cy - i.h / 2); if (X > 0 && Y > 0) a += X * Y; } return a; };
+  function placeBubble(b) {
+    b.lines = wrap(b.text, 230); b.w = Math.max(...b.lines.map((l) => g.measureText(l).width)) + 22; b.h = b.lines.length * LINE + 9;
+    const top = 6 + (E.safeTop || 0);
+    let best = null;
+    for (const [dx, up, cost] of [[0, 1, 0], [b.w * 0.38, 1, 40], [-b.w * 0.38, 1, 40], [0, 2.1, 90], [b.w * 0.38, 2.1, 130], [-b.w * 0.38, 2.1, 130], [0, -1, 160], [b.w * 0.38, -1, 200], [-b.w * 0.38, -1, 200]]) {
+      const x = U.clamp(b.x - b.w / 2 + dx, 6, Math.max(6, E.w - b.w - 6)), y0 = up < 0 ? b.y + 26 : b.y - 10 - b.h - (up - 1) * 44, y = U.clamp(y0, top, Math.max(top, E.h - b.h - 14));
+      const over = overIcons(x - 3, y - 12, b.w + 6, b.h + 18), others = E.bubbles.some((q) => q !== b && q.lines && x < q.px + q.w + 6 && x + b.w + 6 > q.px && y < q.py + q.h + 8 && y + b.h + 8 > q.py) ? 900 : 0;
+      const c = cost + over + others + Math.abs(y - y0) * 3; if (!best || c < best.c) best = { c, x, y, below: up < 0 };
+    }
+    b.px = best.x; b.py = best.y; b.below = best.below;
+  }
   function drawBubbles(dt) {
     if (!E.bubbles.length) return;
     g.save();
-    g.font = '600 13px "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = bubbleFont(); g.textAlign = 'center'; g.textBaseline = 'middle';
     for (let i = E.bubbles.length - 1; i >= 0; i--) {
       const b = E.bubbles[i]; b.t += dt;
       if (b.t > b.dur) { E.bubbles.splice(i, 1); continue; }
+      if (!b.lines) placeBubble(b);
+      if (b.who) { // along with the speaker, unless it jumped (off to its next round) or would drag the bubble over an icon
+        const dx = b.who.x - b.wx, dy = b.who.y - b.wy; b.wx = b.who.x; b.wy = b.who.y;
+        if (!(Math.abs(dx) < 60 && Math.abs(dy) < 60)) b.who = null;
+        else { const x = U.clamp(b.px + dx, 6, Math.max(6, E.w - b.w - 6)), y = U.clamp(b.py + dy, 6 + (E.safeTop || 0), Math.max(6, E.h - b.h - 14)); b.x += dx; b.y += dy; if ((dx || dy) && overIcons(x, y, b.w, b.h) > overIcons(b.px, b.py, b.w, b.h)) { /* waits beside the icon */ } else { b.px = x; b.py = y; } }
+      }
       const pop = U.outBack(U.clamp(b.t / 0.22, 0, 1));
       const exit = U.clamp((b.dur - b.t) / 0.3, 0, 1);
       const a = Math.min(1, b.t * 6, exit);
       const sc = Math.max(0.05, pop * (0.85 + 0.15 * exit));
-      const tw = g.measureText(b.text).width + 20, th = 26;
-      const x = U.clamp(b.x - tw / 2, 6, Math.max(6, E.w - tw - 6));
-      const y = U.clamp(b.y - 36 - U.outCubic(U.clamp(b.t / b.dur, 0, 1)) * 10, 6 + (E.safeTop || 0), E.h - th - 12);
-      const tx = U.clamp(b.x, x + 12, x + tw - 12);
+      const w = b.w, h = b.h, x = b.px, y = b.py - U.outCubic(U.clamp(b.t / b.dur, 0, 1)) * (b.below ? 0 : 6);
+      const tx = U.clamp(b.x, x + 13, x + w - 13), ty = b.below ? y : y + h, s = b.below ? -1 : 1;
       g.save();
-      g.translate(tx, y + th); g.scale(sc, sc); g.translate(-tx, -(y + th));
+      g.translate(tx, ty); g.scale(sc, sc); g.translate(-tx, -ty);
       g.globalAlpha = a * 0.24;
-      g.fillStyle = '#000'; g.beginPath(); g.roundRect(x + 2, y + 4, tw, th, 10); g.fill();
-      g.globalAlpha = a * 0.96;
-      g.fillStyle = '#fffdf5'; g.strokeStyle = 'rgba(20,25,35,.45)'; g.lineWidth = 1.5;
-      g.beginPath(); g.roundRect(x, y, tw, th, 10); g.fill(); g.stroke();
-      g.beginPath(); g.moveTo(tx - 5, y + th - 1); g.lineTo(tx, y + th + 7); g.lineTo(tx + 5, y + th - 1); g.fillStyle = '#fffdf5'; g.fill();
-      g.fillStyle = '#1e2430'; g.fillText(b.text, x + tw / 2, y + th / 2 + 0.5);
+      g.fillStyle = '#000'; g.beginPath(); g.roundRect(x + 2, y + 4, w, h, 11); g.fill();
+      g.globalAlpha = a * 0.97;
+      g.fillStyle = b.paper; g.strokeStyle = 'rgba(20,25,35,.45)'; g.lineWidth = 1.5;
+      g.beginPath(); g.roundRect(x, y, w, h, 11); g.fill(); g.stroke();
+      const lean = U.clamp((b.x - tx) * 0.3, -9, 9); // the tail points at the speaker
+      g.beginPath(); g.moveTo(tx - 6, ty - s); g.lineTo(tx + lean, ty + 8 * s); g.lineTo(tx + 6, ty - s); g.fill(); g.beginPath(); g.moveTo(tx - 6, ty); g.lineTo(tx + lean, ty + 8 * s); g.lineTo(tx + 6, ty); g.stroke();
+      g.fillStyle = '#1e2430'; b.lines.forEach((l, k) => g.fillText(l, x + w / 2, y + 5 + LINE * (k + 0.5)));
       g.restore();
     }
     g.restore();
@@ -296,7 +332,8 @@
       }
     }
     if (E.transition > 0) {
-      E.transition = Math.max(0, E.transition - dt / 0.85);
+      // a world that is still being built keeps the last picture of the old one on show
+      if (!(E.mode && E.mode.waiting && E.mode.waiting())) E.transition = Math.max(0, E.transition - dt / 0.85);
       const tSmooth = U.smooth(E.transition), z = 1 + (1 - tSmooth) * 0.025;
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
       g.globalAlpha = tSmooth;
@@ -309,6 +346,8 @@
   function applySettings(s) {
     const scaleChanged = s.scale !== E.settings.scale;
     Object.assign(E.settings, s);
+    // a new language repaints the world: its signs are part of the picture
+    if (Text.set(s.lang || Text.lang) && E.mode) E.modeId = null;
     if (scaleChanged) resize();
     setMode(E.settings.mode);
   }
@@ -332,7 +371,7 @@
   // Ctrl+Alt+Up: start the current world's big event right away (worlds expose it through dbg().summon)
   const BIG = { ants: ['anteater'], autumn: ['storm'], cats: ['dog'], dwarf: ['troll'], graveyard: ['horseman'], pond: ['heron'], sky: ['serpent'], space: ['jelly'], zen: ['dragon'], terrarium: ['cat'],
     winter: ['yeti'], lava: ['erupt', 'golem', 'serpent'], mushroom: ['leshen'], dark: ['storm'], castle: ['dragon', 'duel', 'fireworks'], aquarium: [undefined], neon: ['hack', 'goodhack'], library: ['tome', 'ink'],
-    oasis: ['skiffs', 'colossus', 'storm'] };
+    oasis: ['skiffs', 'colossus', 'storm'], city: ['festival', 'fire'] };
   const turn = {};
   E.bigEvent = function () {
     const d = E.mode && E.mode.dbg && E.mode.dbg(), ks = BIG[E.modeId];

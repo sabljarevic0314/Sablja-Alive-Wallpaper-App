@@ -1,14 +1,14 @@
 //! Irregular shapes. Skia smooths these on the CPU and then makes a new GPU texture for every single one, every frame.
-//! Here the same CPU code paints them side by side into one sheet, which is uploaded once per frame.
-use skia_safe::{canvas::SrcRectConstraint, gpu::{self, d3d::TextureResourceInfo, DirectContext, Protected, SurfaceOrigin}, AlphaType, BlendMode, Canvas, ClipOp, Color, ColorType, FilterMode, IRect, Image, ImageInfo, Matrix, MipmapMode, Paint, Path, Rect, SamplingOptions, Shader, Surface, TileMode};
+//! Here the same CPU code paints them side by side into one sheet (on several threads, see pool.rs), which is uploaded once per frame.
+use skia_safe::{canvas::SrcRectConstraint, gpu::{self, d3d::TextureResourceInfo, DirectContext, Protected, SurfaceOrigin}, AlphaType, Canvas, ClipOp, ColorType, FilterMode, IRect, Image, Matrix, MipmapMode, Paint, Path, Rect, SamplingOptions, Shader, TileMode};
 use windows::{core::{Interface, Result}, Win32::{Graphics::{Direct3D12::*, Dxgi::Common::*}}};
 
 const SIZE: i32 = 2048;
 const PAGES: usize = 4;
 
-struct Page { cpu: Surface, tex: ID3D12Resource, img: Image, shelves: Vec<(i32, i32, i32)>, top: i32, used: bool } // shelf: y, height, used width
+struct Page { cpu: Vec<u8>, tex: ID3D12Resource, img: Image, shelves: Vec<(i32, i32, i32)>, top: i32, used: bool } // shelf: y, height, used width
 struct Upload { alloc: ID3D12CommandAllocator, list: ID3D12GraphicsCommandList, buf: ID3D12Resource, ptr: *mut u8, rows: i32, done: u64 }
-pub struct Masks { dev: ID3D12Device, queue: ID3D12CommandQueue, pages: Vec<Page>, ups: Vec<Upload>, fence: ID3D12Fence, tick: u64 }
+pub struct Masks { jobs: crate::pool::Jobs, dev: ID3D12Device, queue: ID3D12CommandQueue, pages: Vec<Page>, ups: Vec<Upload>, fence: ID3D12Fence, tick: u64 }
 
 fn nearest() -> SamplingOptions { SamplingOptions::new(FilterMode::Nearest, MipmapMode::None) }
 
@@ -38,7 +38,7 @@ impl Mask {
 impl Masks {
     pub fn new(dev: &ID3D12Device, queue: &ID3D12CommandQueue) -> Option<Masks> {
         let fence = unsafe { dev.CreateFence(0, D3D12_FENCE_FLAG_NONE) }.ok()?;
-        Some(Masks { dev: dev.clone(), queue: queue.clone(), pages: vec![], ups: vec![], fence, tick: 0 })
+        Some(Masks { jobs: Default::default(), dev: dev.clone(), queue: queue.clone(), pages: vec![], ups: vec![], fence, tick: 0 })
     }
 
     fn page(&self, ctx: &mut DirectContext) -> Option<Page> {
@@ -50,7 +50,7 @@ impl Masks {
         let info = TextureResourceInfo { resource: tex.clone(), alloc: None, resource_state: D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, format: DXGI_FORMAT_R8_UNORM, sample_count: 1, level_count: 1, sample_quality_pattern: 0, protected: Protected::No };
         let t = unsafe { gpu::backend_textures::make_d3d((SIZE, SIZE), &info, "masks") };
         let img = gpu::images::borrow_texture_from(ctx, &t, SurfaceOrigin::TopLeft, ColorType::Alpha8, AlphaType::Premul, None)?;
-        let cpu = skia_safe::surfaces::raster(&ImageInfo::new_a8((SIZE, SIZE)), None, None)?;
+        let cpu = vec![0u8; (SIZE * SIZE) as usize];
         Some(Page { cpu, tex, img, shelves: vec![], top: 0, used: true })
     }
 
@@ -76,10 +76,12 @@ impl Masks {
         Some((s.2 - w, s.0))
     }
 
-    /// Paints `path` (filled, `m` = transform) into a sheet. Err = does not fit, Ok(None) = nothing visible.
-    pub fn add(&mut self, ctx: &mut DirectContext, path: &Path, m: &Matrix, visible: Option<IRect>) -> std::result::Result<Option<Mask>, ()> {
+    /// Has `path` (`m` = transform) painted into a sheet, filled or with the pen of `stroke` (not for sharp corners). Err = does not fit, Ok(None) = nothing visible.
+    pub fn add(&mut self, ctx: &mut DirectContext, path: &Path, stroke: Option<&Paint>, m: &Matrix, visible: Option<IRect>) -> std::result::Result<Option<Mask>, ()> {
         let Some(v) = visible else { return Ok(None) };
-        let b = m.map_rect(path.bounds()).0;
+        let mut b = *path.bounds();
+        if let Some(s) = stroke { let r = s.stroke_width() * if s.stroke_cap() == skia_safe::PaintCap::Square { 0.71 } else { 0.5 }; b.outset((r, r)); }
+        let b = m.map_rect(b).0;
         if !(b.left.is_finite() && b.right.is_finite() && b.top.is_finite() && b.bottom.is_finite()) { return Err(()); }
         let d = IRect::new((b.left.floor().max(-1e6) as i32 - 1).max(v.left), (b.top.floor().max(-1e6) as i32 - 1).max(v.top), (b.right.ceil().min(1e6) as i32 + 1).min(v.right), (b.bottom.ceil().min(1e6) as i32 + 1).min(v.bottom));
         let (w, h) = (d.right - d.left, d.bottom - d.top);
@@ -98,20 +100,16 @@ impl Masks {
         let src = IRect::from_xywh(x, y, w, h);
         let p = &mut self.pages[n];
         p.used = true;
-        let k = p.cpu.canvas();
-        k.save();
-        k.clip_rect(Rect::from(src), None, false);
-        k.clear(Color::TRANSPARENT);
-        k.translate((x - d.left, y - d.top)).concat(m);
-        let mut q = Paint::default();
-        q.set_anti_alias(true).set_blend_mode(BlendMode::Src);
-        k.draw_path(path, &q);
-        k.restore();
+        let mut at = Matrix::translate((-d.left, -d.top));
+        at.pre_concat(m);
+        let to = unsafe { p.cpu.as_mut_ptr().add((y * SIZE + x) as usize) };
+        self.jobs.add(crate::pool::Job { path: path.clone(), stroke: stroke.cloned(), ctm: *m, m: at, to, row: SIZE as usize, w, h });
         Ok(Some(Mask { img: p.img.clone(), src, dst: d }))
     }
 
     /// Sends the sheets to the GPU. Must come right before Skia's own flush. `keep` = something still uses what is in them.
     pub fn upload(&mut self, keep: bool) {
+        self.jobs.finish();
         if self.pages.iter().all(|p| p.top == 0) { return; }
         if let Err(e) = self.copy() { crate::log(&format!("shape upload: {e}")); }
         if !keep { for p in &mut self.pages { p.top = 0; p.shelves.clear(); } }
@@ -143,9 +141,7 @@ impl Masks {
             u.list.Reset(&u.alloc, None)?;
             let mut row = 0;
             for p in self.pages.iter_mut().filter(|p| p.top > 0) {
-                let px = p.cpu.peek_pixels().unwrap();
-                debug_assert_eq!(px.row_bytes(), SIZE as usize);
-                std::ptr::copy_nonoverlapping(px.addr() as *const u8, u.ptr.add((row * SIZE) as usize), (p.top * SIZE) as usize);
+                std::ptr::copy_nonoverlapping(p.cpu.as_ptr(), u.ptr.add((row * SIZE) as usize), (p.top * SIZE) as usize);
                 let turn = |a, b| D3D12_RESOURCE_BARRIER { Type: D3D12_RESOURCE_BARRIER_TYPE_TRANSITION, Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE, Anonymous: D3D12_RESOURCE_BARRIER_0 { Transition: std::mem::ManuallyDrop::new(D3D12_RESOURCE_TRANSITION_BARRIER { pResource: std::mem::transmute_copy(&p.tex), Subresource: 0, StateBefore: a, StateAfter: b }) } };
                 u.list.ResourceBarrier(&[turn(D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST)]);
                 let to = D3D12_TEXTURE_COPY_LOCATION { pResource: std::mem::transmute_copy(&p.tex), Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX, Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: 0 } };
@@ -169,7 +165,7 @@ impl Masks {
         self.ups.retain(|u| u.done > done || (u.done + 600 > done && u.rows <= most));
     }
     /// Gives the memory back; only when the GPU is idle.
-    pub fn free(&mut self) { self.pages.clear(); self.ups.clear(); }
+    pub fn free(&mut self) { self.jobs.finish(); self.pages.clear(); self.ups.clear(); }
     pub fn mb(&self) -> i32 { self.pages.len() as i32 * 8 + self.ups.iter().map(|u| u.rows * SIZE).sum::<i32>() / (1 << 20) }
 }
 impl Drop for Masks {

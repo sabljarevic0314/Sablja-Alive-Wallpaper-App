@@ -472,7 +472,7 @@ Modes.oasis = function (E) {
     () => [Bk('shag', 2, { rider: 'trader', pal: 0, blanket: 3, bags: 1 }), Wk('nomad', 1, { beside: 34 }), Wk('nomad', 0)],
     () => [Wk('longhead', 0, { leash: 1 }), Bk('strider', 1, { rider: 'nomad', pal: 0, reins: 1, blanket: 0 }), Wk('longhead', 1)]
   ];
-  const QUIPS = [['the big one wants a drink. so do I.', 'red water again. tastes like old coins.', 'two suns and not one cloud. except that one.'], ['my lizard bites. my lizard bites everyone.', 'scales are cooler than wool, I told him', 'sun-basking break. mandatory, says the lizard.'], ['who packed the spare snout-wraps?', 'it eats sand when bored. it is always bored.', 'one more dune, they said. forty dunes ago.'], ['scrap is scrap until someone buys it', 'trade you this bolt for that bolt', 'walk faster, the good salvage goes first'], ['we follow the twin shadows home', 'the sand remembers every footstep', 'no beasts, no rush, no shade'], ['the wool is warm at night, at least', 'slow and heavy, like all great things', 'hold on, he stops for every bush'], ['easy, easy. she smells the water.', 'left, LEFT. lizards never listen.', 'riding beats walking. barely.']];
+  const QUIPS = ['oasis.herders', 'oasis.riders', 'oasis.travellers', 'oasis.traders', 'oasis.nomads', 'oasis.wool', 'oasis.lizards'];
   let recipeBag = [];
   // ---- navigation: A* grids over the sand (big = pack beasts and their files, small = people-size and smaller), rebuilt
   // with the layout. Blocked = water, everything that stands (with room for the body), and icons with their labels.
@@ -599,7 +599,7 @@ Modes.oasis = function (E) {
     const made = new Map(), back = Math.random() < 0.5, flip = (l) => { if (!back) return l; if (!made.has(l)) made.set(l, { ...l, pts: l.pts.slice().reverse(), cum: l.cum.map((c) => l.len - c).reverse() }); return made.get(l); };
     const B = kind === 'skiffs' ? lanes.skiffs2 : null, use = [A, B || A].map(flip), n = kind === 'skiffs' ? 2 : 1;
     ride = { kind, ver: terrain.version, a: 1, m: use.slice(0, n).map((l, i) => ({ i, lane: l, s: i && !B ? -(RIDE[kind].hw * 2 * l.k + 120) : -i * 40, v: 0, wait: 0, x: -999, y: -999, f: rideAt(l, 0).dx < 0 ? -1 : 1, ph: Math.random(), bob: Math.random() * TAU })) };
-    if (quipCool < 0) { E.say(E.w / 2, 90, U.pick(kind === 'skiffs' ? ['race you to the next spring!', 'left sail owes me a hat'] : ['the ground is walking', 'mind your tents, she is coming through']), 2.8); quipCool = 8; }
+    if (quipCool < 0) { E.say(E.w / 2, 90, Quip(kind === 'skiffs' ? 'oasis.skiffs' : 'oasis.colossus'), 2.8); quipCool = 8; }
     return 1;
   }
   // caravans standing in the way are sent off to a clear spot beside the route, far enough for the whole file
@@ -797,7 +797,7 @@ Modes.oasis = function (E) {
       if (!go && T.path && T.path.length && lead.v > 0.5) { const ox = lead.x, oy = lead.y; walkPath(lead, T.path, 0, dt, 2.4); gait(lead, ox, oy); } // giving way: slow to a halt, not a freeze
       if (go) { const ox = lead.x, oy = lead.y, done = walkPath(lead, T.path, T.sp, dt, 2.4); const mv = gait(lead, ox, oy); if (Math.random() < mv * 0.12) trail.push({ x: lead.x, y: lead.y, t: 0 });
         if (done) { if (off) { if (T.m.every((c) => c.x < -140 || c.y < -140 || c.x > W + 140 || c.y > H + 140)) { troupes[ti] = newTroupe(ti); continue; } }
-          else { T.target = caravanPath(); T.path = null; T.wait = U.rand(6, 14); if (quipCool < 0) { E.say(lead.x, lead.y - 100 * ZC, U.pick(T.quips), 2.4); quipCool = 8; } } } }
+          else { T.target = caravanPath(); T.path = null; T.wait = U.rand(6, 14); if (quipCool < 0) { E.say(lead.x, lead.y - 100 * ZC, Quip(T.quips), 2.4, lead); quipCool = 8; } } } }
       // breadcrumbs: the leader's footsteps, with the distance walked so far
       { const L = T.crumbs[T.crumbs.length - 1], d = Math.hypot(lead.x - L[0], lead.y - L[1]); if (d > 3) { T.crumbs.push([lead.x, lead.y]); T.cum.push(T.cum[T.cum.length - 1] + d); }
         const keep = T.cum[T.cum.length - 1] - T.m[T.m.length - 1].off - 60; let cut = 0; while (cut < T.crumbs.length - 2 && T.cum[cut + 1] < keep) cut++; if (cut > 0) { T.crumbs.splice(0, cut); T.cum.splice(0, cut); } }
@@ -830,7 +830,7 @@ Modes.oasis = function (E) {
     else { L.run = 0; L.v = 0; L.wait -= dt; const thr = dynNear(L, L.x, L.y, 20 * ZC), away = thr ? Math.atan2(L.y - thr.q.y, L.x - thr.q.x) : L.away ?? null;
       if (!NS.free(L.x, L.y)) { L.path = [NS.nearestFree(L.x, L.y)]; } // left inside something: out to open sand
       else if ((L.wait < 0 && m.power <= 0.3) || ((thr || L.away != null) && !(L.fled > E.time - 1))) { L.fled = E.time; L.away = null; L.wait = U.rand(1.5, 5); for (let k = 0; k < 8; k++) { const [tx, ty] = NS.randomFree(); if (Math.hypot(tx - L.x, ty - L.y) < 420 && (away == null || Math.cos(Math.atan2(ty - L.y, tx - L.x) - away) > 0.3)) { const r = route(NS, L.x, L.y, tx, ty); if (r) { L.tx = tx; L.ty = ty; L.path = r; break; } } } }
-      if (m.power > 0.3 && quipCool < 0 && Math.random() < dt * 0.3) { E.say(L.x, L.y - 8, U.pick(['shade! do not move. ever.', 'best cloud I have ever met', 'this cloud is my emotional support']), 2); quipCool = 7; } }
+      if (m.power > 0.3 && quipCool < 0 && Math.random() < dt * 0.3) { E.say(L.x, L.y - 8, Quip('oasis.shade'), 2, L); quipCool = 7; } }
     updRide(dt);
     updRest(dt);
     // dust devils
@@ -840,16 +840,16 @@ Modes.oasis = function (E) {
     for (const f of fires) if (Math.random() < dt * 3) smoke.push({ x: f.x, y: f.y, t: 0, s: U.rand(4, 7) });
     for (let i = smoke.length - 1; i >= 0; i--) { const s = smoke[i]; s.t += dt; s.x += 14 * wind * dt; s.y += 6 * wind * dt; if (s.t > 3) smoke.splice(i, 1); }
     // sandstorm
-    stormT -= dt; if (stormT < 0 && storm <= 0) { storm = U.rand(12, 18); if (quipCool < 0) { E.say(W / 2, 80, U.pick(['sandstorm! hold your tea!', 'sand in places sand should not be']), 3); quipCool = 8; } }
+    stormT -= dt; if (stormT < 0 && storm <= 0) { storm = U.rand(12, 18); if (quipCool < 0) { E.say(W / 2, 80, Quip('oasis.storm'), 3); quipCool = 8; } }
     if (storm > 0) { storm -= dt; if (storm <= 0) stormT = U.rand(110, 180); for (const s of streaks) { s.x += s.v * dt; s.y += s.v * 0.2 * dt; if (s.x > W + 120) { s.x = -120; s.y = Math.random() * H; } } }
     // geysers: pressure builds, the vent hisses, then a rust-red jet with a steam plume; droplets fall back and splash
     if (geyserNow && pools.some((p) => p.gh)) { geyserNow = false; for (const p of pools) if (p.gh && !(p.erupt > 0)) p.gT = 0; }
     for (const p of pools) { if (!p.gh) continue; if (p.erupt > 0) { p.erupt -= dt; const e = Math.min(1, p.erupt / 1.2, (4.2 - p.erupt) * 3); for (let k = 0; k < 4; k++) spray.push({ x: p.x + U.rand(-3, 3), y: p.y, z: 4, vx: U.rand(-26, 26), vz: p.gh * U.rand(1.6, 2.1) * Math.sqrt(Math.max(0.15, e)), t: 0, life: 9, st: 0 }); if (Math.random() < dt * 14) spray.push({ x: p.x + U.rand(-6, 6), y: p.y, z: p.gh * U.rand(0.3, 0.8) * e, vx: U.rand(8, 22), vz: U.rand(14, 30), t: 0, life: U.rand(1.8, 3), st: 1 }); if (p.erupt <= 0) p.gT = U.rand(14, 30); }
-      else { p.gT -= dt; if (p.gT < 1.2 && Math.random() < dt * 8) spray.push({ x: p.x + U.rand(-4, 4), y: p.y, z: 2, vx: U.rand(-4, 8), vz: U.rand(10, 20), t: 0, life: 1.2, st: 1 }); if (p.gT <= 0) { p.erupt = 4.2; if (quipCool < 0 && Math.random() < 0.3) { E.say(p.x, p.y - p.gh - 20, U.pick(['the spring is clearing its throat', 'iron tea, freshly boiled', 'do NOT drink the angry pond']), 2.2); quipCool = 8; } } } }
+      else { p.gT -= dt; if (p.gT < 1.2 && Math.random() < dt * 8) spray.push({ x: p.x + U.rand(-4, 4), y: p.y, z: 2, vx: U.rand(-4, 8), vz: U.rand(10, 20), t: 0, life: 1.2, st: 1 }); if (p.gT <= 0) { p.erupt = 4.2; if (quipCool < 0 && Math.random() < 0.3) { E.say(p.x, p.y - p.gh - 20, Quip('oasis.geyser'), 2.2, p); quipCool = 8; } } } }
     for (let i = spray.length - 1; i >= 0; i--) { const q = spray[i]; q.t += dt; q.x += q.vx * dt; if (q.st) { q.z += q.vz * dt; q.vx += 6 * dt; } else { q.vz -= 520 * dt; q.z += q.vz * dt; } if (q.t > q.life || (!q.st && q.z < 0)) spray.splice(i, 1); } if (spray.length > 500) spray.splice(0, spray.length - 500);
     // mirage
     mirT -= dt; if (!mirage && mirT < 0) { for (let i = 0; i < 20; i++) { const x = U.rand(100, W - 100), y = U.rand(100, H - 100); if (!U.onIcon(E.icons, x, y, 140) && !oases.some((o) => U.inOval(o, x, y, 1.6)) && !inPool(x, y, 160)) { mirage = { x, y, a: 0, fade: false }; break; } } mirT = U.rand(40, 80); }
-    if (mirage) { if (m.power > 0.3 && U.dist(m.x, m.y, mirage.x, mirage.y) < 180 && !mirage.fade) { mirage.fade = true; if (quipCool < 0) { E.say(mirage.x, mirage.y - 30, U.pick(['it was a mirage all along', 'the lake was emotionally unavailable']), 2.4); quipCool = 6; } } mirage.a = mirage.fade ? mirage.a - dt * 1.2 : Math.min(1, mirage.a + dt * 0.25); if (mirage.fade && mirage.a <= 0) mirage = null; else if (!mirage.fade && mirT < -30) mirage.fade = true; }
+    if (mirage) { if (m.power > 0.3 && U.dist(m.x, m.y, mirage.x, mirage.y) < 180 && !mirage.fade) { mirage.fade = true; if (quipCool < 0) { E.say(mirage.x, mirage.y - 30, Quip('oasis.mirage'), 2.4, mirage); quipCool = 6; } } mirage.a = mirage.fade ? mirage.a - dt * 1.2 : Math.min(1, mirage.a + dt * 0.25); if (mirage.fade && mirage.a <= 0) mirage = null; else if (!mirage.fade && mirT < -30) mirage.fade = true; }
   }
 
   function draw(g) {
@@ -909,6 +909,6 @@ Modes.oasis = function (E) {
     // sandstorm overlay
     if (storm > 0) { const a = Math.min(1, storm / 2, (18 - storm) / 2 + 0.2); g.fillStyle = `rgba(226,214,204,${0.3 * a})`; g.fillRect(0, 0, W, H); g.strokeStyle = `rgba(255,250,244,${0.5 * a})`; g.lineWidth = 1.5; g.beginPath(); for (const s of streaks) { g.moveTo(s.x, s.y); g.lineTo(s.x - s.l, s.y - s.l * 0.2); } g.stroke(); }
   }
-  function click(x, y) { const gp = pools.find((p) => p.gh && !(p.erupt > 0) && U.dist(x, y, p.x, p.y) < Math.max(p.rx, p.ry)); if (gp) { gp.gT = 0.6; return; } devils.push({ x, y, a: Math.random() * TAU, t: 0, life: 7 }); E.say(x, y, U.pick(['sand in everything. EVERYTHING.', 'a tiny tornado with big dreams', 'the desert sneezed']), 1.8); }
+  function click(x, y) { const gp = pools.find((p) => p.gh && !(p.erupt > 0) && U.dist(x, y, p.x, p.y) < Math.max(p.rx, p.ry)); if (gp) { gp.gT = 0.6; return; } devils.push({ x, y, a: Math.random() * TAU, t: 0, life: 7 }); E.say(x, y, Quip('oasis.click'), 1.8); }
   return { dbg: () => ({ camps, solids, props, movers, solidHit, navGet, dyn: () => dyn, jerbs, fox, waders, spray, pools, oases, troupes, weeds, lizard, devils, camelsRest, palms, ride, lanes, rideBlocked, RIDE, inPool, poolHit, summon(k) { if (k === 'skiffs' || k === 'colossus') { ride = null; rideT = 0; rideWait = 0; rideForce = true; rideN = k === 'colossus' ? 1 : 0; } if (k === 'geyser') geyserNow = true; if (k === 'storm') stormT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };

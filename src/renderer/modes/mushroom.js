@@ -1,6 +1,6 @@
 'use strict';
 // MUSHROOM FOREST - side view of an enchanted forest at twilight. Every icon group sits on the face of ONE giant
-// mushroom cap (fly agaric, glowing violet, teal, amber, blue) that rises on a thick stem out of the mossy floor.
+// mushroom that rises out of the mossy floor, each a different species with its own shape, stem and skin (mushroom-caps.js).
 // Behind: a colossal elder tree with a lit doorway, shelf fungi and lanterns, in a moonlit vale of giant mushrooms. Fireflies blink, fairies zip
 // about with sparkle trails, snails crawl over the caps leaving slime, a fox trots past, a frog croaks, glowing
 // caps pulse and shed spores, and now and then a rain shower drips off every cap rim.
@@ -9,17 +9,10 @@
 // chime of light rippling through all the others in turn - a small choir of up to seven.
 Modes.mushroom = function (E) {
   const TAU = U.TAU;
-  const CAPS = [
-    { top: '#e0484f', mid: '#b3242f', dark: '#5c0f1c', spot: '#fff3df', gill: '#efdcc0', glow: null, fringe: true },
-    { top: '#9c72e6', mid: '#6040ad', dark: '#241449', spot: '#efe2ff', gill: '#d9c8f0', glow: 'rgba(200,150,255,A)' },
-    { top: '#3cc2bc', mid: '#1a7d86', dark: '#0a3340', spot: '#d2fff8', gill: '#c8eee6', glow: 'rgba(90,255,230,A)' },
-    { top: '#eea04c', mid: '#b8622a', dark: '#4e2410', spot: '#ffeac0', gill: '#f2dcb5', glow: null },
-    { top: '#5c9cf0', mid: '#2d5db4', dark: '#111f50', spot: '#dceeff', gill: '#cfdcf2', glow: 'rgba(120,190,255,A)' }
-  ];
   let bg = null, bgKey = '', floor = null, shrooms = [], flies = [], spores = [], fairies = [], snails = [], drops = [], splashes = [], rainLines = [];
   let crawlers = [], moths = [];
   let goblins = [], leshen = null, leshT = 30, leshV = Math.floor(Math.random() * 3);
-  let fox = null, foxT = 25, frog = null, rainT = 70, raining = 0, quipCool = 6, sporeT = 0, choir = [];
+  let fox = null, foxT = 25, frog = null, rainT = 70, raining = 0, quipCool = 6, sporeT = 0, choir = [], choirN = 0;
   const groundY = () => E.h - (E.safeBottom || 0) - 30;
 
   // ------------------------------------------------------------ static backdrop: the elder tree grove
@@ -91,31 +84,17 @@ Modes.mushroom = function (E) {
     G.fillStyle = grad(G, sky, 0, gy); G.fillRect(0, 0, W, H); starfield(280);
     const yw = gy - 150 * u, mx = W * 0.19;
     moonDisc(mx, gy * 0.42, 118 * u);
-    // elder mushroom: bowed ribbed stem, ringed skirt, domed cap with glowing gills and spots
-    function giant(g, x, base, h, cw, [top, mid, dk, gill], lean) {
-      const tx = x + lean, ty = base - h, m = [x - lean * 0.5, base - h * 0.5];
-      limb(g, '#a8a4c0', [x, base + 4 * u], m, [tx, ty], cw * 0.2, cw * 0.11);
-      limb(g, '#6e6a94', [x + cw * 0.05, base + 4 * u], [m[0] + cw * 0.04, m[1]], [tx + cw * 0.03, ty], cw * 0.075, cw * 0.036);
-      curve(g, 'rgba(255,240,225,.55)', 2 * u, [x - cw * 0.06, base], [m[0] - cw * 0.05, m[1]], [tx - cw * 0.035, ty + cw * 0.08]);
-      oval(g, gill, tx, ty, cw * 0.46, cw * 0.095);
-      for (let i = -11; i <= 11; i++) curve(g, 'rgba(80,60,110,.45)', 1.2 * u, [tx + i * cw * 0.006, ty + cw * 0.05], [tx + i * cw * 0.026, ty + cw * 0.095], [tx + i * cw * 0.041, ty + cw * 0.01 - Math.abs(i) * cw * 0.001]);
-      const dome = () => { g.moveTo(tx - cw / 2, ty); g.bezierCurveTo(tx - cw * 0.5, ty - cw * 0.28, tx - cw * 0.24, ty - cw * 0.46, tx, ty - cw * 0.46); g.bezierCurveTo(tx + cw * 0.24, ty - cw * 0.46, tx + cw * 0.5, ty - cw * 0.28, tx + cw / 2, ty); g.quadraticCurveTo(tx, ty - cw * 0.07, tx - cw / 2, ty); };
-      shape(g, mid, dome); g.save(); g.beginPath(); dome(); g.clip();
-      oval(g, dk, tx + cw * 0.34, ty - cw * 0.05, cw * 0.34, cw * 0.42, -0.4); oval(g, top, tx - cw * 0.14, ty - cw * 0.31, cw * 0.26, cw * 0.14, -0.35);
-      for (const [a, b, q] of [[-0.32, -0.16, 0.052], [-0.12, -0.34, 0.044], [0.12, -0.24, 0.06], [-0.06, -0.15, 0.028], [0.3, -0.12, 0.033], [0.06, -0.41, 0.025], [-0.22, -0.28, 0.022], [0.25, -0.31, 0.024]]) oval(g, 'rgba(255,244,222,.85)', tx + a * cw, ty + b * cw, q * cw, q * cw * 0.68, a);
-      g.restore();
-      curve(g, 'rgba(255,236,210,.6)', 2.4 * u, [tx - cw / 2, ty - 1 * u], [tx, ty - cw * 0.072], [tx + cw / 2, ty - 1 * u]);
-      shape(g, '#d8d0e4', () => { const sy = ty + h * 0.2, p = bez([x, base], m, [tx, ty], 0.78); g.moveTo(p[0] - cw * 0.075, p[1]); g.quadraticCurveTo(p[0], p[1] - cw * 0.05, p[0] + cw * 0.075, p[1]); for (let i = 3; i >= -3; i--) g.lineTo(p[0] + i * cw * 0.034, p[1] + (i % 2 ? cw * 0.05 : cw * 0.085)); });
-      for (let i = 0; i < 6; i++) { const px = tx + rnd(-0.42, 0.42) * cw, py = ty + cw * 0.06, l = rnd(0.08, 0.3) * cw; curve(g, 'rgba(170,230,200,.6)', 1.3 * u, [px, py], [px + 5 * u, py + l * 0.5], [px - 2 * u, py + l]); disc(g, '#e8fff0', px - 2 * u, py + l, 2.4 * u); }
-      U.glow(g, tx, ty + cw * 0.08, cw * 0.55, 'rgba(190,255,225,A)', 0.2);
+    // elder mushrooms, each a different species; threads of light hang from the rims
+    function giant(g, x, base, h, w, kind, pal, lean) {
+      const S = MushCaps.whole(g, kind, pal, x, base + 4 * u, h, w, lean, Math.round(x + h)), [l, rr] = S.lo; if (S.sp.low || S.sp.skirt) return;
+      for (let i = 0; i < 6; i++) { const px = U.lerp(l, rr, rnd(0.06, 0.94)), py = S.B + w * 0.02, n = rnd(0.08, 0.26) * w; curve(g, 'rgba(170,230,200,.6)', 1.3 * u, [px, py], [px + 5 * u, py + n * 0.5], [px - 2 * u, py + n]); disc(g, '#e8fff0', px - 2 * u, py + n, 2.4 * u); }
     }
-    const V = ['#c4a0f0', '#8a68c8', '#58409a', '#e4d0f4'], T = ['#80e0d0', '#3aa4a8', '#216878', '#ccf2e8'], C = ['#f29a8c', '#c8586c', '#82304e', '#f4ddd0'], A = ['#f6c878', '#d08a48', '#8c5230', '#f6e4c4'];
     layer(0.72, (g) => woods(g, '#2c5870', '#4c8488', [[0, 270], [0.14, 150], [0.28, 190], [0.45, 280], [0.7, 230], [1, 290]], 40, yw + 4));
-    layer(0.6, (g) => { for (const [f, h, w, c, l] of [[0.07, 330, 150, V, 14], [0.125, 190, 86, T, -8], [0.265, 215, 100, V, 10], [0.33, 380, 170, T, -20], [0.425, 280, 118, V, 12], [0.83, 300, 130, T, 16], [0.985, 360, 160, V, -14]]) giant(g, W * f, yw, h * u, w * u, c, l * u); });
+    layer(0.6, (g) => { for (const [f, h, w, c, l] of [[0.07, 330, 150, 'bracket', 14], [0.125, 190, 66, 'inkcap', -8], [0.265, 215, 118, 'parasol', 10], [0.33, 380, 150, 'pixie', -20], [0.425, 280, 124, 'coral', 12], [0.83, 300, 150, 'parasol', 16], [0.985, 360, 118, 'morel', -14], [0.165, 250, 96, 'club', 8], [0.215, 150, 88, 'tuft', -6], [0.47, 330, 128, 'ruffle', -14], [0.79, 210, 104, 'saddle', 10], [0.93, 235, 100, 'cage', -8]]) giant(g, W * f, yw, h * u, w * u, c, 0, l * u); });
     mist(yw - 80 * u, 100 * u, '#cce8c0', 0.46);
-    layer(0.34, (g) => { woods(g, '#1c4454', '#336a66', [[0, 150], [0.12, 60], [0.22, 30], [0.34, 70], [0.46, 140], [0.75, 90], [1, 160]], 28, yw + 4); for (const [f, h, w, c, l] of [[0.375, 460, 215, C, 26], [0.305, 190, 100, A, -12], [0.875, 480, 220, V, -30], [0.1, 130, 72, A, 8]]) giant(g, W * f, yw + 4 * u, h * u, w * u, c, l * u); });
+    layer(0.42, (g) => { woods(g, '#1c4454', '#336a66', [[0, 150], [0.12, 60], [0.22, 30], [0.34, 70], [0.46, 140], [0.75, 90], [1, 160]], 28, yw + 4); for (const [f, h, w, c, l] of [[0.375, 460, 235, 'chanterelle', 26], [0.305, 190, 100, 'star', -12], [0.875, 480, 200, 'witch', -30], [0.1, 130, 72, 'bolete', 8], [0.44, 250, 120, 'lion', -16], [0.8, 330, 150, 'oyster', 18]]) giant(g, W * f, yw + 4 * u, h * u, w * u, c, 0, l * u); });
     mist(yw - 20 * u, 44 * u, '#dcf0c4', 0.4);
-    layer(0.1, (g) => { for (const [f, h, w, c, l] of [[0.028, 640, 300, T, 52], [0.088, 330, 150, C, -26], [0.968, 620, 280, C, -56]]) giant(g, W * f, yw + 10 * u, h * u, w * u, c, l * u); });
+    layer(0.36, (g) => { for (const [f, h, w, c, l] of [[0.028, 640, 270, 'veil', 52], [0.088, 330, 150, 'pagoda', -26], [0.968, 620, 300, 'agaric', -56]]) giant(g, W * f, yw + 10 * u, h * u, w * u, c, 0, l * u); });
     shore(yw);
     lake(yw, '#0b2a40', '#5a9a96', mx);
     // a lantern boardwalk that leaves the near bank and winds back across the water into the far woods
@@ -176,13 +155,10 @@ Modes.mushroom = function (E) {
       shape(g, '#f6c486', () => g.ellipse(x - w * 0.08, y - w * 0.07, w * 0.24, w * 0.09, 0, Math.PI, 0));
       oval(g, '#ffe8c0', x, y, w * 0.5, w * 0.022);
     }
+    const GLOW = [[['witch', 0], ['coral', 0], ['bolete', 1], ['star', 0]], [['veil', 0], ['pixie', 0], ['pagoda', 0]], [['chanterelle', 0], ['agaric', 1], ['morel', 0], ['coral', 1]]]; let sprout = 0;
     function glowShroom(g, x, y, s, k) {
-      const C = [['#a47cf0', '#6a47b8', 'rgba(170,130,255,A)'], ['#45cfc6', '#23858c', 'rgba(90,240,225,A)'], ['#eea04c', '#b8622a', 'rgba(255,180,90,A)']][k], lean = (r() - 0.5) * s * 0.5, tx = x + lean, ty = y - s;
-      U.glow(g, tx, ty, s * 2.2, C[2], 0.42);
-      poly(g, '#d9cfe0', [[x - s * 0.13, y], [tx - s * 0.08, ty], [tx + s * 0.08, ty], [x + s * 0.13, y]]);
-      shape(g, C[0], () => { g.moveTo(tx - s * 0.6, ty); g.bezierCurveTo(tx - s * 0.55, ty - s * 0.66, tx + s * 0.55, ty - s * 0.66, tx + s * 0.6, ty); g.quadraticCurveTo(tx, ty + s * 0.14, tx - s * 0.6, ty); });
-      shape(g, C[1], () => { g.moveTo(tx + s * 0.1, ty - s * 0.48); g.bezierCurveTo(tx + s * 0.44, ty - s * 0.4, tx + s * 0.57, ty - s * 0.2, tx + s * 0.6, ty); g.quadraticCurveTo(tx + s * 0.35, ty + s * 0.08, tx + s * 0.18, ty + s * 0.07); g.quadraticCurveTo(tx + s * 0.36, ty - s * 0.24, tx + s * 0.1, ty - s * 0.48); });
-      for (const [a, b, d] of [[-0.3, -0.22, 0.07], [-0.04, -0.37, 0.05], [0.14, -0.2, 0.055]]) oval(g, 'rgba(255,248,235,.9)', tx + a * s, ty + b * s, d * s, d * s * 0.7);
+      const lean = (r() - 0.5) * s * 0.5, [kind, pal] = GLOW[k][sprout++ % GLOW[k].length];
+      U.glow(g, x + lean, y - s, s * 2.2, ['rgba(170,130,255,A)', 'rgba(90,240,225,A)', 'rgba(255,180,90,A)'][k], 0.42); MushCaps.mini(g, kind, pal, x, y, s * 1.45, lean);
     }
     function fern(g, x, y, s, col, tip) {
       for (let f = -3; f <= 3; f++) {
@@ -272,6 +248,13 @@ Modes.mushroom = function (E) {
       for (const [dx, s] of [[-570, 70], [-300, 84], [-205, 52], [215, 58], [305, 90], [505, 60], [660, 72]]) fern(g, cx + dx * u, gy - 2 * u, s * u, '#2f7458', '#6cb878');
       for (const [dx, h, s, k] of [[-432, 6, 34, 1], [-398, 4, 20, 1], [-232, 8, 42, 0], [-196, 4, 24, 0], [-160, 2, 15, 2], [172, 6, 22, 2], [210, 10, 36, 1], [388, 8, 46, 0], [428, 4, 26, 0], [468, 4, 17, 1], [585, 30, 24, 2]]) glowShroom(g, cx + dx * u, gy - h * u, s * u, k);
     });
+    // near bank: families of waist-high mushrooms between the ferns (clear of the boardwalk and the door)
+    layer(0.12, (g) => {
+      for (const [f, h, w, kind, pal, l] of [[0.012, 150, 104, 'tuft', 0, 6], [0.05, 92, 76, 'cage', 0, -5], [0.078, 58, 58, 'pixie', 0, 4], [0.128, 74, 52, 'club', 0, 3], [0.165, 112, 92, 'saddle', 0, 8], [0.375, 128, 100, 'ruffle', 1, -7], [0.408, 78, 78, 'lion', 0, 5], [0.436, 54, 62, 'chanterelle', 0, -4], [0.8, 82, 74, 'oyster', 0, -5], [0.834, 138, 86, 'club', 1, 8], [0.868, 66, 70, 'agaric', 0, 5], [0.918, 118, 104, 'coral', 0, -7], [0.955, 70, 60, 'morel', 0, 5], [0.985, 158, 118, 'cage', 1, -8]]) {
+        const x = W * f, P = MushCaps.SP[kind].pals[pal]; if (P.glow) U.glow(g, x, gy - h * 0.7 * u, w * 1.1 * u, P.glow, 0.4);
+        MushCaps.whole(g, kind, pal, x, gy + 2 * u, h * u, w * u, l * u, Math.round(f * 1000));
+      }
+    });
     // canopy: leaf masses (thickest above the tree) and hanging vines
     for (let i = 0; i < W / (28 * u); i++) {
       const x = r() * W, len = (40 + r() * r() * 250) * u, a = [x, 0], b = [x + 14 * u, len * 0.5], c = [x - 4 * u, len];
@@ -305,80 +288,34 @@ Modes.mushroom = function (E) {
       for (let i = 0; i < w / 5; i++) { const x = r2() * w, h = 6 + r2() * 18; g.strokeStyle = U.pick(['#3f7a4a', '#4f9455', '#2f6040', '#6aa860']); g.lineWidth = 1.3; g.beginPath(); g.moveTo(x, 2); g.quadraticCurveTo(x + (r2() - 0.5) * 6, -h * 0.5, x + (r2() - 0.5) * 10, -h); g.stroke(); }
       for (let i = 0; i < w / 90; i++) { const x = r2() * w, s = 0.6 + r2() * 0.6; g.save(); g.translate(x, 4); g.scale(s, s); for (const sd of [-1, 1]) { g.strokeStyle = '#3d8a4f'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(sd * 14, -26, sd * 34, -22); g.stroke(); g.fillStyle = '#4c9e5a'; for (let k = 1; k < 7; k++) { const f = k / 7, px = sd * 34 * f, py = -26 * Math.sin(f * 2.6) * 0.9; U.ellipse(g, px, py - 3, 4.5 * (1 - f * 0.5), 1.6, -sd * 0.9); g.fill(); } } g.restore(); }
       for (let i = 0; i < w / 40; i++) { g.fillStyle = U.pick(['#5a6060', '#6e7470', '#484e50']); U.ellipse(g, r2() * w, 6 + r2() * 10, 3 + r2() * 5, 2 + r2() * 3); g.fill(); }
-      for (let i = 0; i < w / 70; i++) { const x = r2() * w, s = 4 + r2() * 5, c = U.pick(['#e0484f', '#eea04c', '#d8c8a8']); g.fillStyle = '#e8dcc0'; g.fillRect(x - 1.2, -s, 2.4, s + 2); g.fillStyle = c; g.beginPath(); g.ellipse(x, -s, s, s * 0.7, 0, Math.PI, 0); g.fill(); if (c === '#e0484f') { g.fillStyle = '#fff'; U.circle(g, x - s * 0.3, -s - s * 0.35, 1); g.fill(); } }
+      for (let i = 0; i < w / 44; i++) MushCaps.mini(g, MushCaps.KINDS[(i * 7) % MushCaps.KINDS.length], i % 3 === 2 ? 1 : 0, r2() * w, 2, 13 + r2() * r2() * 26, (r2() - 0.5) * 4);
     }, true);
   }
 
   // ------------------------------------------------------------ mushrooms (one per icon group), cached
-  function capPath(t, s, inset = 0) {
-    const { L, R, mid, Yt, Yb, rim } = s, w = R - L, h = Yb - Yt;
-    t.beginPath(); t.moveTo(L - rim + inset, Yb);
-    t.bezierCurveTo(L - rim + inset, Yt + h * 0.18 + inset, L + w * 0.1, Yt + inset, mid, Yt + inset);
-    t.bezierCurveTo(R - w * 0.1, Yt + inset, R + rim - inset, Yt + h * 0.18 + inset, R + rim - inset, Yb);
-    t.quadraticCurveTo(mid, Yb + 10, L - rim + inset, Yb); t.closePath();
-  }
-  function topOutline(s) { // sampled upper edge (for snails)
-    const { L, R, mid, Yt, Yb, rim } = s, w = R - L, h = Yb - Yt, pts = [];
-    const bez = (p0, p1, p2, p3, u) => { const v = 1 - u; return v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3; };
-    for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push([bez(L - rim, L - rim, L + w * 0.1, mid, u), bez(Yb, Yt + h * 0.18, Yt, Yt, u)]); }
-    for (let i = 1; i <= 24; i++) { const u = i / 24; pts.push([bez(mid, R - w * 0.1, R + rim, R + rim, u), bez(Yt, Yt, Yt + h * 0.18, Yb, u)]); }
-    return pts;
-  }
   function build(g, icons, H) {
-    const gy = groundY(), groups = U.clusters(icons.filter((i) => i.grow > 0.05), 135).sort((a, b) => a.y1 - b.y1);
-    shrooms = groups.map((c) => {
-      const k = U.outCubic(U.clamp(Math.max(...c.icons.map((i) => i.grow)), 0, 1)), r = U.rng(c.seed), st = CAPS[c.seed % CAPS.length];
-      const ext = Math.max(0, (Math.max(200, (c.y1 - c.y0 + 130) * 1.25) - (c.x1 - c.x0 + 100)) / 2), L = c.x0 - 50 - ext, R = c.x1 + 50 + ext, w = R - L, Yb = c.y1 + 78, Yt = c.y0 - 52 - Math.min(70, w * 0.12);
-      return { c, k, st, L, R, w, mid: (L + R) / 2, Yt, Yb, rim: 16 + w * 0.04, gy, lean: (r() - 0.5) * w * 0.18, sw: U.clamp(w * 0.2, 28, 84), glowSpots: [], seed: c.seed };
+    const gy = groundY(), groups = U.clusters(icons.filter((i) => i.grow > 0.05), 135).sort((a, b) => a.y1 - b.y1), plan = MushCaps.plan(groups);
+    shrooms = groups.map((c, i) => {
+      const k = U.outCubic(U.clamp(Math.max(...c.icons.map((ic) => ic.grow)), 0, 1)), p = plan[i], f = p.fit;
+      let room = f.T - 4; for (const ic of icons) if (!c.icons.includes(ic) && ic.cy < f.T + 40 && Math.abs(ic.cx - f.cx) < f.a + 60) room = Math.min(room, f.T - ic.cy - 70); // free height above the cap
+      const S = MushCaps.make(p.kind, p.pal, f, gy, c.seed + 5, c.icons, { room });
+      return { c, k, S, kind: p.kind, st: S.P, L: S.lo[0], R: S.lo[1], w: S.w, mid: S.cx, Yt: S.T, Yb: S.B, rimY: S.top[0][1], gy, glowSpots: S.spots, seed: c.seed, pts: S.top };
     });
     for (const s of shrooms) {
-      const { L, R, mid, Yt, Yb, rim, st, k, sw, lean, gy } = s, r = U.rng(s.seed + 5);
-      const tf = () => { g.save(); g.translate(mid, gy); g.scale(k, k); g.translate(-mid, -gy); };
+      const { S, k, mid } = s, r = U.rng(s.seed + 9), tf = (t) => { t.translate(mid, gy); t.scale(k, k); t.translate(-mid, -gy); };
       // soft shadow cast on the scene behind (layers composite in screen space, so they sit outside the grow transform)
-      H.layer(0.35, (t) => { t.fillStyle = '#05030f'; t.save(); t.translate(mid, gy); t.scale(k, k); t.translate(-mid, -gy); capPath(t, { ...s, Yt: Yt + 14, Yb: Yb + 14, L: s.L + 10, R: s.R + 10 }); t.fill(); t.restore(); }, 10);
-      tf();
-      // stem
-      if (gy - Yb > 16) {
-        const top = Yb - 4, bx = mid + lean, sg = g.createLinearGradient(mid - sw, 0, mid + sw, 0); sg.addColorStop(0, '#8a7c68'); sg.addColorStop(0.35, '#efe4cc'); sg.addColorStop(0.6, '#e2d5b9'); sg.addColorStop(1, '#6e6252'); g.fillStyle = sg;
-        g.beginPath(); g.moveTo(mid - sw * 0.42, top); g.bezierCurveTo(mid - sw * 0.5, U.lerp(top, gy, 0.5), bx - sw * 0.5, U.lerp(top, gy, 0.75), bx - sw * 0.75, gy + 2);
-        g.lineTo(bx + sw * 0.75, gy + 2); g.bezierCurveTo(bx + sw * 0.5, U.lerp(top, gy, 0.75), mid + sw * 0.5, U.lerp(top, gy, 0.5), mid + sw * 0.42, top); g.closePath(); g.fill();
-        g.save(); g.clip(); g.strokeStyle = 'rgba(90,70,50,.18)'; g.lineWidth = 1.5; for (let i = 0; i < 9; i++) { const fx = -0.4 + i * 0.1; g.beginPath(); g.moveTo(mid + sw * fx, top); g.quadraticCurveTo(mid + sw * fx * 1.1 + lean * 0.4, U.lerp(top, gy, 0.5), bx + sw * fx * 1.5, gy); g.stroke(); }
-        const sh = g.createLinearGradient(0, top, 0, top + 60); sh.addColorStop(0, 'rgba(20,10,30,.55)'); sh.addColorStop(1, 'rgba(20,10,30,0)'); g.fillStyle = sh; g.fillRect(mid - sw * 2, top, sw * 4, 60); g.restore();
-        // skirt (annulus)
-        const ry = U.lerp(top, gy, 0.2); if (gy - top > 90) { g.fillStyle = '#f4ead4'; g.beginPath(); g.moveTo(mid - sw * 0.55 + lean * 0.2, ry); g.quadraticCurveTo(mid + lean * 0.2, ry - 8, mid + sw * 0.55 + lean * 0.2, ry); for (let i = 6; i >= 0; i--) { const fx = -0.6 + i * 0.2; g.quadraticCurveTo(mid + sw * (fx + 0.1) + lean * 0.2, ry + 16, mid + sw * fx + lean * 0.2, ry + 10 + (i % 2) * 4); } g.fill(); g.strokeStyle = 'rgba(120,100,80,.35)'; g.lineWidth = 1; g.stroke(); }
-        // bulb + moss at the foot
-        g.fillStyle = '#d9cbb0'; U.ellipse(g, bx, gy - 4, sw * 0.8, 10); g.fill(); g.fillStyle = '#2f6a3c'; for (let i = 0; i < 7; i++) { U.blob(g, bx + (r() - 0.5) * sw * 1.8, gy - 2, 6 + r() * 8, (r() * 1e6) | 0, 0.3, 10); g.fill(); }
-        // baby mushrooms by the stem
-        for (let i = 0; i < 3; i++) { const x = bx + (r() < 0.5 ? -1 : 1) * (sw * 0.8 + r() * 30), h2 = 8 + r() * 14, cw = 6 + r() * 7; g.fillStyle = '#eadfc6'; g.fillRect(x - 2, gy - h2, 4, h2); g.fillStyle = st.mid; g.beginPath(); g.ellipse(x, gy - h2, cw, cw * 0.75, 0, Math.PI, 0); g.fill(); g.fillStyle = st.spot; U.circle(g, x - cw * 0.3, gy - h2 - cw * 0.4, 1.3); g.fill(); }
-      }
-      // gills (seen from slightly below)
-      g.fillStyle = st.gill; g.beginPath(); g.moveTo(L - rim, Yb); g.quadraticCurveTo(mid, Yb + 34, R + rim, Yb); g.quadraticCurveTo(mid, Yb + 8, L - rim, Yb); g.fill();
-      g.save(); g.clip(); g.strokeStyle = 'rgba(80,50,40,.35)'; g.lineWidth = 1; for (let i = 0; i <= 40; i++) { const x = U.lerp(L - rim, R + rim, i / 40); g.beginPath(); g.moveTo(x, Yb); g.lineTo(U.lerp(x, mid, 0.85), Yb + 30); g.stroke(); } const gs = g.createLinearGradient(0, Yb, 0, Yb + 30); gs.addColorStop(0, 'rgba(0,0,0,0)'); gs.addColorStop(1, 'rgba(30,10,30,.4)'); g.fillStyle = gs; g.fillRect(L - rim, Yb, R - L + rim * 2, 34); g.restore();
-      // cap body
-      capPath(g, s); const cg = g.createRadialGradient(mid - s.w * 0.15, Yt + (Yb - Yt) * 0.2, 10, mid, Yb, Math.max(s.w, Yb - Yt) * 0.95); cg.addColorStop(0, st.top); cg.addColorStop(0.55, st.mid); cg.addColorStop(1, st.dark); g.fillStyle = cg; g.fill();
-      g.save(); g.clip();
-      // darker band along the rim, glossy highlight on top
-      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 16; capPath(g, s); g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.12)'; U.ellipse(g, mid - s.w * 0.18, Yt + (Yb - Yt) * 0.12 + 10, s.w * 0.28, 12, -0.08); g.fill();
-      // soft dark pads behind the icons keep labels readable
-      g.restore(); g.restore();
-      H.layer(0.3 * k, (t) => { t.fillStyle = '#000'; for (const ic of s.c.icons) { t.beginPath(); t.roundRect(ic.cx - 46, ic.cy - 40, 92, 112, 18); t.fill(); } }, 8);
-      tf(); capPath(g, s); g.save(); g.clip();
-      // spots (never under an icon)
-      const area = (s.R - s.L) * (Yb - Yt), n = Math.round(area / 2600);
-      for (let i = 0, made = 0; i < n * 4 && made < n; i++) {
-        const x = U.lerp(L - rim, R + rim, r()), y = U.lerp(Yt + 6, Yb - 6, r()), sz = 4 + r() * 11; if (U.onIcon(s.c.icons, x, y, sz + 4)) continue; made++;
-        const edge = 1 - Math.min(1, Math.abs(x - mid) / (s.w * 0.6)) * 0.5;
-        if (st.glow) { s.glowSpots.push({ x, y, sz, ph: r() * TAU }); g.fillStyle = st.spot; g.globalAlpha = 0.8; U.ellipse(g, x, y, sz * edge, sz * 0.7); g.fill(); g.globalAlpha = 1; }
-        else { g.fillStyle = 'rgba(0,0,0,.18)'; U.ellipse(g, x + 1.5, y + 2, sz * edge, sz * 0.7); g.fill(); g.fillStyle = st.spot; U.blob(g, x, y, sz * 0.85, (r() * 1e6) | 0, 0.18, 12); g.fill(); g.fillStyle = 'rgba(0,0,0,.08)'; U.ellipse(g, x + sz * 0.2, y + sz * 0.2, sz * 0.5 * edge, sz * 0.35); g.fill(); }
+      H.layer(0.35, (t) => { t.fillStyle = '#05030f'; tf(t); t.translate(10, 14); t.beginPath(); MushCaps.trace(t, S.poly); t.fill(); }, 10);
+      g.save(); tf(g); MushCaps.back(g, S);
+      if (S.len > 20) { // moss and a family of babies at the foot
+        const m = Math.max(26, S.sw * 0.75); for (let i = 0; i < 7; i++) { g.fillStyle = ['#2f6a3c', '#3b7a48', '#28583a'][i % 3]; U.blob(g, S.foot + (r() - 0.5) * m * 2.4, gy - 2, 6 + r() * 8, (r() * 1e6) | 0, 0.3, 10); g.fill(); }
+        for (let i = 0; i < 3; i++) MushCaps.mini(g, s.kind, S.P === S.sp.pals[0] ? 0 : 1, S.foot + [-1, 1, 1.5][i] * (m + 6 + r() * 14), gy + 1, 20 + r() * 20, [-1, 1, 1][i] * r() * 7);
       }
       g.restore();
-      // rim outline + light catch
-      capPath(g, s); g.strokeStyle = st.dark; g.lineWidth = 2; g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 2; g.beginPath(); g.moveTo(L - rim + 6, Yb - (Yb - Yt) * 0.35); g.bezierCurveTo(L - rim + 4, Yt + (Yb - Yt) * 0.15, L + s.w * 0.1, Yt + 3, mid - s.w * 0.05, Yt + 3); g.stroke();
-      if (st.fringe) { g.fillStyle = '#fff3df'; for (let x = L - rim + 8; x < R + rim - 8; x += 11) { const yy = Yb + 1 + Math.sin(x * 0.7) * 1.5; g.beginPath(); g.arc(x, yy, 3.2, 0, Math.PI); g.fill(); } }
-      g.restore();
-      s.pts = topOutline(s);
+      // one soft shade under the whole group keeps labels readable, whatever the skin
+      g.save(); tf(g); g.beginPath(); MushCaps.trace(g, S.poly); g.clip(); g.translate(mid, gy); g.scale(1 / k, 1 / k); g.translate(-mid, -gy);
+      const pad = [1, 3, 5].map((n) => parseInt(s.st.pad.slice(n, n + 2), 16)).join(','); // tinted by the species, so the skin keeps its colour
+      H.layer(0.66 * k, (t) => { for (const [d, a] of [[46, 0.2], [32, 0.2], [18, 0.25], [4, 0.35]]) { t.fillStyle = `rgba(${pad},${a})`; t.beginPath(); for (const ic of s.c.icons) t.roundRect(ic.cx - 42 - d, ic.cy - 34 - d, 84 + d * 2, 102 + d * 2, 38 + d); t.fill(); } }, 28); g.restore();
+      g.save(); tf(g); MushCaps.face(g, S); g.restore();
     }
   }
   const terrain = U.terrain(E, build);
@@ -417,7 +354,7 @@ Modes.mushroom = function (E) {
       if (f.x < -20) f.x = W + 20; if (f.x > W + 20) f.x = -20; if (f.y < H * 0.12) f.a = Math.abs(f.a); if (f.y > gy - 4) f.a = -Math.abs(f.a);
     }
     for (const fa of fairies) {
-      if (fa.sit > 0) { fa.sit -= dt; if (fa.sit <= 0 && quipCool < 0 && Math.random() < 0.3) { E.say(fa.x, fa.y - 10, U.pick(['I grant wishes. terms and conditions apply.', 'this cap has better wifi', 'have you seen my wand? it is long and sparkly', 'a goblin stole my glitter again']), 2.2); quipCool = 8; } }
+      if (fa.sit > 0) { fa.sit -= dt; if (fa.sit <= 0 && quipCool < 0 && Math.random() < 0.3) { E.say(fa.x, fa.y - 10, Quip('mushroom.fairy'), 2.2, fa); quipCool = 8; } }
       else {
         const d = U.dist(fa.x, fa.y, fa.tx, fa.ty);
         if (d < 12) { if (shrooms.length && Math.random() < 0.45) { const s = U.pick(shrooms), p = onCap(s, U.rand(0.25, 0.75)); fa.tx = p.x; fa.ty = p.y - 8; fa.landing = true; } else { fa.tx = U.rand(40, W - 40); fa.ty = U.rand(H * 0.1, gy - 30); fa.landing = false; } if (fa.landing && d < 12) fa.sit = U.rand(3, 8); }
@@ -431,29 +368,29 @@ Modes.mushroom = function (E) {
       sn.u += sn.dir * dt * (sn.bug ? 26 : sn.slug ? 9 : 7) / Math.max(80, s.w * 1.6); if (sn.u > 0.88 || sn.u < 0.12) { sn.dir *= -1; sn.u = U.clamp(sn.u, 0.12, 0.88); }
       const p = onCap(s, sn.u); sn.x = p.x; sn.y = p.y; sn.a = p.a; sn.s = s;
       const lt = sn.trail[sn.trail.length - 1], ld = lt ? U.dist(lt.x, lt.y, p.x, p.y) : 99; if (ld > 30) sn.trail.length = 0; if (ld > 4 && !sn.bug) sn.trail.push({ x: p.x, y: p.y + 1, t: 0 }); for (const q of sn.trail) q.t += dt; while (sn.trail.length && sn.trail[0].t > 40) sn.trail.shift();
-      if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(p.x, p.y - 12, sn.slug ? U.pick(['shells are for people with commitment issues', 'slimy, and thriving', 'I am eating your favourite icon. slowly.']) : sn.bug ? U.pick(['seven spots, zero worries', 'technically I am a beetle. surprise.']) : U.pick(['0.03 km/h. new personal best.', 'I brought my house. you rent.', 'speed is a social construct', 'started this trip in spring']), 2.6); quipCool = 9; }
+      if (quipCool < 0 && Math.random() < dt * 0.01) { E.say(p.x, p.y - 12, sn.slug ? Quip('mushroom.slug') : sn.bug ? Quip('mushroom.bug') : Quip('mushroom.snail'), 2.6); quipCool = 9; }
     }
     // goblins (and a few elders) skulk about the forest floor: wander, stop to rummage, flee the lantern, cower when the leshen walks
     if (!goblins.length && W > 0) { const young = Math.max(3, Math.round(W / 420)), elders = Math.max(1, Math.round(W / 960)); goblins = Array.from({ length: young + elders }, (_, i) => { const old = i >= young; return { id: i, old, x: Math.random() * W, dir: Math.random() < 0.5 ? -1 : 1, v: old ? U.rand(11, 16) : U.rand(22, 38), ph: Math.random() * 6, wait: U.rand(0, 3), walk: U.rand(2, 6), carry: old ? 'staff' : ['sack', 'spear', 'lantern', 'shroom', 'none'][i % 5], size: old ? U.rand(1.35, 1.5) : U.rand(1.3, 1.7), flee: 0, cower: 0 }; }); }
     for (const gb of goblins) {
       gb.cower = leshen && Math.abs(leshen.x - gb.x) < 420 ? Math.min(1, gb.cower + dt * 3) : Math.max(0, gb.cower - dt * 2);
       const lit = m.power > 0.3 && Math.abs(m.x - gb.x) < 130 && m.y > gy - 220;
-      if (lit && gb.flee <= 0) { gb.flee = 2.4; gb.dir = gb.x > m.x ? 1 : -1; if (quipCool < 0) { E.say(gb.x, gy - 112, U.pick(['the light! it SEES us!', 'scatter! hide the loot!', 'not the lantern, anything but the lantern', 'I was never here. you are dreaming.']), 2.2); quipCool = 6; } }
+      if (lit && gb.flee <= 0) { gb.flee = 2.4; gb.dir = gb.x > m.x ? 1 : -1; if (quipCool < 0) { E.say(gb.x, gy - 112, Quip('mushroom.gobrun'), 2.2); quipCool = 6; } }
       if (gb.cower > 0.5) { gb.ph += dt * 2; continue; }
       if (gb.flee > 0) { gb.flee -= dt; gb.x += gb.dir * gb.v * 3.2 * dt; gb.ph += dt * 22; }
       else if (gb.wait > 0) { gb.wait -= dt; gb.ph += dt * 2; if (gb.wait <= 0) { gb.walk = U.rand(2, 7); if (Math.random() < 0.4) gb.dir *= -1; } }
-      else { gb.walk -= dt; gb.x += gb.dir * gb.v * dt; gb.ph += dt * (gb.old ? 6 : 11); if (gb.walk <= 0) { gb.wait = U.rand(1.5, 5); if (quipCool < 0 && Math.random() < 0.18) { E.say(gb.x, gy - 112, U.pick(gb.old ? ['back in my day the mushrooms were taller', 'my knees. my poor ancient knees.', 'I licked every cap here. some twice.', 'youngsters. no respect for a good fungus.'] : ['shiny! mine now', 'we are NOT lost. we are exploring.', 'boss said grab the red one. which red one?', 'is mushroom soup rude in here?', 'I licked a glowing one. I can hear colours.', 'fairies taste like glitter. do not ask.']), 2.6); quipCool = 8; } } }
+      else { gb.walk -= dt; gb.x += gb.dir * gb.v * dt; gb.ph += dt * (gb.old ? 6 : 11); if (gb.walk <= 0) { gb.wait = U.rand(1.5, 5); if (quipCool < 0 && Math.random() < 0.18) { E.say(gb.x, gy - 112, Quip(gb.old ? 'mushroom.gobold' : 'mushroom.goblin'), 2.6); quipCool = 8; } } }
       if (gb.x < -40) { gb.x = -40; gb.dir = 1; } if (gb.x > W + 40) { gb.x = W + 40; gb.dir = -1; }
     }
     // the leshens: three antlered forest spirits take turns stalking through the mist behind the mushrooms, one at a time
     leshT -= dt; if (!leshen && leshT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; leshV = (leshV + 1) % LESHENS.length; leshen = { v: leshV, head: 0, x: dir > 0 ? -150 : W + 150, dir, ph: 0, stop: U.rand(0.3, 0.7), stopped: 0, said: false }; }
     if (leshen) { const L = leshen, f = L.dir > 0 ? L.x / W : 1 - L.x / W;
-      if (!L.said && f > L.stop) { L.said = true; L.stopped = 5; if (quipCool < 0) { E.say(L.x, gy - 440, U.pick(['the forest remembers your browser history', 'tread softly. the moss is listening.', 'who planted a Recycle Bin in my woods?', 'I was here before the first icon', 'you may keep your shortcuts. for now.']), 3.4); quipCool = 9; } }
+      if (!L.said && f > L.stop) { L.said = true; L.stopped = 5; if (quipCool < 0) { E.say(L.x, gy - 440, Quip('mushroom.leshen'), 3.4); quipCool = 9; } }
       if (L.stopped > 0) L.stopped -= dt; else { L.x += L.dir * 26 * dt; L.ph += dt * 1.6; }
       if (L.x < -170 || L.x > W + 170) { leshen = null; leshT = U.rand(55, 95); } }
     // fox wanders along the floor now and then
     foxT -= dt; if (!fox && foxT < 0) { const dir = Math.random() < 0.5 ? 1 : -1; fox = { x: dir > 0 ? -60 : W + 60, dir, sitT: U.rand(0.3, 0.7), sat: false, sit: 0, ph: 0 }; }
-    if (fox) { if (fox.sit > 0) { fox.sit -= dt; } else { fox.x += fox.dir * 70 * dt; fox.ph += dt * 9; const f = fox.dir > 0 ? fox.x / W : 1 - fox.x / W; if (!fox.sat && f > fox.sitT) { fox.sat = true; fox.sit = U.rand(3, 6); if (quipCool < 0) { E.say(fox.x, gy - 50, U.pick(['smells like goblin. and feet.', 'I am not cunning. I am well read.', 'shh. hunting. (it is a beetle)']), 2.4); quipCool = 7; } } } if (fox.x < -90 || fox.x > W + 90) { fox = null; foxT = U.rand(35, 70); } }
+    if (fox) { if (fox.sit > 0) { fox.sit -= dt; } else { fox.x += fox.dir * 70 * dt; fox.ph += dt * 9; const f = fox.dir > 0 ? fox.x / W : 1 - fox.x / W; if (!fox.sat && f > fox.sitT) { fox.sat = true; fox.sit = U.rand(3, 6); if (quipCool < 0) { E.say(fox.x, gy - 50, Quip('mushroom.fox'), 2.4); quipCool = 7; } } } if (fox.x < -90 || fox.x > W + 90) { fox = null; foxT = U.rand(35, 70); } }
     // frog: croak, hop along the floor
     frog.t += dt; frog.croak = Math.max(0, frog.croak - dt); frog.y = gy + 2;
     if (frog.state === 'sit') { frog.wait -= dt; if (Math.random() < dt * 0.25) frog.croak = 0.7; if (frog.wait < 0) { frog.state = 'hop'; frog.t = 0; frog.fx = frog.x; frog.tx = U.clamp(frog.x + U.rand(-160, 160), 40, W - 40); frog.dir = frog.tx > frog.x ? 1 : -1; } }
@@ -463,10 +400,10 @@ Modes.mushroom = function (E) {
     for (let i = spores.length - 1; i >= 0; i--) { const p = spores[i]; p.t += dt; p.x += (p.vx + Math.sin(t + i) * 6) * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 0.5; p.vy = U.lerp(p.vy, -6, dt * 0.4); if (p.t > p.life) spores.splice(i, 1); }
     if (spores.length > 260) spores.splice(0, spores.length - 260);
     // rain showers
-    rainT -= dt; if (rainT < 0 && !raining) { raining = U.rand(16, 26); rainLines = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: U.rand(520, 760) })); if (quipCool < 0 && shrooms.length) { const s = U.pick(shrooms); E.say(s.mid, s.Yt, U.pick(['rain! everyone under a mushroom', 'free shower. goblins, take the hint.']), 3); quipCool = 6; } }
+    rainT -= dt; if (rainT < 0 && !raining) { raining = U.rand(16, 26); rainLines = Array.from({ length: Math.round(W * H / 9000) }, () => ({ x: Math.random() * W, y: Math.random() * H, v: U.rand(520, 760) })); if (quipCool < 0 && shrooms.length) { const s = U.pick(shrooms); E.say(s.mid, s.Yt, Quip('mushroom.rain'), 3); quipCool = 6; } }
     if (raining > 0) { raining -= dt; if (raining <= 0) { raining = 0; rainT = U.rand(80, 140); }
       for (const p of rainLines) { p.y += p.v * dt; p.x += p.v * 0.05 * dt; if (p.y > gy) { if (Math.random() < 0.3) splashes.push({ x: p.x, y: gy, t: 0 }); p.y = -20; p.x = Math.random() * W; } }
-      if (shrooms.length && Math.random() < dt * 14) { const s = U.pick(shrooms), side = Math.random(); const x = side < 0.35 ? s.L - s.rim + 4 : side < 0.7 ? s.R + s.rim - 4 : U.rand(s.L, s.R), y = side < 0.7 ? s.Yb : s.Yb + 14; drops.push({ x: s.mid + (x - s.mid) * s.k, y: s.gy + (y - s.gy) * s.k, vy: 0, hang: 0.4 }); } }
+      if (shrooms.length && Math.random() < dt * 14) { const s = U.pick(shrooms), side = Math.random(); const low = side < 0.7 || s.S.sp.low, x = low ? (side < 0.35 ? s.L + 4 : s.R - 4) : U.rand(s.L, s.R), y = low ? s.rimY : s.Yb + 14; drops.push({ x: s.mid + (x - s.mid) * s.k, y: s.gy + (y - s.gy) * s.k, vy: 0, hang: 0.4 }); } }
     for (let i = drops.length - 1; i >= 0; i--) { const d = drops[i]; if (d.hang > 0) { d.hang -= dt; continue; } d.vy += 900 * dt; d.y += d.vy * dt; if (d.y > gy) { splashes.push({ x: d.x, y: gy, t: 0 }); drops.splice(i, 1); } }
     for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t += dt; if (splashes[i].t > 0.3) splashes.splice(i, 1); } if (splashes.length > 120) splashes.splice(0, splashes.length - 120);
   }
@@ -858,7 +795,8 @@ Modes.mushroom = function (E) {
     MushFairy.draw(g, m, t); // fairy cursor
   }
   // ------------------------------------------------------------ the choir: small glowing mushrooms you plant and bounce
-  const CHOIR = [['#a47cf0', '#6a47b8', 'rgba(170,130,255,A)'], ['#45cfc6', '#23858c', 'rgba(90,240,225,A)'], ['#eea04c', '#b8622a', 'rgba(255,180,90,A)'], ['#f070a8', '#b23a72', 'rgba(255,120,190,A)']];
+  const CHOIR = [['witch', 0, 'rgba(170,130,255,A)'], ['veil', 0, 'rgba(90,240,225,A)'], ['chanterelle', 0, 'rgba(255,190,90,A)'], ['coral', 0, 'rgba(255,120,190,A)'], ['pixie', 0, 'rgba(120,190,255,A)'], ['pagoda', 0, 'rgba(150,240,140,A)'], ['agaric', 0, 'rgba(255,130,110,A)'], ['tuft', 0, 'rgba(210,255,120,A)'], ['cage', 0, 'rgba(255,150,90,A)'], ['lion', 0, 'rgba(200,210,255,A)'], ['club', 0, 'rgba(255,170,150,A)']], choirArt = [];
+  const choirSprite = (k) => choirArt[k] || (choirArt[k] = U.cache(120, 120, (g) => MushCaps.mini(g, CHOIR[k][0], CHOIR[k][1], 60, 114, 88)));
   function surfaceBelow(x, y) { // the first cap rim or the forest floor at or below the click
     let best = { y: groundY() - 2, a: 0 };
     for (const sh of shrooms) { let pu = null, dx = 1e9; for (let u = 0; u <= 1.0001; u += 0.02) { const p = onCap(sh, u); if (Math.abs(p.x - x) < dx) { dx = Math.abs(p.x - x); pu = p; } } if (pu && dx < 8 && pu.y > y - 30 && pu.y < best.y) best = { y: pu.y, a: pu.a }; }
@@ -877,12 +815,9 @@ Modes.mushroom = function (E) {
     for (const c of choir) {
       const s = c.s * c.grow * (1 - (c.wilt || 0) * 0.5), sq = U.clamp(c.sq, -0.45, 0.45), C = CHOIR[c.k], tx = c.x, ty = c.y - s * (1 - sq * 0.6);
       U.glow(g, tx, ty - s * 0.2, s * (2.2 + c.lit * 2), C[2], 0.35 + c.lit * 0.55 + Math.sin(t * 2 + c.ph) * 0.05);
-      g.fillStyle = '#d9cfe0'; g.beginPath(); g.moveTo(c.x - s * 0.13, c.y); g.lineTo(tx - s * 0.08, ty); g.lineTo(tx + s * 0.08, ty); g.lineTo(c.x + s * 0.13, c.y); g.closePath(); g.fill(); // stem
-      const w = s * 0.6 * (1 + sq * 0.35), h = s * 0.66 * (1 - sq * 0.5);
-      g.fillStyle = C[0]; g.beginPath(); g.moveTo(tx - w, ty); g.bezierCurveTo(tx - w * 0.92, ty - h, tx + w * 0.92, ty - h, tx + w, ty); g.quadraticCurveTo(tx, ty + s * 0.14, tx - w, ty); g.fill(); // cap
-      g.fillStyle = C[1]; g.beginPath(); g.moveTo(tx + w * 0.17, ty - h * 0.73); g.bezierCurveTo(tx + w * 0.73, ty - h * 0.6, tx + w * 0.95, ty - h * 0.3, tx + w, ty); g.quadraticCurveTo(tx + w * 0.58, ty + s * 0.08, tx + w * 0.3, ty + s * 0.07); g.quadraticCurveTo(tx + w * 0.6, ty - h * 0.36, tx + w * 0.17, ty - h * 0.73); g.fill(); // shaded side
-      g.fillStyle = 'rgba(255,248,235,.9)'; for (const [a, b, d] of [[-0.5, -0.33, 0.07], [-0.07, -0.56, 0.05], [0.23, -0.3, 0.055]]) { g.beginPath(); g.ellipse(tx + a * w, ty + b * h, d * s, d * s * 0.7, 0, 0, TAU); g.fill(); }
-      if (c.lit > 0.05) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = c.lit; g.fillStyle = C[0]; g.beginPath(); g.moveTo(tx - w, ty); g.bezierCurveTo(tx - w * 0.92, ty - h, tx + w * 0.92, ty - h, tx + w, ty); g.quadraticCurveTo(tx, ty + s * 0.14, tx - w, ty); g.fill(); g.restore(); }
+      const im = choirSprite(c.k), z = s * 1.55 / 88, dw = 120 * z * (1 + sq * 0.35), dh = 120 * z * (1 - sq * 0.55), h = s * 0.6 * (1 - sq * 0.5); // squash keeps the foot planted
+      const put = () => g.drawImage(im, c.x - dw / 2, c.y - dh * 0.95, dw, dh); put();
+      if (c.lit > 0.05) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = c.lit * 0.7; put(); g.restore(); }
       if (c.motes > 0) { g.save(); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 4; k++) { const u = 1 - c.motes, my = ty - h - u * 50 - k * 9; U.glow(g, tx + Math.sin(u * 6 + k * 1.7) * 8, my, 7, C[2], c.motes * (1 - k * 0.2)); } g.restore(); } // a chime of light rising
     }
   }
@@ -892,17 +827,17 @@ Modes.mushroom = function (E) {
     const hit = choir.filter((c) => Math.abs(c.x - x) < c.s * 1.1 && y < c.y + 8 && y > c.y - 160).sort((p, q) => Math.abs(p.y - y) - Math.abs(q.y - y))[0]; // clicking on (or just above) one bounces it
     if (hit) { // bounce it, and the chime ripples through the rest, nearest first
       chime(hit, 0); choir.filter((c) => c !== hit).sort((p, q) => Math.abs(p.x - hit.x) - Math.abs(q.x - hit.x)).forEach((c, i) => chime(c, 0.16 * (i + 1)));
-      if (quipCool < 0 && choir.length > 3) { E.say(hit.x, hit.y - 60, U.pick(['the forest is humming along', 'encore! ENCORE!', 'that one was flat. the purple one.']), 2); quipCool = 8; }
+      if (quipCool < 0 && choir.length > 3) { E.say(hit.x, hit.y - 60, Quip('mushroom.choir'), 2, hit); quipCool = 8; }
       return;
     }
     const sf = surfaceBelow(x, y), sz = U.rand(18, 26); let px = x, py = sf.y;
     if (!clear(px, py, sz)) { py = groundY() - 2; if (!clear(px, py, sz)) return; }
     MushFairy.click(px, py);
     if (choir.length >= 7) choir[0].wilt = Math.max(choir[0].wilt || 0, 0.01), choir[0].age = 999;
-    const c = { x: px, y: py, s: sz, k: choir.length % CHOIR.length, grow: 0, sq: 0, v: 0, lit: 1, age: 0, ph: Math.random() * TAU, ver: terrain.version, motes: 0 };
+    const c = { x: px, y: py, s: sz, k: choirN++ % CHOIR.length, grow: 0, sq: 0, v: 0, lit: 1, age: 0, ph: Math.random() * TAU, ver: terrain.version, motes: 0 };
     choir.push(c); chime(c, 0.25);
     for (let i = 0; i < 14; i++) { const a = -Math.PI / 2 + U.rand(-1.2, 1.2), v = U.rand(20, 70); spores.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: U.rand(1, 2), c: CHOIR[c.k][2] }); }
-    if (quipCool < 0) { E.say(px, py - 50, U.pick(['a new voice for the choir', 'bless you', 'spores, the original cloud storage']), 1.8); quipCool = 8; }
+    if (quipCool < 0) { E.say(px, py - 50, Quip('mushroom.click'), 1.8); quipCool = 8; }
   }
-  return { dbg: () => ({ choir, goblins, leshen, summon(k) { if (k === 'leshen') leshT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
+  return { dbg: () => ({ choir, goblins, leshen, shrooms, summon(k) { if (k === 'leshen') leshT = 0; } }), update, draw, click, resize() { init(); terrain.tick(); } };
 };
