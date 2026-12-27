@@ -49,7 +49,7 @@
   $('remIcon').onclick = () => { Lab.removeIcon(); persist(); };
   $('shuffle').onclick = () => { Lab.shuffle(); persist(); };
   const pushSettings = () => { Lab.settings({ fps: +$('fps').value, scale: +$('scale').value, mouse: $('mouse').checked, humor: $('humor').checked, lang: $('lang').value }); $('scaleV').textContent = Math.round($('scale').value * 100) + '%'; persist(); };
-  for (const l of ['en', 'de', 'fr', 'es', 'pt', 'it', 'pl', 'tr', 'ru', 'sh', 'zh', 'ja', 'ko']) $('lang').add(new Option(l, l));
+  for (const l of ['en', 'de', 'fr', 'es', 'pt', 'it', 'pl', 'tr', 'ru', 'sr', 'zh', 'ja', 'ko']) $('lang').add(new Option(l, l));
   for (const id of ['fps', 'scale', 'mouse', 'humor', 'lang']) $(id).addEventListener('input', pushSettings);
   $('guard').onchange = () => { Lab.guard = $('guard').checked; persist(); };
 

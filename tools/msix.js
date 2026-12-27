@@ -98,7 +98,7 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
   <Resources>
-${['en-us', 'de', 'fr', 'es', 'pt-br', 'it', 'pl', 'tr', 'ru', 'sr-latn-rs', 'hr', 'bs-latn-ba', 'zh-hans', 'ja', 'ko'].map((l) => `    <Resource Language="${l}" />`).join('\n')}
+${['en-us', 'de', 'fr', 'es', 'pt-br', 'it', 'pl', 'tr', 'ru', 'sr-latn-rs', 'zh-hans', 'ja', 'ko'].map((l) => `    <Resource Language="${l}" />`).join('\n')}
   </Resources>
   <Applications>
     <Application Id="SabljaAliveWallpaper" Executable="app\\SabljaAliveWallpaper.exe" EntryPoint="Windows.FullTrustApplication">

@@ -3,7 +3,7 @@ use serde_json::{json, Map, Value};
 use std::sync::{atomic::{AtomicU32, AtomicUsize, Ordering::Relaxed}, OnceLock};
 
 macro_rules! packs { ($($id:literal)*) => { &[$(($id, include_str!(concat!("../../src/text/", $id, ".json")))),*] } }
-const PACKS: &[(&str, &str)] = packs!("en" "de" "fr" "es" "pt" "it" "pl" "tr" "ru" "sh" "zh" "ja" "ko");
+const PACKS: &[(&str, &str)] = packs!("en" "de" "fr" "es" "pt" "it" "pl" "tr" "ru" "sr" "zh" "ja" "ko");
 static NOW: AtomicUsize = AtomicUsize::new(0);
 /// Goes up with every change, so that font caches notice.
 pub static TURN: AtomicU32 = AtomicU32::new(0);
@@ -15,12 +15,12 @@ fn all() -> &'static Vec<Value> {
 pub fn known(id: &str) -> bool { PACKS.iter().any(|p| p.0 == id) }
 pub fn id() -> &'static str { PACKS[NOW.load(Relaxed)].0 }
 /// For fonts and the settings page: Chinese, Japanese and Korean draw the same characters differently.
-pub fn tag() -> &'static str { match id() { "zh" => "zh-Hans", "sh" => "sr-Latn", l => l } }
+pub fn tag() -> &'static str { match id() { "zh" => "zh-Hans", "sr" => "sr-Latn", l => l } }
 
 /// "auto" = the first Windows display language that there is a translation for.
 pub fn set(want: &str) {
     let find = |l: &str| PACKS.iter().position(|p| p.0 == l);
-    let new = find(want).or_else(|| windows_languages().iter().find_map(|l| find(match l.split('-').next().unwrap_or("") { "sr" | "hr" | "bs" => "sh", l => l }))).unwrap_or(0);
+    let new = find(want).or_else(|| windows_languages().iter().find_map(|l| find(l.split('-').next().unwrap_or("")))).unwrap_or(0);
     if NOW.swap(new, Relaxed) != new { TURN.fetch_add(1, Relaxed); }
 }
 fn windows_languages() -> Vec<String> {

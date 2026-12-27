@@ -19,7 +19,7 @@ window.Text = (function () {
       if (!packs[id]) id = 'en';
       if (cur && id === T.lang) return false;
       en = en || load('en'); cur = id === 'en' ? en : load(id); T.lang = id; bags.clear();
-      if (document.documentElement) document.documentElement.lang = { zh: 'zh-Hans', sh: 'sr-Latn' }[id] || id; // the browser picks the right Chinese / Japanese letter shapes by this
+      if (document.documentElement) document.documentElement.lang = { zh: 'zh-Hans', sr: 'sr-Latn' }[id] || id; // the browser picks the right Chinese / Japanese letter shapes by this
       return true;
     },
     get cjk() { return T.lang === 'zh' || T.lang === 'ja' || T.lang === 'ko'; },

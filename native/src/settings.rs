@@ -55,6 +55,7 @@ impl Settings {
         v.insert("ver".into(), json!(3));
         let mut s = Settings { v, over: Map::new() };
         if !modes.contains(&s.text("mode").as_str()) { s.v.insert("mode".into(), json!("aquarium")); }
+        if s.text("lang") == "sh" { s.v.insert("lang".into(), json!("sr")); } // its name in the first 3.1
         if !crate::lang::known(&s.text("lang")) { s.v.insert("lang".into(), json!("auto")); }
         let favs: Vec<Value> = s.get("favorites").as_array().unwrap().iter().filter(|f| f.as_str().is_some_and(|f| modes.contains(&f))).cloned().collect();
         s.v.insert("favorites".into(), Value::Array(favs));

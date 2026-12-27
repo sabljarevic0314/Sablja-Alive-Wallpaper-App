@@ -33,7 +33,7 @@ RestartApplications=no
 ChangesAssociations=yes
 
 [Languages]
-; Inno Setup ships no Chinese or Serbo-Croatian texts: those users get the English installer, the app itself follows Windows
+; Inno Setup ships no Chinese or Serbian texts: those users get the English installer, the app itself follows Windows
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
 Name: "french"; MessagesFile: "compiler:Languages\French.isl"

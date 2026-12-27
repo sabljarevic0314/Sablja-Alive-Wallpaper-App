@@ -8,7 +8,7 @@ Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a 
 ## What's new in 3.1
 
 - New world: Wallpaper City, a modern city that builds itself around your icons
-- 13 languages: English, German, French, Spanish, Portuguese (Brazil), Italian, Polish, Turkish, Russian, Serbo-Croatian, Chinese (Simplified), Japanese and Korean, also in the speech bubbles and on the signs inside the worlds
+- 13 languages: English, German, French, Spanish, Portuguese (Brazil), Italian, Polish, Turkish, Russian, Serbian, Chinese (Simplified), Japanese and Korean, also in the speech bubbles and on the signs inside the worlds
 - Autumn Treehouses: ten different house designs. Mushroom Forest: 20 different mushroom species
 - Render quality is 100% by default (was 75%)
 - Evener motion, and moved icons are picked up faster
