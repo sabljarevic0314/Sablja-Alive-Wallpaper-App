@@ -10,6 +10,7 @@ Every icon becomes part of the world (a cloud, a treehouse, a giant mushroom, a 
 - New world: Wallpaper City, a modern city that builds itself around your icons
 - 13 languages: English, German, French, Spanish, Portuguese (Brazil), Italian, Polish, Turkish, Russian, Serbo-Croatian, Chinese (Simplified), Japanese and Korean, also in the speech bubbles and on the signs inside the worlds
 - Autumn Treehouses: ten different house designs. Mushroom Forest: 20 different mushroom species
+- Render quality is 100% by default (was 75%)
 - Evener motion, and moved icons are picked up faster
 - "Start with Windows" works in the Microsoft Store version
 
@@ -93,7 +94,7 @@ The settings window uses the Microsoft Edge WebView2 Runtime, which is part of W
 ## Performance
 
 - **60 fps by default** (15 / 20 / 30 / 60 / 120 in settings), in step with each monitor's refresh rate.
-- **Render quality 75% of screen resolution by default.** Lower it to save graphics power and memory.
+- **Render quality 100% of screen resolution by default.** Lower it to save graphics power and memory.
 - **Fully idle** while a maximised or fullscreen window covers the desktop, the PC is locked, or it is asleep.
 - **Low power mode** (tray or settings): 15 fps at half resolution. **Battery saver** (on by default): caps to 30 fps / 60% resolution on battery.
 - The settings window only exists while it is open.

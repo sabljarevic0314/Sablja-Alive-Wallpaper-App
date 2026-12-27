@@ -150,7 +150,7 @@ window.Lab = (function () {
           L.W = W; L.E = W.E; L.U = W.U; L.loaded = true;
           instrument(W);
           W.E.insetOverride = { top: 0, bottom: L.taskbar };
-          L.E.applySettings(Object.assign({ fps: 60, scale: 0.75, mouse: true, humor: true }, opts.settings || {}, { mode: opts.world || 'aquarium' }));
+          L.E.applySettings(Object.assign({ fps: 60, scale: 1, mouse: true, humor: true }, opts.settings || {}, { mode: opts.world || 'aquarium' }));
           L.ctx.world = L.E.modeId;
           wireInput(W);
           L.setLayout(opts.layout || L.layoutId, opts.icons);
@@ -331,7 +331,7 @@ window.Lab = (function () {
     const s = SCENARIOS.find((x) => x.id === scnId) || SCENARIOS[0];
     L.ctx = { world, scenario: s.id };
     L.setSize(s.size);
-    L.E.applySettings({ fps: 60, scale: 0.75, mouse: true, humor: true, mode: L.E.modeId || world });
+    L.E.applySettings({ fps: 60, scale: 1, mouse: true, humor: true, mode: L.E.modeId || world });
     L.E.resetIcons();
     L.freshWorld(world);
     L.setLayout(s.layout);

@@ -27,7 +27,7 @@
     g, canvas, w: 0, h: 0, time: 0, dt: 0.016,
     icons: [],            // live + dying icons (see below)
     mouse: { x: -999, y: -999, rx: -999, ry: -999, vx: 0, vy: 0, power: 0, active: false, down: false },
-    settings: { mode: 'aquarium', fps: 60, scale: 0.75, mouse: true, humor: true },
+    settings: { mode: 'aquarium', fps: 60, scale: 1, mouse: true, humor: true },
     paused: false,
     bubbles: [],
     bursts: [],
@@ -142,7 +142,7 @@
   // At full quality a world that has the headroom may supersample (superScale, e.g. 1.15 = 15% more detail, smoother edges)
   function scaleFor() {
     if (E.settings.scale > 1) return Math.min(1.5, E.settings.scale); // only the exe's --scale= debug switch goes above 1
-    const user = U.clamp(E.settings.scale || 0.75, 0.4, 1), m = E.mode || {};
+    const user = U.clamp(E.settings.scale || 1, 0.4, 1), m = E.mode || {};
     return user >= 1 && m.superScale ? m.superScale : Math.min(user, m.maxScale || 1);
   }
   function resize() {

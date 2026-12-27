@@ -374,8 +374,8 @@ function render() {
   $('fps').value = S.fps || 60;
   $('lowPower').checked = !!S.lowPower;
   $('autoBattery').checked = !!S.autoBattery;
-  $('scale').value = S.scale || 0.75;
-  $('scalev').textContent = Math.round((S.scale || 0.75) * 100) + '%';
+  $('scale').value = S.scale || 1;
+  $('scalev').textContent = Math.round((S.scale || 1) * 100) + '%';
   $('mouse').checked = !!S.mouse;
   $('humor').checked = !!S.humor;
   $('startup').checked = !!S.startup;

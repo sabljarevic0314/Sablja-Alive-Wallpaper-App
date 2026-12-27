@@ -36,8 +36,8 @@ pub fn write_log(s: &str) {
 pub struct Settings { v: Map<String, Value>, over: Map<String, Value> }
 
 fn defaults() -> Value {
-    json!({ "mode": "aquarium", "perMonitor": false, "monitorModes": {}, "favorites": [], "rotateFavoritesOnly": false, "userPaused": false, "autoRotate": false, "rotateMinutes": 10, "ver": 2,
-        "fps": 60, "scale": 0.75, "mouse": true, "humor": true, "startup": false, "lowPower": false, "autoBattery": true, "lang": "auto" })
+    json!({ "mode": "aquarium", "perMonitor": false, "monitorModes": {}, "favorites": [], "rotateFavoritesOnly": false, "userPaused": false, "autoRotate": false, "rotateMinutes": 10, "ver": 3,
+        "fps": 60, "scale": 1.0, "mouse": true, "humor": true, "startup": false, "lowPower": false, "autoBattery": true, "lang": "auto" })
 }
 
 impl Settings {
@@ -48,7 +48,11 @@ impl Settings {
             // a value of the wrong type (hand-edited file) keeps the default
             if v.get(&k).is_none_or(|d| std::mem::discriminant(d) == std::mem::discriminant(&x)) { v.insert(k, x); }
         }
-        if saved.get("ver").and_then(Value::as_f64).unwrap_or(0.) < 2. { v.insert("fps".into(), json!(60)); v.insert("ver".into(), json!(2)); }
+        let ver = saved.get("ver").and_then(Value::as_f64).unwrap_or(0.);
+        if ver < 2. { v.insert("fps".into(), json!(60)); }
+        // 75% was the default up to 3.0 and got saved with everything else: go along to the new default, keep any other choice
+        if ver < 3. && v["scale"].as_f64() == Some(0.75) { v.insert("scale".into(), json!(1.0)); }
+        v.insert("ver".into(), json!(3));
         let mut s = Settings { v, over: Map::new() };
         if !modes.contains(&s.text("mode").as_str()) { s.v.insert("mode".into(), json!("aquarium")); }
         if !crate::lang::known(&s.text("lang")) { s.v.insert("lang".into(), json!("auto")); }
